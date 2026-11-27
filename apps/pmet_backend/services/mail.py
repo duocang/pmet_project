@@ -361,7 +361,16 @@ class MailService:
         if result_link:
             safe_link = self._escape(result_link)
             action = f'<p><a class="button" href="{safe_link}">View results</a></p>'
-            extra = f'<p>Direct link: <a href="{safe_link}">{safe_link}</a></p>'
+            # Plain-text copy of the URL: the SMTP relay (Brevo) rewrites every
+            # <a href> into its click-tracking domain, which ad blockers and
+            # DNS filters routinely blackhole — leaving users with a link that
+            # "won't open". Text that is not an anchor is passed through
+            # untouched, so this stays copy-pasteable.
+            extra = (
+                '<p>Direct link (copy/paste): '
+                '<span style="font-family:monospace;word-break:break-all">'
+                f"{safe_link}</span></p>"
+            )
         else:
             action = ""
             extra = (
@@ -411,7 +420,9 @@ class MailService:
                 "Download partial result (motif_output.txt)</a></p>"
             )
             extra = (
-                f'<p>Direct link: <a href="{safe_link}">{safe_link}</a></p>'
+                '<p>Direct link (copy/paste): '
+                '<span style="font-family:monospace;word-break:break-all">'
+                f"{safe_link}</span></p>"
                 "<p style=\"font-size:13px;color:#475569;\">"
                 "The pairing stage finished and wrote the canonical "
                 "motif-pair output. Only a downstream step "
