@@ -331,7 +331,7 @@ fasta-get-markov "$indexingOutputDir/promoter.fa" > "$indexingOutputDir/promoter
 #    MEME-file order, motif IDs upper-cased so they line up with what
 #    indexing_fimo_fused writes into binomial_thresholds.txt at step 8).
 print_fluorescent_yellow "     7. Computing information content (IC.txt)"
-python3 "$pmetroot/python/calculate_ic_from_meme.py" \
+python3 "$pmetroot/indexing/calculate_ic_from_meme.py" \
     "$memefile" \
     "$indexingOutputDir/IC.txt"
 
@@ -387,7 +387,7 @@ END { for (g in sum) print g "\t" sum[g] }' \
     > "$indexingOutputDir/promoter_lengths.tmp"
 mv "$indexingOutputDir/promoter_lengths.tmp" "$indexingOutputDir/promoter_lengths.txt"
 
-python3 "$pmetroot/python/collapse_element_fimohits.py" \
+python3 "$pmetroot/indexing/collapse_element_fimohits.py" \
     "$indexingOutputDir" "$maxk"
 
 
@@ -414,7 +414,7 @@ fi
 # mismatch here.
 file_count=$(find "$indexingOutputDir/fimohits" -maxdepth 1 -type f -name '*.bin' | wc -l)
 if [ "$file_count" -eq "$nummotifs" ]; then
-    python3 "$pmetroot/python/check_homotypic_contract.py" "$indexingOutputDir" \
+    python3 "$pmetroot/checks/check_homotypic_contract.py" "$indexingOutputDir" \
         || { print_red "Homotypic contract violated; see stderr above"; exit 1; }
     elapsed=$((SECONDS - start))
     printf -v hms '%dd %dh %dm %ds' \

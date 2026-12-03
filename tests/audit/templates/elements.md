@@ -5,7 +5,7 @@
 <<RUN_HEADER>>
 
 **Source:** [`scripts/workflows/elements.sh`](../../scripts/workflows/elements.sh)
-&nbsp;&nbsp;**Helper sub-workflow:** [`scripts/workflows/cli/_pmet_index_element.sh`](../../scripts/workflows/cli/_pmet_index_element.sh)
+&nbsp;&nbsp;**Helper sub-workflow:** [`scripts/indexing/_pmet_index_element.sh`](../../scripts/indexing/_pmet_index_element.sh)
 &nbsp;&nbsp;**Used by:** CLI research runs only (no web entry point)
 
 ---
@@ -60,7 +60,7 @@ Both strategies typically produce multiple intervals per gene (e.g. 3 exons → 
 | # | Stage | What runs | Why |
 |---|---|---|---|
 | 1 | Argument + element prompt | `-s longest\|merged`, `-e 3UTR\|5UTR\|mRNA\|CDS\|exon`, optional `-m Yes\|No` | Strategy + element + (mRNA only) full-span flag |
-| 2 | TAIR10 fetch (if absent) | `bash scripts/fetch_reference.sh` | One-shot download |
+| 2 | TAIR10 fetch (if absent) | `bash scripts/setup/fetch_reference.sh` | One-shot download |
 | 3 | Chromosome-name preflight | GFF3 first chrom vs FASTA first header | Same fail-fast as `promoter.sh` |
 | 4 | Element BED extraction | `_pmet_index_element.sh` step 1 — awk over GFF3 column 3 | Filters rows where `feature == element`; pulls `<key>=<id>` from the attributes column |
 | 5 | Isoform aggregation | `_pmet_index_element.sh` step 2 — `longest` / `merged` branch (and the optional UTR-subtraction sub-step for `-s longest -e mRNA -m No`) | See "biological setup" |
@@ -70,8 +70,8 @@ Both strategies typically produce multiple intervals per gene (e.g. 3 exons → 
 | 9 | Markov background | `_pmet_index_element.sh` step 6 — `fasta-get-markov` over the just-extracted promoter set | Zero-order base composition; FIMO uses it as the null model so p-values reflect the local element composition rather than the genome's |
 | 10 | IC.txt | `_pmet_index_element.sh` step 7 — `calculate_ic_from_meme.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor (skip motifs less informative than `-i`) |
 | 11 | FIMO + indexing | `_pmet_index_element.sh` step 8 — one `indexing_fimo_fused` call (OpenMP) | Replaces the older two-step (split MEME → parallel fimo → separate pmet indexer) flow that depended on PMET-patched `--topn`/`--topk` flags absent from upstream MEME's `fimo` (commit `d2663c0`) |
-| 12 | **Gene-level fold** | `_pmet_index_element.sh` step 9 — `scripts/python/collapse_element_fimohits.py` | Decodes PMETBN01 binary fimohits, strips `__GENE__N` from sequence names, groups hits by gene, keeps top-`maxk` per gene by ascending p-value, filters against the per-motif binomial threshold, re-encodes. Also normalises `binomial_thresholds.txt` motif IDs to upper-case to match `IC.txt` and the fimohits filenames |
-| 13 | Indexing contract validation | `scripts/python/check_homotypic_contract.py <homotypic>` | Catches motif-id case mismatches and missing files |
+| 12 | **Gene-level fold** | `_pmet_index_element.sh` step 9 — `scripts/indexing/collapse_element_fimohits.py` | Decodes PMETBN01 binary fimohits, strips `__GENE__N` from sequence names, groups hits by gene, keeps top-`maxk` per gene by ascending p-value, filters against the per-motif binomial threshold, re-encodes. Also normalises `binomial_thresholds.txt` motif IDs to upper-case to match `IC.txt` and the fimohits filenames |
+| 13 | Indexing contract validation | `scripts/checks/check_homotypic_contract.py <homotypic>` | Catches motif-id case mismatches and missing files |
 | 14 | Heterotypic loop over `data/genes/*.txt` | for each task: filter by universe → `pairing_parallel` → optional heatmaps | Per-task `02_heterotypic_<task>/motif_output.txt`. Heatmap failures (e.g. `ggsave`'s 50-inch dimension cap on huge tasks) are non-fatal — the loop continues |
 
 <a id="en-4"></a>
@@ -151,7 +151,7 @@ R `ggsave` enforces a hard 50-inch dimension cap. Some gene tasks (e.g. `random_
 | # | 阶段 | 跑什么 | 为什么 |
 |---|---|---|---|
 | 1 | 参数 + element 提示 | `-s longest\|merged`、`-e 3UTR\|5UTR\|mRNA\|CDS\|exon`、可选 `-m Yes\|No` | 策略 + element + （仅 mRNA）full-span 标记 |
-| 2 | TAIR10 拉取（缺则补） | `bash scripts/fetch_reference.sh` | 一次性下载 |
+| 2 | TAIR10 拉取（缺则补） | `bash scripts/setup/fetch_reference.sh` | 一次性下载 |
 | 3 | 染色体名预检 | GFF3 第一个 chrom 比 FASTA 第一个 header | 跟 `promoter.sh` 同样的 fail-fast |
 | 4 | element BED 抽取 | `_pmet_index_element.sh` step 1 —— awk 处理 GFF3 第 3 列 | 过滤 `feature == element` 的行；从 attribute 列拉 `<key>=<id>` |
 | 5 | isoform 聚合 | `_pmet_index_element.sh` step 2 —— `longest` / `merged` 分支（外加 `-s longest -e mRNA -m No` 时的可选 UTR 减除子步） | 见 "生物学背景" |
@@ -161,8 +161,8 @@ R `ggsave` enforces a hard 50-inch dimension cap. Some gene tasks (e.g. `random_
 | 9 | Markov 背景 | `_pmet_index_element.sh` step 6 —— `fasta-get-markov` 处理刚抽出来的启动子集 | 零阶碱基组成；FIMO 当零分布用，让 p 值反映局部 element 组成而不是基因组的 |
 | 10 | IC.txt | `_pmet_index_element.sh` step 7 —— `calculate_ic_from_meme.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor（IC 比 `-i` 低的 motif 跳过） |
 | 11 | FIMO + indexing | `_pmet_index_element.sh` step 8 —— 一次 `indexing_fimo_fused`（OpenMP） | 替代旧的两步流程（拆 MEME → 并行 fimo → 单独的 pmet indexer），那个流程依赖上游 MEME `fimo` 没有的 PMET 补丁 `--topn` / `--topk` flag（commit `d2663c0`） |
-| 12 | **gene-level fold** | `_pmet_index_element.sh` step 9 —— `scripts/python/collapse_element_fimohits.py` | 解码 PMETBN01 二进制 fimohits，从序列名里剥 `__GENE__N`，按基因分组 hit，按 p 值升序保留每基因 top-`maxk`，按 per-motif 二项阈值过滤，再编码回去。同时把 `binomial_thresholds.txt` 的 motif ID 大写化以匹配 `IC.txt` 和 fimohits 文件名 |
-| 13 | indexing 契约校验 | `scripts/python/check_homotypic_contract.py <homotypic>` | 抓 motif-id 大小写不一致和缺文件 |
+| 12 | **gene-level fold** | `_pmet_index_element.sh` step 9 —— `scripts/indexing/collapse_element_fimohits.py` | 解码 PMETBN01 二进制 fimohits，从序列名里剥 `__GENE__N`，按基因分组 hit，按 p 值升序保留每基因 top-`maxk`，按 per-motif 二项阈值过滤，再编码回去。同时把 `binomial_thresholds.txt` 的 motif ID 大写化以匹配 `IC.txt` 和 fimohits 文件名 |
+| 13 | indexing 契约校验 | `scripts/checks/check_homotypic_contract.py <homotypic>` | 抓 motif-id 大小写不一致和缺文件 |
 | 14 | 异型循环遍历 `data/genes/*.txt` | 对每 task：按 universe 过滤 → `pairing_parallel` → 可选 heatmap | per-task `02_heterotypic_<task>/motif_output.txt`。heatmap 失败（如 `ggsave` 50 寸尺寸 cap 在大 task 上）非致命 —— 循环继续 |
 
 <a id="cn-4"></a>

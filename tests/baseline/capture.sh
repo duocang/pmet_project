@@ -124,8 +124,8 @@ rm -rf "$out_dir"
 echo ""
 
 echo "## section:analysis_smoke"
-if [ -f scripts/workflows/cli/00_env_check.sh ]; then
-  if bash scripts/workflows/cli/00_env_check.sh >$LOG_DIR/env_check.log 2>&1; then
+if [ -f scripts/setup/00_env_check.sh ]; then
+  if bash scripts/setup/00_env_check.sh >$LOG_DIR/env_check.log 2>&1; then
     echo "# SMOKE_OK"
     tail -5 $LOG_DIR/env_check.log | sed 's/^/# /'
   else
@@ -133,7 +133,7 @@ if [ -f scripts/workflows/cli/00_env_check.sh ]; then
     tail -20 $LOG_DIR/env_check.log | sed 's/^/# /'
   fi
 else
-  echo "# SMOKE_SKIP scripts/workflows/cli/00_env_check.sh not found"
+  echo "# SMOKE_SKIP scripts/setup/00_env_check.sh not found"
 fi
 echo ""
 

@@ -3,7 +3,7 @@
 docs/contracts/homotypic.md.
 
 Usage:
-    python3 scripts/python/check_homotypic_contract.py <homotypic_dir>
+    python3 scripts/checks/check_homotypic_contract.py <homotypic_dir>
 
 Exit codes:
     0 - contract holds

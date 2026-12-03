@@ -166,7 +166,7 @@ baseline-update:
 baseline: baseline-check
 
 fetch-data:
-	@bash scripts/fetch_data.sh
+	@bash scripts/setup/fetch_data.sh
 
 clean:
 	@rm -rf $(BUILD)

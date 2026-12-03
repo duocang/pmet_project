@@ -20,7 +20,7 @@ RUN apt-get update && apt-get install -y \
     libcurl4-openssl-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*
 
-# R packages needed by scripts/r/draw_heatmap.R (heatmap step).
+# R packages needed by scripts/plotting/draw_heatmap.R (heatmap step).
 # The first batch is `library()` calls in the helper scripts; the second
 # batch (reshape2 / tibble / ggasym) comes from `pkg::fn()` calls inside
 # motif_pair_diagonal.R and process_pmet_result.R, which don't show up in

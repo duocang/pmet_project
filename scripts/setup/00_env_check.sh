@@ -9,7 +9,7 @@
 set -euo pipefail
 
 # Project root is parent of pipeline directory
-script_dir=$(cd -- "$(dirname "$0")/../../.." && pwd)
+script_dir=$(cd -- "$(dirname "$0")/../.." && pwd)
 cd "$script_dir"
 
 # Load color helpers or use fallback
@@ -101,7 +101,7 @@ done
 print_orange "\nChecking genome data..."
 if [[ ! -s data/reference/TAIR10.fasta || ! -s data/reference/TAIR10.gff3 ]]; then
     print_orange "Downloading genome and annotation..."
-    bash scripts/fetch_reference.sh
+    bash scripts/setup/fetch_reference.sh
 else
     print_green "[✓] Genome and annotation are ready!"
 fi
@@ -112,7 +112,7 @@ print_list "\nPython packages needed:" "${py_packages[@]}"
 
 print_orange "\n------------------------------------------"
 print_orange "Tips:"
-print_orange "  • Install R packages:      Rscript scripts/r/install_packages.R"
+print_orange "  • Install R packages:      Rscript scripts/setup/install_packages.R"
 print_orange "  • Install Python packages: pip install numpy pandas scipy biopython"
 print_orange "  • Setup PMET binaries:     make build  (or: $0 --setup-pmet)"
 print_orange "------------------------------------------\n"

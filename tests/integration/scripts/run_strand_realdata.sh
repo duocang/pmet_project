@@ -32,7 +32,7 @@ trap 'rm -rf "$work"' EXIT
 
 scripts/third_party/gff3sort/gff3sort.pl "$anno" > "$work/sorted.gff3" 2>/dev/null
 
-python3 scripts/python/build_gene_bed.py \
+python3 scripts/indexing/build_gene_bed.py \
     --gff3           "$work/sorted.gff3" \
     --out            "$work/genelines.bed" \
     --id-key         "gene_id=" \

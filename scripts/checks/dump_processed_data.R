@@ -3,7 +3,7 @@
 # apps/pmet_frontend/app/visualize/page.tsx).
 #
 # Usage:
-#   Rscript scripts/r/dump_processed_data.R \
+#   Rscript scripts/checks/dump_processed_data.R \
 #       <motif_output.txt> <out.json> [p_adj_limit=0.05] \
 #       [topn=5] [unique_combination=true] [max_motifs=30]
 #
@@ -20,7 +20,7 @@ suppressPackageStartupMessages({
   library(stringr)
   library(jsonlite)
 
-  source("scripts/r/process_pmet_result.R")
+  source("scripts/plotting/process_pmet_result.R")
 })
 
 args <- commandArgs(trailingOnly = TRUE)

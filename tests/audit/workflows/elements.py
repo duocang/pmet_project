@@ -8,7 +8,7 @@ keeps roughly 22k of TAIR10's ~30k genes (those that have an annotated
 
 The new element pipeline (see commit d2663c0) does indexing through
 indexing_fimo_fused (binary fimohits, deterministic) and then a Python
-helper scripts/python/collapse_element_fimohits.py folds per-interval
+helper scripts/indexing/collapse_element_fimohits.py folds per-interval
 hits back to per-gene rows. This audit verifies that fold actually
 produced gene-named output, that downstream pairing_parallel can read it,
 and that per-task SHAs match recorded anchors (deterministic — the

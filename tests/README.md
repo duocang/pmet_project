@@ -104,7 +104,7 @@ Compiled into `test_pairing` / `test_indexing` via [CMakeLists.txt](../core/pair
 | [`pairing/test_coloc.cpp`](../core/pairing/tests/test_coloc.cpp) | 10 | Right-tail hypergeometric coloc test — the heart of pairing; monotonicity in k, edge cases when universe / cluster is empty |
 | [`pairing/test_fair_division.cpp`](../core/pairing/tests/test_fair_division.cpp) | 9 | Greedy LPT load balancer (4/3 worst-case ratio) for splitting motifs across worker threads |
 | [`pairing/test_geometric_binomial.cpp`](../core/pairing/tests/test_geometric_binomial.cpp) | 8 | Per-promoter geometric-binomial test that filters individual kept hits before pair-level scoring |
-| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch determinism + Jaccard-tracking accuracy (powers the optional `-m` prefilter, default off; see [docs/perf/minhash-calibration.md](../docs/perf/minhash-calibration.md)) |
+| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch determinism + Jaccard-tracking accuracy (powers the optional `-m` prefilter, default off; see [docs/reference/minhash-calibration.md](../docs/reference/minhash-calibration.md)) |
 | [`pairing/test_motif_instances_overlap.cpp`](../core/pairing/tests/test_motif_instances_overlap.cpp) | 9 | Motif-pair overlap geometry — drop pairs whose IC overlap exceeds the threshold (asymmetric, position-aware) |
 | [`pairing/test_output_sort.cpp`](../core/pairing/tests/test_output_sort.cpp) | 6 | `Output::sortComparisons` lex-by-(motif1, motif2) — pins the row order that R heatmap + frontend viz both depend on |
 | [`pairing/test_sort_hits.cpp`](../core/pairing/tests/test_sort_hits.cpp) | 8 | `motif::sortHits` ascending-adjPVal order — silent-wrong-p-values regression risk if flipped |
@@ -138,7 +138,7 @@ Same `make test-unit` track; different runtimes.
 |---|---|
 | [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/lib/fimo_monitor.sh` per-motif progress poller — emits heartbeat lines, handles missing files cleanly |
 | [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/lib/minhash.sh::resolve_minhash_min` — the policy that picks the `-m` flag value (env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + motif-count threshold > off); **9 cases** |
-| [`test_heatmap_dim_cap.R`](unit/test_heatmap_dim_cap.R) | `scripts/r/heatmap.R::compute_dims` regression for commit `4fd9aa2` — figure sizes cap at ggplot2's 50-inch limit instead of OOM-crashing |
+| [`test_heatmap_dim_cap.R`](unit/test_heatmap_dim_cap.R) | `scripts/plotting/heatmap.R::compute_dims` regression for commit `4fd9aa2` — figure sizes cap at ggplot2's 50-inch limit instead of OOM-crashing |
 
 ### Frontend unit — `apps/pmet_frontend/tests/test_*.ts`
 
@@ -316,7 +316,7 @@ results/tests/
 | [`pairing/test_coloc.cpp`](../core/pairing/tests/test_coloc.cpp) | 10 | 右尾超几何 coloc 测试 —— pairing 的心脏；k 单调、universe / cluster 空时的边界 |
 | [`pairing/test_fair_division.cpp`](../core/pairing/tests/test_fair_division.cpp) | 9 | 贪心 LPT 负载均衡（4/3 worst-case），把 motif 分给 worker 线程 |
 | [`pairing/test_geometric_binomial.cpp`](../core/pairing/tests/test_geometric_binomial.cpp) | 8 | 单 promoter 上的几何-binomial 测试，决定哪个 hit 进入 pair 级别打分 |
-| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch 的确定性 + Jaccard 估计精度（支撑可选的 `-m` 预筛；默认关，见 [docs/perf/minhash-calibration.md](../docs/perf/minhash-calibration.md)） |
+| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch 的确定性 + Jaccard 估计精度（支撑可选的 `-m` 预筛；默认关，见 [docs/reference/minhash-calibration.md](../docs/reference/minhash-calibration.md)） |
 | [`pairing/test_motif_instances_overlap.cpp`](../core/pairing/tests/test_motif_instances_overlap.cpp) | 9 | Motif pair overlap 几何 —— IC overlap 超阈则丢（非对称、位置敏感） |
 | [`pairing/test_output_sort.cpp`](../core/pairing/tests/test_output_sort.cpp) | 6 | `Output::sortComparisons` 按 (motif1, motif2) 字母序 —— R 热图 + 前端可视都依赖这个行顺序 |
 | [`pairing/test_sort_hits.cpp`](../core/pairing/tests/test_sort_hits.cpp) | 8 | `motif::sortHits` 按 adjPVal 升序 —— 颠倒就是"悄悄算错 p 值"的风险 |
@@ -350,7 +350,7 @@ results/tests/
 |---|---|
 | [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/lib/fimo_monitor.sh` 的 per-motif 进度 poller —— 打 heartbeat、缺文件不崩 |
 | [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/lib/minhash.sh::resolve_minhash_min` —— 决定 `-m` flag 值的策略（env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + 阈值 > off）；**9 case** |
-| [`test_heatmap_dim_cap.R`](unit/test_heatmap_dim_cap.R) | `scripts/r/heatmap.R::compute_dims` —— commit `4fd9aa2` 的回归，图尺寸 cap 在 ggplot2 的 50 inch 上限，不再 OOM 崩 |
+| [`test_heatmap_dim_cap.R`](unit/test_heatmap_dim_cap.R) | `scripts/plotting/heatmap.R::compute_dims` —— commit `4fd9aa2` 的回归，图尺寸 cap 在 ggplot2 的 50 inch 上限，不再 OOM 崩 |
 
 ### 前端单测 —— `apps/pmet_frontend/tests/test_*.ts`
 

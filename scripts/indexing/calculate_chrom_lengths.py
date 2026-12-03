@@ -15,7 +15,7 @@ Optionally checks chromosome-name consistency between GFF3 and FASTA
 when both are provided (`--check-chrom-naming`).
 
 Usage:
-    python3 scripts/python/calculate_chrom_lengths.py \\
+    python3 scripts/indexing/calculate_chrom_lengths.py \\
         [--gff3 IN.gff3] \\
         --genome IN.fasta \\
         --out OUT.genome \\

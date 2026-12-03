@@ -10,7 +10,7 @@ set -uo pipefail
 script_dir=$(cd -- "$(dirname "$0")" && pwd)
 # script_dir is tests/integration/smoke/, so repo root is three up.
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-pipeline_dir="$repo_root/scripts/workflows/cli"
+pipeline_dir="$repo_root/scripts/bench"
 cd "$script_dir"
 
 # Per-suite log dir under results/tests/ so verbose stderr from the
@@ -96,7 +96,7 @@ fi
 # ---------------------------------------------------------------------------
 section "build_promoters.py invokes bedtools getfasta with -s"
 
-bp="$repo_root/scripts/python/build_promoters.py"
+bp="$repo_root/scripts/indexing/build_promoters.py"
 if [[ ! -f "$bp" ]]; then
     fail "build_promoters.py not found at $bp"
 else
@@ -126,7 +126,7 @@ else
     # draw_heatmap.R hard-requires exactly 7 args; count tokens after the
     # script name on the Rscript line (split into a flat list).
     args_count=$(awk '
-        /Rscript scripts\/r\/draw_heatmap.R/ { in_call = 1; next }
+        /Rscript scripts\/plotting\/draw_heatmap.R/ { in_call = 1; next }
         in_call {
             for (i = 1; i <= NF; i++) {
                 tok = $i
@@ -212,7 +212,7 @@ chr1	3500	3600	GENE_W	1	+
 chr1	3800	4000	GENE_Z	1	-
 BED
 
-if python3 "$repo_root/scripts/python/assess_integrity.py" "$ai_tmp/promoters.bed" \
+if python3 "$repo_root/scripts/indexing/assess_integrity.py" "$ai_tmp/promoters.bed" \
         > "$ai_tmp/run.log" 2>&1; then
     # Expectation: GENE_X collapses to its right (TSS-side) fragment 1700-2000;
     # GENE_Z collapses to its left (TSS-side) fragment 3000-3300; GENE_Y, GENE_W
@@ -269,7 +269,7 @@ if [[ ! -s "$heatmap_fixture" ]]; then
 elif ! command -v Rscript >/dev/null 2>&1; then
     printf '  SKIP  Rscript not on PATH (heatmap consistency check needs R)\n'
 elif ! r_libs_ok; then
-    printf '  SKIP  R packages missing (need dplyr / data.table / stringr / jsonlite — run scripts/r/install_packages.R)\n'
+    printf '  SKIP  R packages missing (need dplyr / data.table / stringr / jsonlite — run scripts/setup/install_packages.R)\n'
 else
     heatmap_log="$log_dir/heatmap_consistency.log"
     if python3 "$script_dir/verify_heatmap_consistency.py" \

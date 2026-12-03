@@ -234,7 +234,7 @@ fimohits/   11 files (.bin, PMETBN01)
 binomial_thresholds.txt   11 rows
 ```
 
-`fimohits/MYB111_2.bin` is binary (PMETBN01), not human-readable as TSV; decode with [`scripts/python/collapse_element_fimohits.py`](../../../scripts/python/collapse_element_fimohits.py) helpers if you need to inspect.
+`fimohits/MYB111_2.bin` is binary (PMETBN01), not human-readable as TSV; decode with [`scripts/python/collapse_element_fimohits.py`](../../../scripts/indexing/collapse_element_fimohits.py) helpers if you need to inspect.
 
 `binomial_thresholds.txt` (full 11 rows):
 
@@ -677,7 +677,7 @@ fimohits/   11 个文件（.bin，PMETBN01）
 binomial_thresholds.txt   11 行
 ```
 
-`fimohits/MYB111_2.bin` 是二进制（PMETBN01），不是 TSV，不可直接当文本看；想 inspect 用 [`scripts/python/collapse_element_fimohits.py`](../../../scripts/python/collapse_element_fimohits.py) 里的 helper 解码。
+`fimohits/MYB111_2.bin` 是二进制（PMETBN01），不是 TSV，不可直接当文本看；想 inspect 用 [`scripts/python/collapse_element_fimohits.py`](../../../scripts/indexing/collapse_element_fimohits.py) 里的 helper 解码。
 
 `binomial_thresholds.txt`（全 11 行）：
 

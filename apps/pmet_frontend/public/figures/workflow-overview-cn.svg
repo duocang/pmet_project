@@ -154,7 +154,7 @@
   <text x="550" y="689" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="ui-monospace, SF Mono, Menlo, monospace">motif_output.txt</text>
   <text x="550" y="705" text-anchor="middle" font-size="10" fill="#64748b">共 11 列，按 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">adj_p_BH</tspan> 排序</text>
 
-  <text x="550" y="729" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">+ 可选 3 张 heatmap PNG — 需要 Rscript 和 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pipeline/r/install_packages.R</tspan> 列出的 R 包</text>
+  <text x="550" y="729" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">+ 可选 3 张 heatmap PNG — 需要 Rscript 和 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pipeline/setup/install_packages.R</tspan> 列出的 R 包</text>
 
   <rect x="20" y="740" width="1060" height="22" rx="6" fill="#f7faf9" stroke="#dbe5e8" stroke-width="1"/>
   <text x="40" y="755" font-size="10" fill="#475569">

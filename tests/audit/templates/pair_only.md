@@ -55,7 +55,7 @@ The schema is defined in [`docs/methods/homotypic-contract.md`](../methods/homot
 | 3 | Gene-list filter | `grep -wFf universe.txt <gene_list>` → `genes_used_PMET.txt` + `genes_not_found.txt` | Word-boundary `-w` defends against substring collisions (e.g. AT1G01010 ⊂ AT1G010100). Records both kept and dropped genes for diagnostics |
 | 4 | Heterotypic pair test | `build/pairing_parallel -d <index> -g <kept_genes> -i <ic_thr> ...` | The actual binomial-vs-hypergeometric pair test. Produces per-thread `temp*.txt` shards |
 | 5 | Shard aggregation | `cat temp*.txt > motif_output.txt` then `rm temp*.txt` | `pairing_parallel` doesn't unify shards itself; the script does it |
-| 6 | Heatmaps (optional) | three `Rscript scripts/r/draw_heatmap.R` calls (All / Overlap-unique / Overlap-all) | Skipped silently with a warning if `Rscript` is absent |
+| 6 | Heatmaps (optional) | three `Rscript scripts/plotting/draw_heatmap.R` calls (All / Overlap-unique / Overlap-all) | Skipped silently with a warning if `Rscript` is absent |
 
 <a id="en-4"></a>
 
@@ -131,7 +131,7 @@ schema 定义在 [`docs/methods/homotypic-contract.md`](../methods/homotypic-con
 | 3 | 基因列表过滤 | `grep -wFf universe.txt <gene_list>` → `genes_used_PMET.txt` + `genes_not_found.txt` | 词边界 `-w` 防子串撞车（如 AT1G01010 ⊂ AT1G010100）。同时记保留和丢的基因供诊断 |
 | 4 | 异型 pair 检验 | `build/pairing_parallel -d <index> -g <kept_genes> -i <ic_thr> ...` | 真正的 binomial-vs-hypergeometric pair 检验。产出 per-thread `temp*.txt` shard |
 | 5 | shard 聚合 | `cat temp*.txt > motif_output.txt` 再 `rm temp*.txt` | `pairing_parallel` 自己不合并 shard；脚本干 |
-| 6 | heatmap（可选） | 三次 `Rscript scripts/r/draw_heatmap.R`（All / Overlap-unique / Overlap-all） | 缺 `Rscript` 静默跳过（带 warning） |
+| 6 | heatmap（可选） | 三次 `Rscript scripts/plotting/draw_heatmap.R`（All / Overlap-unique / Overlap-all） | 缺 `Rscript` 静默跳过（带 warning） |
 
 <a id="cn-4"></a>
 

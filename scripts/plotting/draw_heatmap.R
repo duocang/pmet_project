@@ -6,12 +6,12 @@ suppressPackageStartupMessages({
   library(ggpubr)
   library(hrbrthemes)
 
-  source("scripts/r/process_pmet_result.R")
-  source("scripts/r/motif_pair_gene_diagonal.R")
-  source("scripts/r/motif_pair_diagonal.R")
-  source("scripts/r/motif_pair_plot_hetero.R")
-  source("scripts/r/motif_pair_plot_homog.R")
-  source("scripts/r/heatmap.R")
+  source("scripts/plotting/process_pmet_result.R")
+  source("scripts/plotting/motif_pair_gene_diagonal.R")
+  source("scripts/plotting/motif_pair_diagonal.R")
+  source("scripts/plotting/motif_pair_plot_hetero.R")
+  source("scripts/plotting/motif_pair_plot_homog.R")
+  source("scripts/plotting/heatmap.R")
 })
 
 args <- commandArgs(trailingOnly = TRUE)

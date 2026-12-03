@@ -165,7 +165,7 @@
   <text x="550" y="689" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="ui-monospace, SF Mono, Menlo, monospace">motif_output.txt</text>
   <text x="550" y="705" text-anchor="middle" font-size="10" fill="#64748b">11 columns, sorted by <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">adj_p_BH</tspan></text>
 
-  <text x="550" y="729" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">+ optional 3 heatmap PNGs — requires Rscript and the packages in <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pipeline/r/install_packages.R</tspan></text>
+  <text x="550" y="729" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">+ optional 3 heatmap PNGs — requires Rscript and the packages in <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pipeline/setup/install_packages.R</tspan></text>
 
   <!-- Footer info-box -->
   <rect x="20" y="740" width="1060" height="22" rx="6" fill="#f7faf9" stroke="#dbe5e8" stroke-width="1"/>

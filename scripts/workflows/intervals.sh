@@ -157,7 +157,7 @@ shift $((OPTIND - 1))
 : "${pairing_output:=$res_dir/02_pairing}"
 plot_output="$pairing_output/plot"
 
-PY=scripts/python
+PY=scripts/indexing
 
 # ==================== Locate binaries ====================
 
@@ -250,7 +250,7 @@ stop_fimo_monitor "$fimo_monitor_pid"
 rm -rf "$indexing_output/memefiles" "$genome_sanitized"
 
 # Validate the indexing-output schema (presence + types).
-python3 "$PY/check_homotypic_contract.py" "$indexing_output" \
+python3 scripts/checks/check_homotypic_contract.py "$indexing_output" \
     || error_exit "Homotypic contract violated; see stderr above"
 
 print_elapsed_time "$h_start"
@@ -330,7 +330,7 @@ else
     max_motifs=30
     max_fig_inches=40
     draw() {
-        if ! Rscript scripts/r/draw_heatmap.R "$@"; then
+        if ! Rscript scripts/plotting/draw_heatmap.R "$@"; then
             print_orange "   heatmap render failed (method=$1, file=$2); main output unaffected"
         fi
     }

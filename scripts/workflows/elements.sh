@@ -166,7 +166,7 @@ print_fluorescent_yellow "Delete temps:    $delete_temp"
 genome=data/reference/TAIR10.fasta
 anno=data/reference/TAIR10.gff3
 meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
-fetch_script=scripts/fetch_reference.sh
+fetch_script=scripts/setup/fetch_reference.sh
 
 if [[ ! -s "$genome" || ! -s "$anno" ]]; then
     print_fluorescent_yellow "Downloading genome and annotation...\n"
@@ -196,7 +196,7 @@ mkdir -p "$homotypic_output"
 # ==================== Indexing parameters (canonical defaults) ====================
 
 toolDir=scripts
-HOMOTYPIC=$toolDir/workflows/cli/_pmet_index_element.sh
+HOMOTYPIC=$toolDir/indexing/_pmet_index_element.sh
 HETEROTYPIC=build/pairing_parallel
 
 overlap=NoOverlap
@@ -293,7 +293,7 @@ for gene_input_file in "${gene_files[@]}"; do
     # lists) doesn't take down the rest of the for-loop's tasks.
     if command -v Rscript >/dev/null 2>&1; then
         draw() {
-            Rscript scripts/r/draw_heatmap.R "$@" \
+            Rscript scripts/plotting/draw_heatmap.R "$@" \
                 || print_orange "    heatmap step failed for $(basename "$1") on $task — continuing"
         }
         draw All     "$plot_output/heatmap.png"                "$heterotypic_output/motif_output.txt" 15 3 6 FALSE

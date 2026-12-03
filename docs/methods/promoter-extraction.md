@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-A practical reference for everything that can go wrong (or has gone wrong) when deriving promoter sequences from a genome FASTA + GFF3. Each topic below corresponds to a real bug fix in the pipeline. Read this if you're touching `scripts/python/build_promoters.py`, `build_gene_bed.py`, or any of the workflow scripts that consume promoter FASTA.
+A practical reference for everything that can go wrong (or has gone wrong) when deriving promoter sequences from a genome FASTA + GFF3. Each topic below corresponds to a real bug fix in the pipeline. Read this if you're touching `scripts/indexing/build_promoters.py`, `build_gene_bed.py`, or any of the workflow scripts that consume promoter FASTA.
 
 ---
 
@@ -28,7 +28,7 @@ GFF3 uses 1-based **closed** intervals (start and end both included). BED uses 0
 
 Example: AT1G01010 in GFF3 is `3631..5899`. In BED that becomes `3630..5899` — start dropped by 1, end unchanged. Conversion: `BED_start = GFF3_start - 1`, `BED_end = GFF3_end`.
 
-The legacy `parse_genelines.py` did *not* do this conversion and shifted every downstream coordinate by 1 bp. The replacement is [`scripts/python/build_gene_bed.py`](../../scripts/python/build_gene_bed.py); the old script is in `scripts/archive/`.
+The legacy `parse_genelines.py` did *not* do this conversion and shifted every downstream coordinate by 1 bp. The replacement is [`scripts/indexing/build_gene_bed.py`](../../scripts/indexing/build_gene_bed.py); the old script is in `scripts/archive/`.
 
 <a id="en-2"></a>
 
@@ -63,7 +63,7 @@ Column 3 of GFF3 is not just `gene`. Real annotations also use `ncRNA_gene`, `ps
 
 Concrete bite: TAIR10 has `AT1G03987` annotated as `ncRNA_gene`. Skipping it lets the inferred promoter of `AT1G01020` extend across this lncRNA — wrong by ~270 bp.
 
-[`build_gene_bed.py`](../../scripts/python/build_gene_bed.py) takes a `--feature-regex` so callers can choose:
+[`build_gene_bed.py`](../../scripts/indexing/build_gene_bed.py) takes a `--feature-regex` so callers can choose:
 
 - `--feature-regex 'gene$'` (default) — matches `gene`, `ncRNA_gene`, `pseudogene`, anything ending in `gene`. Used by `promoter.sh` and `cli/05_promoter_gap.sh`.
 - `--feature-regex '^gene$'` — strict; only `gene`. Used by `cli/02_perf_params.sh` to keep its narrower scope.
@@ -140,13 +140,13 @@ The promoter / elements / perf-params workflows have a preflight that compares t
 1. From GFF3 `##sequence-region` headers (preferred): `grep '^##sequence-region' anno.gff3 | awk '{print $2"\t"$4}'`.
 2. Fall back to `samtools faidx genome.fa` and use the first two columns of the resulting `.fai`.
 
-[`scripts/python/calculate_chrom_lengths.py`](../../scripts/python/calculate_chrom_lengths.py) wraps both.
+[`scripts/indexing/calculate_chrom_lengths.py`](../../scripts/indexing/calculate_chrom_lengths.py) wraps both.
 
 <a id="en-11"></a>
 
 ## 11. Python helpers (current state)
 
-The `scripts/python/` helpers have grown from "patch tools" to "pipeline backbone". Active ones:
+The `scripts/indexing/` helpers have grown from "patch tools" to "pipeline backbone". Active ones:
 
 | Script | Role |
 |---|---|
@@ -208,7 +208,7 @@ GFF3 用 1-based **闭区间**（start 和 end 都含）。BED 用 0-based **半
 
 例：AT1G01010 在 GFF3 是 `3631..5899`，转 BED 是 `3630..5899` —— start 减 1，end 不变。转换规则：`BED_start = GFF3_start - 1`，`BED_end = GFF3_end`。
 
-旧版 `parse_genelines.py` 没做这个转换，导致所有下游坐标偏 1 bp。替换者是 [`scripts/python/build_gene_bed.py`](../../scripts/python/build_gene_bed.py)；老脚本归档在 `scripts/archive/`。
+旧版 `parse_genelines.py` 没做这个转换，导致所有下游坐标偏 1 bp。替换者是 [`scripts/indexing/build_gene_bed.py`](../../scripts/indexing/build_gene_bed.py)；老脚本归档在 `scripts/archive/`。
 
 <a id="cn-2"></a>
 
@@ -243,7 +243,7 @@ GFF3 第 3 列不只有 `gene`。真实注释还会出现 `ncRNA_gene`、`pseudo
 
 具体踩坑：TAIR10 里 `AT1G03987` 注释成 `ncRNA_gene`。漏掉它，`AT1G01020` 推断的启动子会跨过这个 lncRNA —— 错 ~270 bp。
 
-[`build_gene_bed.py`](../../scripts/python/build_gene_bed.py) 用 `--feature-regex` 让调用方选：
+[`build_gene_bed.py`](../../scripts/indexing/build_gene_bed.py) 用 `--feature-regex` 让调用方选：
 
 - `--feature-regex 'gene$'`（默认）—— 匹配 `gene`、`ncRNA_gene`、`pseudogene` 等所有以 `gene` 结尾的。`promoter.sh` 与 `cli/05_promoter_gap.sh` 用这个。
 - `--feature-regex '^gene$'` —— 严格，只 `gene`。`cli/02_perf_params.sh` 用，保持其原本更窄的范围。
@@ -320,13 +320,13 @@ promoter / elements / perf-params 工作流都有预检：取 GFF3 第一条数�
 1. 从 GFF3 的 `##sequence-region` 头取（首选）：`grep '^##sequence-region' anno.gff3 | awk '{print $2"\t"$4}'`。
 2. 没有的话回退到 `samtools faidx genome.fa`，取生成的 `.fai` 前两列。
 
-[`scripts/python/calculate_chrom_lengths.py`](../../scripts/python/calculate_chrom_lengths.py) 把这两条都包了。
+[`scripts/indexing/calculate_chrom_lengths.py`](../../scripts/indexing/calculate_chrom_lengths.py) 把这两条都包了。
 
 <a id="cn-11"></a>
 
 ## 11. Python helper 当前状态
 
-`scripts/python/` 下的 helper 已从"补丁工具"演成"管线主干"。当前活跃的：
+`scripts/indexing/` 下的 helper 已从"补丁工具"演成"管线主干"。当前活跃的：
 
 | 脚本 | 角色 |
 |---|---|

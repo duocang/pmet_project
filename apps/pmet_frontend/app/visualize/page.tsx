@@ -46,7 +46,7 @@ type ActiveTab = 'heatmap' | 'motifs' | 'data';
 
 const PAGE_SIZE = 20;
 
-// Cluster identity colors — same palette as scripts/r/process_pmet_result.R's
+// Cluster identity colors — same palette as scripts/plotting/process_pmet_result.R's
 // COLORS constant. Each entry is the "dark" end of the per-cluster gradient
 // pair below; using one palette keeps the per-cluster heatmap, the Overlap
 // legend, and the Motifs tab visually consistent with the R PNG output.
@@ -61,7 +61,7 @@ const CLUSTER_COLORS = [
 ];
 
 // Light → dark gradient pairs for the per-cluster heatmap, mirrored from
-// scripts/r/motif_pair_plot_homog.R's `colors` list. Indexed by the
+// scripts/plotting/motif_pair_plot_homog.R's `colors` list. Indexed by the
 // cluster's alphabetical position; modulo wraps for >7 clusters.
 const R_COLOR_PAIRS: Array<[string, string]> = [
   ['#fac3c3', '#ed3333'],
@@ -134,7 +134,7 @@ function markDuplicatePairs(results: MotifResult[]): Set<string> {
   return dups;
 }
 
-// Mirror of scripts/r/process_pmet_result.R::ProcessPmetResult. The
+// Mirror of scripts/plotting/process_pmet_result.R::ProcessPmetResult. The
 // previous "top-N pairs, collect motifs from those pairs" heuristic
 // produced a different motif set than the R-rendered PNG used in
 // papers / CLI / QuickLook, so the on-screen heatmap was a different

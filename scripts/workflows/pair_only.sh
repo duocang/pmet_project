@@ -156,7 +156,7 @@ check_file "$pmetindex/IC.txt"                   "Index IC.txt"
 check_file "$genefile" "Gene list"
 
 # Note: a strict homotypic contract validator
-# (scripts/python/check_homotypic_contract.py) lives separately. It is
+# (scripts/checks/check_homotypic_contract.py) lives separately. It is
 # intentionally NOT invoked here because it rejects the canonical
 # data/demos/promoters/pairing/demo fixture (which ships a partial fimohits set on
 # purpose). pairing_parallel itself produces clear errors on malformed
@@ -236,11 +236,11 @@ else
     # Heatmaps are derived art — failures here (R package quirks, oversize
     # plots, etc) must not nuke the run. motif_output.txt is the science
     # product; this stage is best-effort. max_motifs / max_fig_inches cap
-    # readability and on-disk size (see scripts/r/draw_heatmap.R).
+    # readability and on-disk size (see scripts/plotting/draw_heatmap.R).
     max_motifs=30
     max_fig_inches=40
     draw() {
-        if ! Rscript scripts/r/draw_heatmap.R "$@"; then
+        if ! Rscript scripts/plotting/draw_heatmap.R "$@"; then
             print_orange "   heatmap render failed (method=$1, file=$2); main output unaffected"
         fi
     }

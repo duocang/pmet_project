@@ -2,7 +2,7 @@
 # Resolve the value passed to pairing_parallel's `-m` flag (MinHash prefilter
 # minimum estimated intersection). The C++ side documents the flag in
 # core/pairing/src/main.cpp; the calibration that picks the default lives in
-# docs/perf/minhash-calibration.md.
+# docs/reference/minhash-calibration.md.
 #
 # Usage:
 #   minhash_min=$(resolve_minhash_min "$path/to/fimohits")
@@ -13,7 +13,7 @@
 #   PMET_MINHASH_DEFAULT=N    — value used when auto-enabled (default 0; opt-in)
 #
 # Default policy: opt-in. The CIS-BP2 calibration sweep
-# (docs/perf/minhash-calibration.md) found no operating point that reclaims
+# (docs/reference/minhash-calibration.md) found no operating point that reclaims
 # meaningful runtime without a non-trivial false-negative rate, so the auto
 # path returns 0 unless the operator explicitly sets PMET_MINHASH_DEFAULT.
 # Power users who accept some FN can set PMET_MINHASH_MIN directly.

@@ -12,7 +12,7 @@
 #
 # Stages:
 #   [1] Homotypic — genome/annotation prep -> promoter BED -> FIMO + pmetindex
-#       via build/indexing_fimo_fused (delegated to scripts/python/run_homotypic.py)
+#       via build/indexing_fimo_fused (delegated to scripts/indexing/run_homotypic.py)
 #   [2] Heterotypic — pairing_parallel consumes the index
 #   [3] Heatmaps    — three R-rendered views (skipped if Rscript absent)
 #
@@ -199,15 +199,15 @@ done
 BIN_INDEX="$BIN_DIR/indexing_fimo_fused"
 BIN_PMET="$BIN_DIR/pairing_parallel"
 
-PY=scripts/python
+PY=scripts/indexing
 
 # ==================== Preflight ====================
 
 # Auto-fetch TAIR10 if missing AND a fetcher is present (CLI convenience).
 if [[ ! -s "$genome" || ! -s "$anno" ]]; then
-    if [[ -f scripts/fetch_reference.sh ]]; then
+    if [[ -f scripts/setup/fetch_reference.sh ]]; then
         print_green "Downloading genome and annotation..."
-        bash scripts/fetch_reference.sh
+        bash scripts/setup/fetch_reference.sh
     fi
 fi
 
@@ -336,7 +336,7 @@ else
     max_motifs=30
     max_fig_inches=40
     draw() {
-        if ! Rscript scripts/r/draw_heatmap.R "$@"; then
+        if ! Rscript scripts/plotting/draw_heatmap.R "$@"; then
             print_orange "   heatmap render failed (method=$1, file=$2); main output unaffected"
         fi
     }

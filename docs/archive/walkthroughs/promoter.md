@@ -68,7 +68,7 @@ The contract is enforced by `scripts/python/check_homotypic_contract.py` called 
 
 ## 4. Step-by-step execution story
 
-The homotypic stage is delegated end-to-end to [scripts/python/run_homotypic.py](../../../scripts/python/run_homotypic.py). The numbering below is `run_homotypic.py`'s 10-step layout.
+The homotypic stage is delegated end-to-end to [scripts/python/run_homotypic.py](../../../scripts/indexing/run_homotypic.py). The numbering below is `run_homotypic.py`'s 10-step layout.
 
 For intermediate inspection this audit re-ran only the homotypic stage into `results/pipeline_story/03_homotypic_sample/` with `--keep-intermediate`, so BED/FASTA artefacts that the production pipeline cleans up are visible. The contract files there match the canonical baseline byte-for-row-count (29824 universe genes, 113 motif files).
 
@@ -695,7 +695,7 @@ The outputs are suitable for downstream PMET interpretation. The two caveats —
 
 ## 4. 按 step 走读
 
-同型阶段端到端委托给 [scripts/python/run_homotypic.py](../../../scripts/python/run_homotypic.py)。下面的编号对应 `run_homotypic.py` 的 10 step 布局。
+同型阶段端到端委托给 [scripts/python/run_homotypic.py](../../../scripts/indexing/run_homotypic.py)。下面的编号对应 `run_homotypic.py` 的 10 step 布局。
 
 为方便中间检查，本审计带 `--keep-intermediate` 单独把同型阶段重跑到 `results/pipeline_story/03_homotypic_sample/`，因此正式 pipeline 会清理掉的 BED / FASTA 中间产物可见。该处的契约文件与官方 baseline 行数一致（29824 个 universe gene、113 个 motif 文件）。
 

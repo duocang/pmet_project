@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-The exact files indexing must produce so pairing can consume them. This is the source-of-truth schema; [`scripts/python/check_homotypic_contract.py`](../../scripts/python/check_homotypic_contract.py) enforces it. Any refactor that touches the indexing stage must keep this contract intact.
+The exact files indexing must produce so pairing can consume them. This is the source-of-truth schema; [`scripts/checks/check_homotypic_contract.py`](../../scripts/checks/check_homotypic_contract.py) enforces it. Any refactor that touches the indexing stage must keep this contract intact.
 
 ---
 
@@ -33,7 +33,7 @@ The pairing binary (`build/pairing_parallel`, also `build/pmetParallel`, `build/
 Codifying the contract here gives three concrete things:
 
 1. **A target** for any new indexer (`indexing_fimo_fused`, `index_fimo_batched`, anything someone writes next year) to satisfy. As long as the new indexer produces this shape, any existing pairing binary can consume its output.
-2. **A fail-fast validator**: [`scripts/python/check_homotypic_contract.py`](../../scripts/python/check_homotypic_contract.py) runs at the end of every indexing pipeline and crashes immediately if the shape is wrong — rather than passing a bad index downstream and waiting for pairing to misbehave.
+2. **A fail-fast validator**: [`scripts/checks/check_homotypic_contract.py`](../../scripts/checks/check_homotypic_contract.py) runs at the end of every indexing pipeline and crashes immediately if the shape is wrong — rather than passing a bad index downstream and waiting for pairing to misbehave.
 3. **A reference** for downstream consumers (the Python audit code, anyone reading an index manually with `head` / `awk`).
 
 The contract is **flat**: only the five top-level files + `fimohits/` are part of it. Pipelines may write other intermediate files (`memefiles/`, `genome_stripped.fa`, etc.) but **nothing outside the producing pipeline may rely on them** — they're scratch and could disappear in a refactor without warning.
@@ -81,7 +81,7 @@ $homotypic_output/
   2..N. `ic_<i>` — float; information content per motif column (one value per position).
 - One line per motif; motif names unique.
 - Used by: `-c` argument to PMET pairing binaries.
-- **Row order**: stable; produced by `scripts/python/calculate_ic_from_meme.py` in `mode='w'` so subsequent runs do not append.
+- **Row order**: stable; produced by `scripts/indexing/calculate_ic_from_meme.py` in `mode='w'` so subsequent runs do not append.
 
 ### `universe.txt`
 
@@ -112,7 +112,7 @@ These hold across the contract and are checked by the Python validator:
 To run the validator manually on any homotypic directory:
 
 ```bash
-python3 scripts/python/check_homotypic_contract.py path/to/homotypic_output/
+python3 scripts/checks/check_homotypic_contract.py path/to/homotypic_output/
 ```
 
 **Needs** — `python3` only (standard library). The directory should already exist with the five files + `fimohits/`.
@@ -125,7 +125,7 @@ python3 scripts/python/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 5. Heterotypic output (separate)
 
-`$heterotypic_output/motif_output.txt` is the result of the pairing binary; it has its own 11-column TSV header documented at the top of [`scripts/r/process_pmet_result.R`](../../scripts/r/process_pmet_result.R) and explained in main README §6.
+`$heterotypic_output/motif_output.txt` is the result of the pairing binary; it has its own 11-column TSV header documented at the top of [`scripts/plotting/process_pmet_result.R`](../../scripts/plotting/process_pmet_result.R) and explained in main README §6.
 
 <a id="en-6"></a>
 
@@ -164,7 +164,7 @@ pairing 二进制（`build/pairing_parallel`，也包括 `build/pmetParallel`、
 把契约写在这里能给三样具体东西：
 
 1. **一个目标**：任何新写的 indexer（`indexing_fimo_fused`、`index_fimo_batched`、明年某人新写的）都按这份形态产出，现有任何 pairing 二进制都能消费。
-2. **一份 fail-fast validator**：[`scripts/python/check_homotypic_contract.py`](../../scripts/python/check_homotypic_contract.py) 在每条 indexing pipeline 末尾跑一次，形态不对立刻挂 —— 而不是把坏索引传到下游、等 pairing 出怪事。
+2. **一份 fail-fast validator**：[`scripts/checks/check_homotypic_contract.py`](../../scripts/checks/check_homotypic_contract.py) 在每条 indexing pipeline 末尾跑一次，形态不对立刻挂 —— 而不是把坏索引传到下游、等 pairing 出怪事。
 3. **一份参考**：给下游消费者（Python 审计代码、用 `head` / `awk` 手翻索引的人）。
 
 契约是**扁平**的：只有那 5 个顶层文件 + `fimohits/` 算契约的一部分。Pipeline 写其它中间文件（`memefiles/`、`genome_stripped.fa` 等）随意，但**写它们的那条 pipeline 之外，谁都不能依赖** —— 那些是 scratch，下次重构可能不打招呼就消失。
@@ -212,7 +212,7 @@ $homotypic_output/
   2..N. `ic_<i>` —— 浮点；motif 每一列的信息量（每位置一个值）。
 - 每 motif 一行；motif 名唯一。
 - 谁用：PMET pairing 二进制的 `-c` 参数。
-- **行序**：稳定；由 `scripts/python/calculate_ic_from_meme.py` 以 `mode='w'` 写出，重跑不 append。
+- **行序**：稳定；由 `scripts/indexing/calculate_ic_from_meme.py` 以 `mode='w'` 写出，重跑不 append。
 
 ### `universe.txt`
 
@@ -243,7 +243,7 @@ $homotypic_output/
 手动对任意 homotypic 目录跑 validator：
 
 ```bash
-python3 scripts/python/check_homotypic_contract.py path/to/homotypic_output/
+python3 scripts/checks/check_homotypic_contract.py path/to/homotypic_output/
 ```
 
 **需要** —— 仅 `python3`（标准库）。目录里必须已经有那 5 个文件和 `fimohits/`。
@@ -256,7 +256,7 @@ python3 scripts/python/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 5. Heterotypic 输出（另一份契约）
 
-`$heterotypic_output/motif_output.txt` 是 pairing 二进制的产物；它自己的 11 列 TSV 表头记在 [`scripts/r/process_pmet_result.R`](../../scripts/r/process_pmet_result.R) 顶部，主 README §6 也有讲。
+`$heterotypic_output/motif_output.txt` 是 pairing 二进制的产物；它自己的 11 列 TSV 表头记在 [`scripts/plotting/process_pmet_result.R`](../../scripts/plotting/process_pmet_result.R) 顶部，主 README §6 也有讲。
 
 <a id="cn-6"></a>
 

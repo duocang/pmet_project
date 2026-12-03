@@ -51,23 +51,23 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | # | Stage | What runs | Why |
 |---|---|---|---|
 | 1 | Argument + binary preflight | locate `build/{indexing_fimo_fused, pairing_parallel}` | Single failure point if either binary is missing |
-| 2 | TAIR10 fetch (if absent) | `bash scripts/fetch_reference.sh` | One-shot ~220 MB download; subsequent runs find the file and skip |
+| 2 | TAIR10 fetch (if absent) | `bash scripts/setup/fetch_reference.sh` | One-shot ~220 MB download; subsequent runs find the file and skip |
 | 3 | Chromosome-name preflight | compare GFF3 first chrom vs FASTA first header | Catches the `'1'` vs `'Chr1'` mismatch that silently produces empty BED downstream — quick fail beats a 2-minute "everything succeeded but indexed nothing" run |
-| 4 | Homotypic indexing | `scripts/python/run_homotypic.py` — delegates the 10-step chain below | The expensive scan; produces the universe + per-motif binary fimohits + per-motif binomial thresholds |
+| 4 | Homotypic indexing | `scripts/indexing/run_homotypic.py` — delegates the 10-step chain below | The expensive scan; produces the universe + per-motif binary fimohits + per-motif binomial thresholds |
 | 4.1 | Sort GFF3 | `scripts/third_party/gff3sort/gff3sort.pl` | Some downstream tools assume sorted GFF3; this normalises arbitrary input |
-| 4.2 | Build gene BED | `scripts/python/build_gene_bed.py` | Pulls the gene-row subset (`feature == 'gene'` or the wider `gene$`-regex set) into a 6-column BED |
-| 4.3 | Chromosome lengths | `scripts/python/calculate_chrom_lengths.py` | `bedtools flank` needs a `<chr> <length>` table to clamp at chromosome ends |
+| 4.2 | Build gene BED | `scripts/indexing/build_gene_bed.py` | Pulls the gene-row subset (`feature == 'gene'` or the wider `gene$`-regex set) into a 6-column BED |
+| 4.3 | Chromosome lengths | `scripts/indexing/calculate_chrom_lengths.py` | `bedtools flank` needs a `<chr> <length>` table to clamp at chromosome ends |
 | 4.4 | Linearise FASTA + faidx | inline awk + `samtools faidx` | Single-line records make sed/grep predictable; the `.fai` index is consumed by `bedtools getfasta` later |
-| 4.5 | Build promoters | `scripts/python/build_promoters.py` | The conceptual core — `bedtools flank -l <length> -r 0 -s` → trim against gene bodies → optional 5'-UTR extension → `bedtools getfasta -s` → drop fragments < min length → emit `promoter.fa` + `promoter_lengths.txt` |
-| 4.6 | IC per motif | `scripts/python/calculate_ic_from_meme.py` | Reads the combined MEME directly (deterministic motif order); upper-cases motif IDs so they line up with what `indexing_fimo_fused` writes |
+| 4.5 | Build promoters | `scripts/indexing/build_promoters.py` | The conceptual core — `bedtools flank -l <length> -r 0 -s` → trim against gene bodies → optional 5'-UTR extension → `bedtools getfasta -s` → drop fragments < min length → emit `promoter.fa` + `promoter_lengths.txt` |
+| 4.6 | IC per motif | `scripts/indexing/calculate_ic_from_meme.py` | Reads the combined MEME directly (deterministic motif order); upper-cases motif IDs so they line up with what `indexing_fimo_fused` writes |
 | 4.7 | MEME header upper-casing | inline (`meme_upper.meme`) | Same case as `IC.txt` → matches `indexing_fimo_fused`'s binary fimohits and `binomial_thresholds.txt`; `pairing_parallel` does case-sensitive lookups |
 | 4.8 | FIMO + indexing | `build/indexing_fimo_fused` (one OpenMP-batched call) | The scan itself; writes `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin` (PMETBN01 binary) |
 | 4.9 | Sanity: file count | inline `find ... -name '*.bin' \| wc -l` | Catches "indexing didn't crash but produced 0 files" early |
-| 4.10 | Contract validation | `scripts/python/check_homotypic_contract.py` | Asserts the schema in `docs/methods/homotypic-contract.md` (motif sets across binomial / IC / fimohits, type checks) |
+| 4.10 | Contract validation | `scripts/checks/check_homotypic_contract.py` | Asserts the schema in `docs/methods/homotypic-contract.md` (motif sets across binomial / IC / fimohits, type checks) |
 | 5 | Heterotypic gene filter | `grep -wFf universe.txt <gene_list>` | Drop user-list genes that aren't in the indexed universe (no promoter passed extraction) |
 | 6 | Pair test | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shards | Per-cluster hypergeometric pair enrichment, gated by the per-motif binomial pre-filter in `binomial_thresholds.txt` |
 | 7 | Shard aggregation | `cat temp*.txt > motif_output.txt` then `rm temp*.txt` | `pairing_parallel` doesn't unify shards itself |
-| 8 | Heatmaps (optional) | three `Rscript scripts/r/draw_heatmap.R` calls | Skipped silently if `Rscript` is absent |
+| 8 | Heatmaps (optional) | three `Rscript scripts/plotting/draw_heatmap.R` calls | Skipped silently if `Rscript` is absent |
 
 <a id="en-4"></a>
 
@@ -132,23 +132,23 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | # | 阶段 | 跑什么 | 为什么 |
 |---|---|---|---|
 | 1 | 参数 + 二进制预检 | 找 `build/{indexing_fimo_fused, pairing_parallel}` | 二进制缺一个就早退 |
-| 2 | TAIR10 拉取（缺则补） | `bash scripts/fetch_reference.sh` | 一次性 ~220 MB；后续运行发现已存在就跳 |
+| 2 | TAIR10 拉取（缺则补） | `bash scripts/setup/fetch_reference.sh` | 一次性 ~220 MB；后续运行发现已存在就跳 |
 | 3 | 染色体名预检 | GFF3 第一个 chrom 比 FASTA 第一个 header | 抓 `'1'` vs `'Chr1'` 不匹配，那种会让下游 BED 静默空的 case —— 早 fail 比跑 2 分钟"全 OK 但啥都没索引"强 |
-| 4 | 同型 indexing | `scripts/python/run_homotypic.py` —— 委托下面 10 步链 | 重头戏；产出 universe + per-motif 二进制 fimohits + per-motif 二项阈值 |
+| 4 | 同型 indexing | `scripts/indexing/run_homotypic.py` —— 委托下面 10 步链 | 重头戏；产出 universe + per-motif 二进制 fimohits + per-motif 二项阈值 |
 | 4.1 | 排 GFF3 | `scripts/third_party/gff3sort/gff3sort.pl` | 部分下游工具假定 sorted GFF3；这步把任意输入 normalize |
-| 4.2 | 建 gene BED | `scripts/python/build_gene_bed.py` | 把 gene 行子集（`feature == 'gene'` 或更宽的 `gene$`-regex）拉成 6 列 BED |
-| 4.3 | 染色体长度 | `scripts/python/calculate_chrom_lengths.py` | `bedtools flank` 要 `<chr> <length>` 表来 clamp 到染色体边界 |
+| 4.2 | 建 gene BED | `scripts/indexing/build_gene_bed.py` | 把 gene 行子集（`feature == 'gene'` 或更宽的 `gene$`-regex）拉成 6 列 BED |
+| 4.3 | 染色体长度 | `scripts/indexing/calculate_chrom_lengths.py` | `bedtools flank` 要 `<chr> <length>` 表来 clamp 到染色体边界 |
 | 4.4 | 序列单行化 + faidx | inline awk + `samtools faidx` | 单行 record 让 sed/grep 行为可预测；`.fai` 索引后面 `bedtools getfasta` 用 |
-| 4.5 | 建启动子 | `scripts/python/build_promoters.py` | 概念核心 —— `bedtools flank -l <length> -r 0 -s` → 切掉与基因体重叠 → 可选 5'-UTR 延伸 → `bedtools getfasta -s` → 丢小于最小长度的 fragment → 写出 `promoter.fa` + `promoter_lengths.txt` |
-| 4.6 | per-motif IC | `scripts/python/calculate_ic_from_meme.py` | 直接读合并的 MEME（确定性 motif 顺序）；motif ID 大写化以与 `indexing_fimo_fused` 写出的对齐 |
+| 4.5 | 建启动子 | `scripts/indexing/build_promoters.py` | 概念核心 —— `bedtools flank -l <length> -r 0 -s` → 切掉与基因体重叠 → 可选 5'-UTR 延伸 → `bedtools getfasta -s` → 丢小于最小长度的 fragment → 写出 `promoter.fa` + `promoter_lengths.txt` |
+| 4.6 | per-motif IC | `scripts/indexing/calculate_ic_from_meme.py` | 直接读合并的 MEME（确定性 motif 顺序）；motif ID 大写化以与 `indexing_fimo_fused` 写出的对齐 |
 | 4.7 | MEME header 大写化 | inline（`meme_upper.meme`） | 与 `IC.txt` 同 case → 匹配 `indexing_fimo_fused` 的二进制 fimohits 和 `binomial_thresholds.txt`；`pairing_parallel` 是大小写敏感查找 |
 | 4.8 | FIMO + indexing | `build/indexing_fimo_fused`（一次 OpenMP-batched 调用） | 扫描本身；写 `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin`（PMETBN01 二进制） |
 | 4.9 | sanity：文件数 | inline `find ... -name '*.bin' \| wc -l` | 早抓"indexing 没崩但产出 0 文件" |
-| 4.10 | 契约校验 | `scripts/python/check_homotypic_contract.py` | 断言 `docs/methods/homotypic-contract.md` 里的 schema（motif 集合在 binomial / IC / fimohits 间一致、类型检查） |
+| 4.10 | 契约校验 | `scripts/checks/check_homotypic_contract.py` | 断言 `docs/methods/homotypic-contract.md` 里的 schema（motif 集合在 binomial / IC / fimohits 间一致、类型检查） |
 | 5 | 异型 gene 过滤 | `grep -wFf universe.txt <gene_list>` | 丢掉用户列表里不在索引 universe 的（没有启动子通过抽取） |
 | 6 | pair 检验 | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shard | per-cluster 超几何 pair 富集，由 `binomial_thresholds.txt` 里的 per-motif 二项预筛门控 |
 | 7 | shard 聚合 | `cat temp*.txt > motif_output.txt` 再 `rm temp*.txt` | `pairing_parallel` 自己不合并 shard |
-| 8 | heatmap（可选） | 三次 `Rscript scripts/r/draw_heatmap.R` | 缺 `Rscript` 静默跳过 |
+| 8 | heatmap（可选） | 三次 `Rscript scripts/plotting/draw_heatmap.R` | 缺 `Rscript` 静默跳过 |
 
 <a id="cn-4"></a>
 

@@ -2,7 +2,7 @@
 
 Companion to the path refresh + scientific re-derivation of `docs/workflows/walkthroughs/`. Records what was actually executed and what was only static-checked, so future maintainers know which doc claims have evidence behind them and which were taken on faith.
 
-Pattern adapted from [`docs/archive/verification_log.md`](../../archive/verification_log.md): every doc claim either gets a "verified by re-running command X, output saved to Y" entry, or is explicitly marked as deferred with a reason.
+Pattern adapted from `docs/archive/verification_log.md`: every doc claim either gets a "verified by re-running command X, output saved to Y" entry, or is explicitly marked as deferred with a reason.
 
 ## Environment
 

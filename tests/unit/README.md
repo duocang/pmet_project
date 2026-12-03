@@ -73,9 +73,9 @@ A SKIP message is informational, not a failure — common ones: "`Rscript not fo
 
 ### `test_heatmap_dim_cap.R`
 
-Covers the bug fixed in commit `4fd9aa2` (fix(heatmap): cap motifs, size figures dynamically). The original `scripts/r/heatmap.R` hard-coded `height <- 10 * ceiling(N/2)`; with many clusters this exceeded `ggplot2::ggsave`'s 50-inch sanity limit and aborted the whole task.
+Covers the bug fixed in commit `4fd9aa2` (fix(heatmap): cap motifs, size figures dynamically). The original `scripts/plotting/heatmap.R` hard-coded `height <- 10 * ceiling(N/2)`; with many clusters this exceeded `ggplot2::ggsave`'s 50-inch sanity limit and aborted the whole task.
 
-The fix lives at `scripts/r/heatmap.R::compute_dims` (top-level since the unit-test refactor); this test verifies:
+The fix lives at `scripts/plotting/heatmap.R::compute_dims` (top-level since the unit-test refactor); this test verifies:
 
 - 25-cluster grid fits within `max_inches`
 - small inputs are not inflated up to the cap
@@ -253,9 +253,9 @@ SKIP 是提示，不是失败 —— 常见的："`Rscript not found`"、 "`apps
 
 ### `test_heatmap_dim_cap.R`
 
-覆盖 commit `4fd9aa2`（fix(heatmap): cap motifs, size figures dynamically）修过的 bug。原版 `scripts/r/heatmap.R` 写死 `height <- 10 * ceiling(N/2)`； cluster 一多就超过 `ggplot2::ggsave` 的 50 寸 sanity 上限，整个任务 abort。
+覆盖 commit `4fd9aa2`（fix(heatmap): cap motifs, size figures dynamically）修过的 bug。原版 `scripts/plotting/heatmap.R` 写死 `height <- 10 * ceiling(N/2)`； cluster 一多就超过 `ggplot2::ggsave` 的 50 寸 sanity 上限，整个任务 abort。
 
-修后的实现在 `scripts/r/heatmap.R::compute_dims`（unit-test 重构后挪到顶层）；本测试验证：
+修后的实现在 `scripts/plotting/heatmap.R::compute_dims`（unit-test 重构后挪到顶层）；本测试验证：
 
 - 25 个 cluster 的网格落在 `max_inches` 内
 - 小输入不会被放大到 cap

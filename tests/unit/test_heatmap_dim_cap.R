@@ -1,4 +1,4 @@
-# Unit tests for scripts/r/heatmap.R::compute_dims
+# Unit tests for scripts/plotting/heatmap.R::compute_dims
 #
 # Regression cover for the bug fixed in commit 4fd9aa2:
 # "fix(heatmap): cap motifs, size figures dynamically"
@@ -23,7 +23,7 @@ this_script <- (function() {
   Sys.getenv("R_TEST_SELF", unset = NA_character_)
 })()
 repo_root <- dirname(dirname(dirname(this_script)))
-suppressMessages(source(file.path(repo_root, "scripts/r/heatmap.R")))
+suppressMessages(source(file.path(repo_root, "scripts/plotting/heatmap.R")))
 
 failures <- 0L
 report <- function(name, ok, detail = "") {

@@ -27,7 +27,7 @@ The promoter scan number is the rough floor — at full CIS-BP2 size, indexing d
 ## When to expect surprises
 
 - **First-time MinHash run** — the prefilter is opt-in and untuned for your motif library; see [`minhash-calibration.md`](minhash-calibration.md) for what we found on CIS-BP2 and why we ship with it off.
-- **Heatmap stage** — proportional to (motif pairs × clusters); on pathological inputs (1000+ motifs) the R `ggsave` was the bottleneck until [`scripts/r/heatmap.R::compute_dims`](../../scripts/r/heatmap.R) added a size cap.
+- **Heatmap stage** — proportional to (motif pairs × clusters); on pathological inputs (1000+ motifs) the R `ggsave` was the bottleneck until [`scripts/plotting/heatmap.R::compute_dims`](../../scripts/plotting/heatmap.R) added a size cap.
 - **Disk I/O on `elements`** — splits into per-fragment FASTA records before FIMO; on a slow disk this can dominate. The `-t` thread flag doesn't help for I/O.
 
 ---
@@ -53,5 +53,5 @@ The promoter scan number is the rough floor — at full CIS-BP2 size, indexing d
 ## 哪些情况会有意外
 
 - **首次跑 MinHash** —— 粗筛是 opt-in 的，没针对你的 motif 库调过；我们在 CIS-BP2 上做过的事和为什么默认关，看 [`minhash-calibration.md`](minhash-calibration.md)。
-- **heatmap 阶段** —— 与 (motif 对 × cluster) 成正比；病态输入（1000+ motif）下 R 的 `ggsave` 曾经是瓶颈， [`scripts/r/heatmap.R::compute_dims`](../../scripts/r/heatmap.R) 加了尺寸 cap 之后才稳。
+- **heatmap 阶段** —— 与 (motif 对 × cluster) 成正比；病态输入（1000+ motif）下 R 的 `ggsave` 曾经是瓶颈， [`scripts/plotting/heatmap.R::compute_dims`](../../scripts/plotting/heatmap.R) 加了尺寸 cap 之后才稳。
 - **`elements` 的磁盘 I/O** —— 在跑 FIMO 之前把序列按 fragment 拆成多条 FASTA record；慢盘上这一步可能是主导。`-t` 线程数对 I/O 无济于事。

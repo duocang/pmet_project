@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 
-// Same palette as scripts/r/process_pmet_result.R's COLORS constant and
+// Same palette as scripts/plotting/process_pmet_result.R's COLORS constant and
 // the /visualize page's CLUSTER_COLORS, modulo'd for >7 clusters. Using
 // one palette across submit-time filter, embedded quick-look heatmap,
 // and the standalone explorer keeps the visual identity stable for a

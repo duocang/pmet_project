@@ -18,7 +18,7 @@
 
 set -euo pipefail
 
-script_dir=$(cd -- "$(dirname "$0")/../../.." && pwd)
+script_dir=$(cd -- "$(dirname "$0")/../.." && pwd)
 cd "$script_dir"
 source scripts/lib/print_colors.sh
 source scripts/lib/timer.sh
@@ -66,7 +66,7 @@ mkdir -p "$shared_dir" "$heterotypic_output" "$plot_output" "$logDir"
 BIN_DIR=build
 BIN_FIMO="$BIN_DIR/fimo"
 BIN_PMET="$BIN_DIR/pairing_parallel"
-PY=scripts/python
+PY=scripts/indexing
 
 # ==================== Preflight ====================
 

@@ -15,7 +15,7 @@ set -euo pipefail
 # Resolve project root regardless of cwd at invocation; script lives one
 # level under the repo root.
 SCRIPT_DIR=$(cd -- "$(dirname "$0")" && pwd)
-cd "$SCRIPT_DIR/.."
+cd "$SCRIPT_DIR/../.."
 
 REF_DIR="data/reference"
 INDEX_DIR="data/precomputed_indexes"

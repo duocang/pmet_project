@@ -72,14 +72,14 @@ python3 tests/integration/smoke/verify_heatmap_consistency.py \
 
 ## 4. verify_heatmap_consistency.py — R vs frontend motif selection
 
-**Why it exists.** Both the R heatmap pipeline (`scripts/r/draw_heatmap.R`, used by the CLI workflows and the embedded QuickLook) and the frontend visualizer (`/visualize`) consume the same `motif_output.txt`. Historically they used **different motif-selection algorithms** so the two heatmaps showed different motifs for the same input. The frontend now mirrors R's algorithm; this script is the regression check that keeps it that way.
+**Why it exists.** Both the R heatmap pipeline (`scripts/plotting/draw_heatmap.R`, used by the CLI workflows and the embedded QuickLook) and the frontend visualizer (`/visualize`) consume the same `motif_output.txt`. Historically they used **different motif-selection algorithms** so the two heatmaps showed different motifs for the same input. The frontend now mirrors R's algorithm; this script is the regression check that keeps it that way.
 
 **Wired into `make test-integration`.** `run_smoke.sh` runs this check at the tail against the bundled fixture under `fixtures/heatmap/motif_output.txt` whenever `Rscript` is on `$PATH` (skipped cleanly otherwise — same conditional pattern as the TAIR10 strand check).
 
 **What it does.**
 
 1. Parses a `motif_output.txt`.
-2. Re-runs R's `ProcessPmetResult` via `scripts/r/dump_processed_data.R`, dumps the per-cluster motif list to JSON.
+2. Re-runs R's `ProcessPmetResult` via `scripts/checks/dump_processed_data.R`, dumps the per-cluster motif list to JSON.
 3. Replicates the frontend's `processPmetResult()` (in `apps/pmet_frontend/app/visualize/page.tsx`) in Python and computes its own per-cluster motif list.
 4. Diffs the two motif sets per cluster. Exits 0 on agree, 1 on diverge, 2 on tooling errors.
 
@@ -215,7 +215,7 @@ Exits 0 on every-check pass, non-zero on any mismatch.
 
 ## 7. run_strand_one_combo.sh — single-combo perf-params run
 
-**Why it exists.** `scripts/workflows/cli/02_perf_params.sh` sweeps a 4×7×9×1 = 252-combination grid and takes hours. This wrapper rewrites the four grid arrays to a single point so a real-data regression is achievable in ~1 minute. Useful when you've changed something in 02_perf_params.sh's pipeline body and want to confirm it still produces sane output without committing to the full sweep.
+**Why it exists.** `scripts/bench/02_perf_params.sh` sweeps a 4×7×9×1 = 252-combination grid and takes hours. This wrapper rewrites the four grid arrays to a single point so a real-data regression is achievable in ~1 minute. Useful when you've changed something in 02_perf_params.sh's pipeline body and want to confirm it still produces sane output without committing to the full sweep.
 
 **Needs.** TAIR10, the full FIMO + PMET stack (i.e. `make build` plus all the host deps the workflow uses). Outputs land at `results/02_perf_params/` — don't run alongside the full perf-params pipeline.
 
@@ -386,14 +386,14 @@ python3 tests/integration/smoke/verify_heatmap_consistency.py \
 
 ## 4. verify_heatmap_consistency.py —— R 与前端 motif 选择一致性
 
-**为什么有这玩意**：R 端热图流水线（`scripts/r/draw_heatmap.R`，CLI workflow + 任务详情页 QuickLook 都走它）和前端 `/visualize` 共用同一份 `motif_output.txt`。两边一度用**不同的 motif 选择算法**，同一份输入挑出来的 motif 完全不同。前端现在已经对齐到 R 算法，本脚本就是把这件事固化成回归 check。
+**为什么有这玩意**：R 端热图流水线（`scripts/plotting/draw_heatmap.R`，CLI workflow + 任务详情页 QuickLook 都走它）和前端 `/visualize` 共用同一份 `motif_output.txt`。两边一度用**不同的 motif 选择算法**，同一份输入挑出来的 motif 完全不同。前端现在已经对齐到 R 算法，本脚本就是把这件事固化成回归 check。
 
 **已并入 `make test-integration`**：`run_smoke.sh` 在尾部自动针对 `fixtures/heatmap/motif_output.txt` 跑一遍这个检查（只要 `Rscript` 在 `$PATH` 上；不在就干净跳过 —— 跟 TAIR10 strand 检查同样的条件）。
 
 **在做什么**：
 
 1. 解析 `motif_output.txt`。
-2. 通过 `scripts/r/dump_processed_data.R` 跑 R 的 `ProcessPmetResult`，把 per-cluster motif list 输出成 JSON。
+2. 通过 `scripts/checks/dump_processed_data.R` 跑 R 的 `ProcessPmetResult`，把 per-cluster motif list 输出成 JSON。
 3. 用 Python 复刻前端 [`apps/pmet_frontend/app/visualize/page.tsx::processPmetResult`](../../apps/pmet_frontend/app/visualize/page.tsx) 的逻辑，自己算一份 per-cluster motif list。
 4. per-cluster 比对两个集合。一致 exit 0，分叉 exit 1，工具/输入错 exit 2。
 
@@ -529,7 +529,7 @@ bash tests/integration/scripts/run_strand_realdata.sh
 
 ## 7. run_strand_one_combo.sh —— perf-params 单格运行
 
-**为什么有这玩意**：`scripts/workflows/cli/02_perf_params.sh` 扫的是 4×7×9×1 = 252 组合，跑几小时。本 wrapper 把四个 grid 数组改成单点，~1 分钟跑完一份真实数据回归。改了 02_perf_params.sh 流水线 body 想确认还合理时用，比承诺跑全 sweep 强。
+**为什么有这玩意**：`scripts/bench/02_perf_params.sh` 扫的是 4×7×9×1 = 252 组合，跑几小时。本 wrapper 把四个 grid 数组改成单点，~1 分钟跑完一份真实数据回归。改了 02_perf_params.sh 流水线 body 想确认还合理时用，比承诺跑全 sweep 强。
 
 **需要**：TAIR10、完整 FIMO + PMET 栈（`make build` 加 host 依赖）。输出落 `results/02_perf_params/` —— 别跟完整 perf-params 同时跑。
 

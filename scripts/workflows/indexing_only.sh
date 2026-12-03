@@ -14,7 +14,7 @@
 #
 # Stages:
 #   [1] Homotypic — genome/annotation prep -> promoter BED -> FIMO + pmetindex
-#       via build/indexing_fimo_fused (delegated to scripts/python/run_homotypic.py)
+#       via build/indexing_fimo_fused (delegated to scripts/indexing/run_homotypic.py)
 #
 # Derived from scripts/workflows/promoter.sh by stripping stages [2] and [3].
 # ==============================================================================
@@ -164,15 +164,15 @@ done
 [[ -n $BIN_DIR ]] || error_exit "PMET binary indexing_fimo_fused not found"
 BIN_INDEX="$BIN_DIR/indexing_fimo_fused"
 
-PY=scripts/python
+PY=scripts/indexing
 
 # ==================== Preflight ====================
 
 # Auto-fetch TAIR10 if missing AND a fetcher is present (CLI convenience).
 if [[ ! -s "$genome" || ! -s "$anno" ]]; then
-    if [[ -f scripts/fetch_reference.sh ]]; then
+    if [[ -f scripts/setup/fetch_reference.sh ]]; then
         print_green "Downloading genome and annotation..."
-        bash scripts/fetch_reference.sh
+        bash scripts/setup/fetch_reference.sh
     fi
 fi
 

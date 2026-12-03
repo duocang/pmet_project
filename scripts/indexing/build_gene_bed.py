@@ -16,7 +16,7 @@ Replaces (and supersedes) `parse_genelines.py` for new code; the old
 script is retained as a thin compatibility wrapper.
 
 Usage:
-    python3 scripts/python/build_gene_bed.py \\
+    python3 scripts/indexing/build_gene_bed.py \\
         --gff3 IN.gff3 \\
         --out  OUT.bed \\
         [--id-key gene_id=]   (default: gene_id=, with ID= as fallback)

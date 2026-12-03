@@ -14,9 +14,9 @@ union of those scripts exactly:
     5. (if overlap == "NoOverlap") bedtools subtract -a promoters -b gene_bed.
     6. Filter promoters shorter than 20 bp (post-subtraction).
     7. (if overlap == "NoOverlap") resolve split promoters using
-       scripts/python/assess_integrity.py — keep TSS-side fragment.
+       scripts/indexing/assess_integrity.py — keep TSS-side fragment.
     8. (if utr == "Yes") extend each promoter to include its 5' UTR using
-       scripts/python/parse_utrs.py and the sorted GFF3.
+       scripts/indexing/parse_utrs.py and the sorted GFF3.
     9. Compute promoter_lengths.txt (gene_id\tlength).
    10. Compute universe.txt (one gene id per line).
    11. bedtools getfasta -name -s, then strip bedtools header suffixes

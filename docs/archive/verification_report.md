@@ -102,7 +102,7 @@ Neither breaks any actual tested functionality — the test_api.py file itself r
 | `openssl rand -hex 32 > admin_token.txt` | README §9.1, deployment.md | Would write a real admin token to a gitignored file; user-only operation |
 | All `curl ... /api/health` health-check commands | deployment.md §2 | Require the docker stack to be running; left to operators |
 
-For the calibration sweep documented in [`docs/perf/minhash_calibration.md`](../perf/minhash-calibration.md) §8, the sweep itself takes ~3 minutes per `m` value (so `0 3 5 10 20` = ~15 min); the document already records the numerical results from a prior reference run, so re-running was not in scope for this verification.
+For the calibration sweep documented in [`docs/perf/minhash_calibration.md`](../reference/minhash-calibration.md) §8, the sweep itself takes ~3 minutes per `m` value (so `0 3 5 10 20` = ~15 min); the document already records the numerical results from a prior reference run, so re-running was not in scope for this verification.
 
 <a id="en-4"></a>
 
@@ -315,7 +315,7 @@ python3 apps/pmet_backend/test_api.py       # actual working form (after pip ins
 | `openssl rand -hex 32 > admin_token.txt` | README §9.1、deployment.md | 会真的写一个 admin token 到 gitignored 文件；用户操作 |
 | 所有 `curl ... /api/health` 健康检查 | deployment.md §2 | 需要 docker 栈在跑；运维触发 |
 
-[`docs/perf/minhash_calibration.md`](../perf/minhash-calibration.md) §8 文档化的 sweep，每个 `m` 值约 3 分钟（`0 3 5 10 20` ≈ 15 分钟）；文档已经记录了一次参考运行的数值结果，本验证不重复跑。
+[`docs/perf/minhash_calibration.md`](../reference/minhash-calibration.md) §8 文档化的 sweep，每个 `m` 值约 3 分钟（`0 3 5 10 20` ≈ 15 分钟）；文档已经记录了一次参考运行的数值结果，本验证不重复跑。
 
 <a id="cn-4"></a>
 

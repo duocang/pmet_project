@@ -7,7 +7,7 @@
 
 set -euo pipefail
 
-script_dir=$(cd -- "$(dirname "$0")/../../.." && pwd)
+script_dir=$(cd -- "$(dirname "$0")/../.." && pwd)
 cd "$script_dir"
 source scripts/lib/print_colors.sh
 
@@ -32,7 +32,7 @@ fi
 parallel_threads=2
 icthresh=4
 
-# Heatmap parameters (must match scripts/r/draw_heatmap.R signature: 7 args).
+# Heatmap parameters (must match scripts/plotting/draw_heatmap.R signature: 7 args).
 # Mirrors the defaults scripts/03 uses for "Overlap" plots.
 heatmap_topn=5
 heatmap_ncol=3
@@ -90,7 +90,7 @@ run_pmet_pass() {
             ;;
     esac
 
-    Rscript scripts/r/draw_heatmap.R    \
+    Rscript scripts/plotting/draw_heatmap.R    \
         Overlap                         \
         "$out_dir/heatmap.png"          \
         "$out_dir/motif_output.txt"     \

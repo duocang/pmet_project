@@ -5,7 +5,7 @@ Both sides start from the same ``motif_output.txt`` and apply the same
 sanity filters (p_adj_bonf ≤ limit; gene_num > 5% × cluster_genes; drop
 cross-cluster pairs when unique_combination is on). They then diverge:
 
-  R   (scripts/r/process_pmet_result.R::ProcessPmetResult)
+  R   (scripts/plotting/process_pmet_result.R::ProcessPmetResult)
       Score every motif by sum(-log10(p_adj)) over pairs containing it,
       take floor(max_motifs / n_clusters) motifs per cluster, then a
       secondary global reshuffle if the union still exceeds max_motifs.
@@ -16,7 +16,7 @@ cross-cluster pairs when unique_combination is on). They then diverge:
 
 This script reproduces the TS logic in Python (it's pure data work, no
 DOM bits) and compares against the R-side dump produced by
-scripts/r/dump_processed_data.R. A clean diff means both UIs are
+scripts/checks/dump_processed_data.R. A clean diff means both UIs are
 plotting the same data; any difference is a real divergence the user
 would see as "the two heatmaps don't agree".
 
@@ -54,7 +54,7 @@ DEFAULT_INPUT = REPO_ROOT / "tests/integration/smoke/fixtures/heatmap/motif_outp
 # gitignored test output makes `make clean-tests` straightforward and
 # survives across reboots (unlike /tmp).
 DEFAULT_REPORT = REPO_ROOT / "results/tests/heatmap/consistency_report.txt"
-R_DUMP_SCRIPT = REPO_ROOT / "scripts/r/dump_processed_data.R"
+R_DUMP_SCRIPT = REPO_ROOT / "scripts/checks/dump_processed_data.R"
 
 
 def parse_pmet_file(path: Path) -> List[dict]:
@@ -191,7 +191,7 @@ def run_r_dump(input_path: Path,
                unique_combination: bool,
                max_motifs: int,
                out_json: Path) -> None:
-    """Invoke scripts/r/dump_processed_data.R from the repo root."""
+    """Invoke scripts/checks/dump_processed_data.R from the repo root."""
     if shutil.which("Rscript") is None:
         raise SystemExit("Rscript not found on PATH — install R or "
                          "skip the consistency check.")
@@ -219,12 +219,12 @@ def run_r_dump(input_path: Path,
 # differ visually even when the underlying data agrees.
 # --------------------------------------------------------------------------
 
-DRAW_HEATMAP_R = REPO_ROOT / "scripts/r/draw_heatmap.R"
+DRAW_HEATMAP_R = REPO_ROOT / "scripts/plotting/draw_heatmap.R"
 
 
 def render_r_png(input_path: Path, out_png: Path,
                  max_motifs: int, max_inches: float = 40) -> None:
-    """Drive scripts/r/draw_heatmap.R to produce the All-clusters PNG."""
+    """Drive scripts/plotting/draw_heatmap.R to produce the All-clusters PNG."""
     if shutil.which("Rscript") is None:
         raise RuntimeError("Rscript not found on PATH")
     out_png.parent.mkdir(parents=True, exist_ok=True)

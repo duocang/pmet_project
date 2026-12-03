@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Run the homotypic stage of a promoter PMET pipeline end-to-end.
 
-Composes the existing helpers in `scripts/python/` and the
+Composes the existing helpers in `scripts/indexing/` and the
 `build/indexing_fimo_fused` binary into a single Python entrypoint.
 Pipelines 03 and 08 use this for their entire stage A; the bash entry
 script then only orchestrates configuration and the heterotypic +
@@ -263,7 +263,7 @@ def main() -> int:
     # ---- 9. Contract validation ----
     step("9. Validating homotypic contract")
     run([
-        "python3", str(PY_DIR / "check_homotypic_contract.py"),
+        "python3", str(PY_DIR.parent / "checks" / "check_homotypic_contract.py"),
         str(out),
     ])
 
