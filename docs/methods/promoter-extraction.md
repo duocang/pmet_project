@@ -155,11 +155,10 @@ The `scripts/indexing/` helpers have grown from "patch tools" to "pipeline backb
 | `build_promoters.py` | Single CLI that does flank → subtract → assess → UTR → `getfasta -s` → bg, replacing inline shell sequences. |
 | `run_homotypic.py` | End-to-end homotypic stage; combines every helper above + `build/indexing_fimo_fused`. The promoter / promoter_gap workflows now invoke this rather than wiring the steps inline. |
 | `check_homotypic_contract.py` | Validates the 5-file schema; runs at end of every indexing pipeline. |
-| `calculate_length_to_tss.py` | TSS-to-neighbour distance per gene. Called by `run_homotypic.py`. |
 | `assess_integrity.py` | Resolves split-promoter fragments; called by `build_promoters.py`. |
 | `parse_utrs.py` | 5'UTR extension. Called by `build_promoters.py`. |
 | `calculate_ic_from_meme.py` | Per-motif IC; called by `run_homotypic.py`. |
-| `parse_meme_file.py` / `parse_meme_batches.py` | Split MEME into single-motif files / N batches for IC computation and parallel FIMO. |
+| `sort_gff3.py` | Sort a GFF3 by chromosome and start. |
 
 Archived (under `scripts/archive/`): `parse_genelines.py`, `calculate_chromosome_length.py`, `calculateICfrommeme.py`, `parse_matrix_n*.py`, `parse_mRNAlines.py`, `parse_promoter_lengths.py`, `parse_promoters.py`, `promoter_add_gap.py`, `promoter_remove_overlap.py`, `strip_newlines.py`. Either subsumed by a new helper, or no active pipeline calls them anymore.
 
@@ -335,11 +334,10 @@ promoter / elements / perf-params 工作流都有预检：取 GFF3 第一条数�
 | `build_promoters.py` | 单 CLI 干完 flank → subtract → assess → UTR → `getfasta -s` → bg，替代原本散在 shell 里的内联序列。 |
 | `run_homotypic.py` | 端到端 homotypic stage；组合上面所有 helper + `build/indexing_fimo_fused`。promoter / promoter_gap 工作流现在调它，而不是把步骤一条条写在 shell 里。 |
 | `check_homotypic_contract.py` | 校验 5 文件 schema；每条 indexing pipeline 末尾跑一次。 |
-| `calculate_length_to_tss.py` | per-gene TSS 到邻基因距离。`run_homotypic.py` 内部调。 |
 | `assess_integrity.py` | 解决 split promoter；`build_promoters.py` 内部调。 |
 | `parse_utrs.py` | 5'UTR 延伸；`build_promoters.py` 内部调。 |
 | `calculate_ic_from_meme.py` | per-motif IC；`run_homotypic.py` 内部调。 |
-| `parse_meme_file.py` / `parse_meme_batches.py` | 把 MEME 切成单 motif 文件 / N 批，给 IC 计算和 FIMO 并行用。 |
+| `sort_gff3.py` | 按染色体和起点排序 GFF3。 |
 
 归档（`scripts/archive/`）：`parse_genelines.py`、`calculate_chromosome_length.py`、`calculateICfrommeme.py`、`parse_matrix_n*.py`、`parse_mRNAlines.py`、`parse_promoter_lengths.py`、`parse_promoters.py`、`promoter_add_gap.py`、`promoter_remove_overlap.py`、`strip_newlines.py`。要么逻辑被新 helper 吸收，要么活跃 pipeline 已不调用。
 

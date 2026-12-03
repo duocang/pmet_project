@@ -13,7 +13,6 @@
 | [1. Purpose & layout](#en-1) | [6. run_strand_realdata.sh](#en-6) |
 | [2. Per-script status](#en-2) | [7. run_strand_one_combo.sh](#en-7) |
 | [3. Quick start](#en-3) | [8. run_ic_sweep.sh](#en-8) |
-| [4. verify_heatmap_consistency.py](#en-4) | [9. verify_baseline.sh](#en-9) |
 | [5. run_smoke.sh](#en-5) | [10. Adding a new check](#en-10) |
 
 <a id="en-1"></a>
@@ -28,7 +27,6 @@ It sits in the middle of the test pyramid: slower than `tests/unit/`, faster and
 tests/integration/
 ├── smoke/                                fast checks wired into `make test-integration`
 │   ├── run.sh                            fast invariants + heatmap consistency (~3–10 s)
-│   ├── verify_heatmap_consistency.py     R-vs-frontend heatmap motif-selection diff (~5–10 s)
 │   └── fixtures/                         tiny FASTA / BED / heatmap fixtures
 └── scripts/                              heavy manual scripts (real-data, slow, opt-in)
     ├── run_strand_one_combo.sh       one-cell perf-params run end-to-end (~1 min, needs TAIR10)
@@ -45,8 +43,7 @@ Every row below was actually run on this machine and the verdict reflects observ
 
 | Script | Wall time | Needs | Verdict |
 |---|---|---|---|
-| `run_smoke.sh` | ~3–10 s | bedtools, samtools, python3, optional Rscript & TAIR10 | ✅ all checks pass; auto-skip the R / TAIR10 sub-checks if either dep is missing |
-| `verify_heatmap_consistency.py` | ~5 s | Rscript + a `motif_output.txt` (PNG render extras: `--render-dir`) | ✅ AGREE on the bundled fixture and on real task outputs |
+| `run_smoke.sh` | ~3–10 s | bedtools, samtools, python3, optional TAIR10 | ✅ all checks pass; auto-skip the TAIR10 sub-checks if either dep is missing |
 | `run_strand_realdata.sh` | ~3 s | TAIR10 (`data/reference/TAIR10.{fasta,gff3}`) | ✅ skips cleanly without TAIR10, passes with it |
 | `run_strand_one_combo.sh` | ~1 min | TAIR10, full FIMO + PMET stack | ✅ runs end-to-end (verified by source review; rerun whenever `02_perf_params.sh` grid changes) |
 | `run_ic_sweep.sh` | ~15 s × N IC values | a homotypic index dir | ✅ verified end-to-end against `data/demos/promoters/pairing/demo` (2 ICs, ~30 s) |
@@ -57,80 +54,12 @@ Every row below was actually run on this machine and the verdict reflects observ
 ## 3. Quick start
 
 ```bash
-# Fast invariants + heatmap consistency. This is what `make test-integration` runs.
+# Fast invariants. This is what `make test-integration` runs.
 make test-integration
 
 # Real-data strand extraction (auto-skips if TAIR10 not yet fetched).
 bash tests/integration/scripts/run_strand_realdata.sh
 
-# Heatmap consistency on your own task output.
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input results/app/<task_id>/pairing/motif_output.txt
-```
-
-<a id="en-4"></a>
-
-## 4. verify_heatmap_consistency.py — R vs frontend motif selection
-
-**Why it exists.** Both the R heatmap pipeline (`scripts/plotting/draw_heatmap.R`, used by the CLI workflows and the embedded QuickLook) and the frontend visualizer (`/visualize`) consume the same `motif_output.txt`. Historically they used **different motif-selection algorithms** so the two heatmaps showed different motifs for the same input. The frontend now mirrors R's algorithm; this script is the regression check that keeps it that way.
-
-**Wired into `make test-integration`.** `run_smoke.sh` runs this check at the tail against the bundled fixture under `fixtures/heatmap/motif_output.txt` whenever `Rscript` is on `$PATH` (skipped cleanly otherwise — same conditional pattern as the TAIR10 strand check).
-
-**What it does.**
-
-1. Parses a `motif_output.txt`.
-2. Re-runs R's `ProcessPmetResult` via `scripts/checks/dump_processed_data.R`, dumps the per-cluster motif list to JSON.
-3. Replicates the frontend's `processPmetResult()` (in `apps/pmet_frontend/app/visualize/page.tsx`) in Python and computes its own per-cluster motif list.
-4. Diffs the two motif sets per cluster. Exits 0 on agree, 1 on diverge, 2 on tooling errors.
-
-**Needs.**
-
-| | |
-|---|---|
-| `Rscript` | required (drives the R-side dump) |
-| `python3` | 3.9+ (uses `Path.is_relative_to`) |
-| `motif_output.txt` | any PMET pairing output; default fixture is `tests/integration/smoke/fixtures/heatmap/motif_output.txt`, real-task outputs work too |
-| Playwright + Chromium | optional, only for `--render-dir` (visual side-by-side) |
-| Docker stack at `--base-url` | optional, only for `--render-dir` frontend capture |
-
-**Commands.**
-
-```bash
-# Default: data-level check on the bundled fixture.
-python3 tests/integration/smoke/verify_heatmap_consistency.py
-
-# On a real task's output.
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input results/app/<task_id>/pairing/motif_output.txt
-
-# Tune the cap if you want to match a specific draw_heatmap.R run.
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input <path> --max-motifs 30 --p-adj-limit 0.05
-
-# Visual side-by-side. Drops r.png + frontend.png into the chosen dir.
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input <path> --render-dir tmp/heatmap_visuals
-```
-
-**Produces.**
-
-| Where | What |
-|---|---|
-| **stdout** | one line per cluster (`== <cluster>: N motifs match` on agree; `!! <cluster>: motif set differs ...` on diverge), plus the trailing `# wrote ...` pointer |
-| `results/tests/heatmap/consistency_report.txt` | the same report as stdout, persisted across runs (rewritten every invocation). Override with `--report PATH` |
-| `<dir>/r.png` | with `--render-dir <dir>`: R's `draw_heatmap.R` output. Always rendered when Rscript is on PATH |
-| `<dir>/frontend.png` | with `--render-dir <dir>`: Playwright-captured frontend heatmap. Skipped with a stderr install hint if Playwright isn't installed |
-
-Sample agree report:
-
-```
-# heatmap consistency report
-# input:  tests/integration/smoke/fixtures/heatmap/motif_output.txt
-# params: p_adj_limit=0.05 unique=True max_motifs=30
-# verdict: AGREE
-
-== heat_down: 15 motifs match
-== heat_up: 15 motifs match
 ```
 
 <a id="en-5"></a>
@@ -143,13 +72,11 @@ Sample agree report:
 
 1. `bedtools getfasta -s` reverse-complements minus-strand entries.
 2. `build_promoters.py` invokes `bedtools getfasta` with `-s`.
-3. Pipeline 01's input fixtures exist and `draw_heatmap.R` is called with the right number of args.
 4. Chromosome-name preflight is present in the promoter+anno workflows.
 5. `assess_integrity.py` correctly resolves non-adjacent same-gene fragments.
 6. Real-data TAIR10 strand extraction (skipped if TAIR10 not fetched).
-7. R-vs-frontend heatmap motif selection (skipped if Rscript not on PATH; see [§4](#en-4)).
 
-**Needs.** `bedtools`, `samtools`, `python3` always; `Rscript` and `data/reference/TAIR10.{fasta,gff3}` optional (the relevant sub-check skips cleanly when missing).
+**Needs.** `bedtools`, `samtools`, `python3` always; `data/reference/TAIR10.{fasta,gff3}` optional (the relevant sub-check skips cleanly when missing).
 
 **Command.**
 
@@ -327,7 +254,6 @@ Exits 0 on match, 1 on diverge, 2 on usage errors. The default exclude pattern d
 | [1. 用途与目录](#cn-1) | [6. run_strand_realdata.sh](#cn-6) |
 | [2. 各脚本状态](#cn-2) | [7. run_strand_one_combo.sh](#cn-7) |
 | [3. Quick start](#cn-3) | [8. run_ic_sweep.sh](#cn-8) |
-| [4. verify_heatmap_consistency.py](#cn-4) | [9. verify_baseline.sh](#cn-9) |
 | [5. run_smoke.sh](#cn-5) | [10. 新增 check](#cn-10) |
 
 <a id="cn-1"></a>
@@ -342,7 +268,6 @@ Exits 0 on match, 1 on diverge, 2 on usage errors. The default exclude pattern d
 tests/integration/
 ├── smoke/                                进 `make test-integration` 的快检查
 │   ├── run.sh                            快不变量 + 热图一致性（~3–10 秒）
-│   ├── verify_heatmap_consistency.py     R vs 前端热图 motif 选择 diff（~5–10 秒）
 │   └── fixtures/                         小 FASTA / BED / 热图 fixture
 └── scripts/                              手动跑的重脚本（真实数据、慢、opt-in）
     ├── run_strand_one_combo.sh       perf-params 一格端到端（~1 分钟，需 TAIR10）
@@ -359,8 +284,7 @@ tests/integration/
 
 | 脚本 | 耗时 | 需要 | 状态 |
 |---|---|---|---|
-| `run_smoke.sh` | ~3–10 秒 | bedtools、samtools、python3，可选 Rscript 与 TAIR10 | ✅ 全过；R / TAIR10 子项缺依赖时干净跳过 |
-| `verify_heatmap_consistency.py` | ~5 秒 | Rscript + 一份 `motif_output.txt`（视觉对比需 `--render-dir`） | ✅ 在 bundled fixture 与真实任务输出上都 AGREE |
+| `run_smoke.sh` | ~3–10 秒 | bedtools、samtools、python3，可选 TAIR10 | ✅ 全过；TAIR10 子项缺依赖时干净跳过 |
 | `run_strand_realdata.sh` | ~3 秒 | TAIR10（`data/reference/TAIR10.{fasta,gff3}`） | ✅ 没 TAIR10 干净跳过，有就过 |
 | `run_strand_one_combo.sh` | ~1 分钟 | TAIR10、完整 FIMO + PMET 栈 | ✅ 端到端能跑（源码 review 验证；改 `02_perf_params.sh` grid 时建议复跑） |
 | `run_ic_sweep.sh` | ~15 秒 × N | 同型索引目录 | ✅ 已在 `data/demos/promoters/pairing/demo` 上端到端跑过（2 个 IC，~30 秒） |
@@ -377,74 +301,6 @@ make test-integration
 # 真实数据 strand 抽取（没 TAIR10 自动跳过）。
 bash tests/integration/scripts/run_strand_realdata.sh
 
-# 在自己的任务输出上跑热图一致性检查。
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input results/app/<task_id>/pairing/motif_output.txt
-```
-
-<a id="cn-4"></a>
-
-## 4. verify_heatmap_consistency.py —— R 与前端 motif 选择一致性
-
-**为什么有这玩意**：R 端热图流水线（`scripts/plotting/draw_heatmap.R`，CLI workflow + 任务详情页 QuickLook 都走它）和前端 `/visualize` 共用同一份 `motif_output.txt`。两边一度用**不同的 motif 选择算法**，同一份输入挑出来的 motif 完全不同。前端现在已经对齐到 R 算法，本脚本就是把这件事固化成回归 check。
-
-**已并入 `make test-integration`**：`run_smoke.sh` 在尾部自动针对 `fixtures/heatmap/motif_output.txt` 跑一遍这个检查（只要 `Rscript` 在 `$PATH` 上；不在就干净跳过 —— 跟 TAIR10 strand 检查同样的条件）。
-
-**在做什么**：
-
-1. 解析 `motif_output.txt`。
-2. 通过 `scripts/checks/dump_processed_data.R` 跑 R 的 `ProcessPmetResult`，把 per-cluster motif list 输出成 JSON。
-3. 用 Python 复刻前端 [`apps/pmet_frontend/app/visualize/page.tsx::processPmetResult`](../../apps/pmet_frontend/app/visualize/page.tsx) 的逻辑，自己算一份 per-cluster motif list。
-4. per-cluster 比对两个集合。一致 exit 0，分叉 exit 1，工具/输入错 exit 2。
-
-**需要**：
-
-| | |
-|---|---|
-| `Rscript` | 必需（驱动 R 端 dump） |
-| `python3` | 3.9+（用了 `Path.is_relative_to`） |
-| `motif_output.txt` | 任意 PMET pairing 输出；默认 fixture 是 `tests/integration/smoke/fixtures/heatmap/motif_output.txt`，真实任务输出也行 |
-| Playwright + Chromium | 可选，仅 `--render-dir`（视觉对比）要用 |
-| 跑着的 docker 栈（`--base-url`） | 可选，仅 `--render-dir` 抓前端图要用 |
-
-**命令**：
-
-```bash
-# 默认：bundled fixture 上的数据级 check。
-python3 tests/integration/smoke/verify_heatmap_consistency.py
-
-# 真实任务的输出。
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input results/app/<task_id>/pairing/motif_output.txt
-
-# 调上限匹配某次 draw_heatmap.R 跑的。
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input <path> --max-motifs 30 --p-adj-limit 0.05
-
-# 视觉左右对比。在指定目录里输出 r.png + frontend.png。
-python3 tests/integration/smoke/verify_heatmap_consistency.py \
-    --input <path> --render-dir tmp/heatmap_visuals
-```
-
-**产出**：
-
-| 位置 | 内容 |
-|---|---|
-| **stdout** | 每个 cluster 一行（一致 `== <cluster>: N motifs match`，分叉 `!! <cluster>: motif set differs ...` 加双向独有 motif），尾部 `# wrote ...` 指示报告路径 |
-| `results/tests/heatmap/consistency_report.txt` | 跟 stdout 同内容，落盘留底（每次重写）。`--report PATH` 可改写 |
-| `<dir>/r.png` | 带 `--render-dir <dir>` 时：R `draw_heatmap.R` 输出。Rscript 在 PATH 上时一定生成 |
-| `<dir>/frontend.png` | 带 `--render-dir <dir>` 时：Playwright 抓的前端热图。没装 Playwright 时 stderr 打安装提示后跳过 |
-
-报告样例（一致）：
-
-```
-# heatmap consistency report
-# input:  tests/integration/smoke/fixtures/heatmap/motif_output.txt
-# params: p_adj_limit=0.05 unique=True max_motifs=30
-# verdict: AGREE
-
-== heat_down: 15 motifs match
-== heat_up: 15 motifs match
 ```
 
 <a id="cn-5"></a>
@@ -457,13 +313,11 @@ python3 tests/integration/smoke/verify_heatmap_consistency.py \
 
 1. `bedtools getfasta -s` 对负链做反向互补。
 2. `build_promoters.py` 调 `bedtools getfasta` 时带了 `-s`。
-3. Pipeline 01 的输入 fixture 存在，`draw_heatmap.R` 调用参数数对。
 4. promoter+anno workflow 里都有染色体名预检。
 5. `assess_integrity.py` 正确处理非相邻同基因 fragment。
 6. 真实数据 TAIR10 strand 抽取（缺 TAIR10 跳过）。
-7. R-vs-前端 motif 选择一致性（缺 Rscript 跳过；见 [§4](#cn-4)）。
 
-**需要**：必有 `bedtools`、`samtools`、`python3`；可选 `Rscript`、`data/reference/TAIR10.{fasta,gff3}`（缺了对应子检查会干净跳过）。
+**需要**：必有 `bedtools`、`samtools`、`python3`；可选 `data/reference/TAIR10.{fasta,gff3}`（缺了对应子检查会干净跳过）。
 
 **命令**：
 

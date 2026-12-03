@@ -75,11 +75,11 @@ The leading `0X_` numbering used pre-monorepo (`03_promoter.sh`, `06_elements_lo
 
 When a script is retired, move it to `scripts/archive/` rather than deleting.
 
-`scripts/plotting/<verb>_<object>.R` (preferred) or `<object>_<verb>.R` (grandfathered). Examples: `draw_heatmap.R`, `process_pmet_result.R`, `motif_pair_diagonal.R`.
+`scripts/plotting/<noun>.py`, e.g. `heatmaps.py`, `selection.py`.
 
 `scripts/lib/<topic>.sh` — small bash helpers sourced by other scripts. `print_colors.sh`, `progress.sh`, `timer.sh`, `minhash.sh`.
 
-`scripts/third_party/` — vendored upstream code (e.g. `gff3sort/`). Treated as a black box; updates from upstream replace the directory wholesale.
+No vendored third-party scripts are kept.
 
 <a id="en-4"></a>
 
@@ -273,11 +273,11 @@ scripts/workflows/
 
 退役的脚本搬到 `scripts/archive/`，不要直接删。
 
-`scripts/plotting/<verb>_<object>.R`（首选）或 `<object>_<verb>.R`（遗留）。例：`draw_heatmap.R`、`process_pmet_result.R`、`motif_pair_diagonal.R`。
+`scripts/plotting/<noun>.py`，如 `heatmaps.py`、`selection.py`。
 
 `scripts/lib/<topic>.sh` —— 被其它脚本 source 的 bash 小工具。`print_colors.sh`、`progress.sh`、`timer.sh`、`minhash.sh`。
 
-`scripts/third_party/` —— 厂商代码（如 `gff3sort/`）。当黑盒处理；上游更新就整目录替换。
+仓库不保留第三方厂商脚本。
 
 <a id="cn-4"></a>
 

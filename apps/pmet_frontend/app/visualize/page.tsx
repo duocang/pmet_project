@@ -440,7 +440,7 @@ function VisualizePageContent() {
 
     // Match R's TopMotifsGenerator(by.cluster=FALSE, exclusive.motifs=FALSE):
     // axis = union of every cluster's top motifs, sorted alphabetically.
-    // Shared motifs across clusters are kept — R's draw_heatmap.R passes
+    // Shared motifs across clusters are kept — the static plots pass
     // exclusive_motifs=FALSE.
     const allMotifs = [...new Set(Object.values(motifsMap).flat())].sort();
     if (allMotifs.length === 0) return null;

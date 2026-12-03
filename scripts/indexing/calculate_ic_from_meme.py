@@ -32,7 +32,7 @@ def split_motifs(lines):
 
     The block returned is the full slice from the MOTIF header line up to (but
     not including) the next MOTIF header (or EOF), matching the slice that
-    the legacy `parse_meme_file.py` used to dump.
+    earlier tooling wrote.
     """
     motif_idx = [i for i, line in enumerate(lines) if line.startswith('MOTIF')]
     if not motif_idx:
@@ -40,7 +40,7 @@ def split_motifs(lines):
     boundaries = motif_idx + [len(lines)]
     for start, end in zip(boundaries[:-1], boundaries[1:]):
         header = lines[start]
-        # Mirror legacy parse_meme_file.py: upper-case the entire MOTIF header
+        # Match the motif files written elsewhere: upper-case the entire MOTIF header
         # before extracting the id. Downstream pairing_parallel joins fimohits ↔
         # IC.txt ↔ binomial_thresholds by motif id, and the indexing_fimo_fused
         # path also feeds an uppercased meme — keep IC.txt's id column in the

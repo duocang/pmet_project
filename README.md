@@ -103,7 +103,6 @@ System tools the workflows assume on `$PATH`. `00_env_check.sh` sanity-checks th
 | GNU `parallel` | any | promoter / elements | per-cluster fan-out |
 | MEME suite (`fasta-get-markov`, `fimo`) | 5.0+ | indexing | scans motifs against sequence |
 | `python3` | 3.8+ | helper scripts + backend | backend deps in `apps/pmet_backend/requirements.txt` |
-| `R` + `Rscript` | 4.0+ | heatmap stage only | packages: see [`scripts/setup/install_packages.R`](scripts/setup/install_packages.R). Without R the `motif_output.txt` is still produced; only the heatmap step is skipped. |
 
 For the web stack ([§9](#en-9)) you also need:
 
@@ -122,7 +121,7 @@ The bundled demo needs nothing extra. For real runs:
 - **TAIR10 reference (~250 MB)** — needed by `promoter.sh` / `elements.sh`. Run `bash scripts/setup/00_env_check.sh` (also checks `$PATH` tool versions).
 - **21-species pre-computed indexes (~16 GB)** — needed by `pair_only.sh` against canonical species and by the web app's `promoters_pre` mode. Run `make fetch-data` **once**.
 
-R heatmap is best-effort: install per [`scripts/setup/install_packages.R`](scripts/setup/install_packages.R) or skip — `motif_output.txt` is produced regardless.
+Heatmaps are drawn with matplotlib (installed from `apps/pmet_backend/requirements.txt`); without it `motif_output.txt` is still produced.
 
 ### Save yourself an hour
 
@@ -445,7 +444,7 @@ Seven tracks, each catching a **different class of regression**. Fastest first; 
 |---|---|---|
 | Core math kernels (C/C++) | `make test-core` (or `make test-pairing` / `make test-indexing`) | Catches refactors that silently break the math under the engines (BH, hypergeometric, MinHash, …) before a real workflow writes wrong p-values. Test binary links the same OBJECT library production uses — no test/prod drift. **< 5 s.** 110 cases. |
 | Repo-wide unit tests (Python / R / bash / TS) | `make test-unit` | One test file per fixed bug — locks each fix in so a future refactor cannot quietly re-introduce it. Frontend tsx auto-skips if `apps/pmet_frontend/node_modules` is absent. **< 5 s.** 16 test files. |
-| Pipeline-level integration | `make test-integration` (smoke; heavier scripts in [`tests/integration/README.md`](tests/integration/README.md)) | Cross-script invariants unit tests miss: `bedtools -s`, chromosome-name preflight, GFF3 fragment handling, R-vs-frontend heatmap consistency. **~3–10 s** depending on whether `Rscript` is on PATH. |
+| Pipeline-level integration | `make test-integration` (smoke; heavier scripts in [`tests/integration/README.md`](tests/integration/README.md)) | Cross-script invariants unit tests miss: `bedtools -s`, chromosome-name preflight, GFF3 fragment handling. **~3–10 s**. |
 | Backend API smoke | `make test-backend-smoke` | FastAPI 5-stage smoke (imports / TaskCreate / StorageService / PMETExecutor / app load). Reads `/tmp/pmet_test_venv` if present, else system python3. **~2 s.** |
 | Frontend E2E (Playwright) | `make test-e2e` ([`apps/pmet_frontend/e2e/`](apps/pmet_frontend/e2e/)) | Replays the admin walkthrough in a real browser — login redirect / health / audit / cleanup refresh / brute-force lockout. **Needs dev server + `PMET_E2E_ADMIN_TOKEN`** env var; self-skips if env is absent. ~10 s once both are up. |
 | Workflow audit ([`tests/audit/`](tests/audit/)) | `make test-audit` (or `python3 tests/audit/generate.py <name>`) | Runs each workflow end-to-end against canonical inputs, rewrites [`docs/workflows/*.md`](docs/workflows/) with fresh numbers + SHA-256 anchors. pair_only ~15 s, intervals ~16 s, promoter ~2 min, elements ~5 min. **Writes to `docs/workflows/`** → opt-in. |
@@ -453,7 +452,7 @@ Seven tracks, each catching a **different class of regression**. Fastest first; 
 
 CI ([`.github/workflows/test.yml`](.github/workflows/test.yml)) runs the first four tracks in parallel on every push / PR. Per-track case lists live in [`docs/reference/test-coverage.md`](docs/reference/test-coverage.md) so this table stays scannable.
 
-**Running the GitHub workflow locally** — `make test` is usually enough, but the CI runner installs a slightly different toolchain (Ubuntu apt instead of macOS brew, fresh `r-base` without your CRAN packages, no TAIR10 fetched, …) and a check that passes locally can still fail there. [`nektos/act`](https://github.com/nektos/act) reproduces the workflow in a local Docker container so you can find out before you push:
+**Running the GitHub workflow locally** — `make test` is usually enough, but the CI runner installs a slightly different toolchain (Ubuntu apt instead of macOS brew, no TAIR10 fetched, …) and a check that passes locally can still fail there. [`nektos/act`](https://github.com/nektos/act) reproduces the workflow in a local Docker container so you can find out before you push:
 
 ```bash
 # macOS
@@ -480,7 +479,7 @@ The six things that bite new users most often. Each is a real support email redu
 | Pipeline aborts with `Chromosome name mismatch (gff3='Chr1', fasta='1')` | TAIR10 ships chromosomes as `1, 2, ...`; many other GFF3s use `Chr1, Chr2, ...`. The two files have to agree. | Rename one side, or pass matching files. The `promoter` / `elements` / `02_perf_params` workflows all have a preflight that catches this *before* they waste an hour on FIMO. |
 | `intervals.sh` errors on a header containing `:` (e.g. `chr1:1234-5678`) | FIMO and the binary `fimohits` format don't accept `:` in FASTA record names. | `intervals.sh` auto-sanitises `:` → `_`. If you still hit this, you're calling the lower-level binary directly — go through the workflow script instead. |
 | Pairing complains about an empty / wrong gene list | The gene list is **two columns** (`cluster_name<TAB>gene_id`), not one. | See [`data/demos/promoters/pairing/demo`](data/demos/promoters/pairing/demo) for the canonical shape; [`data/genes/genes_cell_type_treatment.txt`](data/genes/genes_cell_type_treatment.txt) is a real-world example. |
-| `motif_output.txt` is produced but no heatmap appears | R or one of its packages (`ggplot2`, `RColorBrewer`, `pheatmap`) is missing. | The heatmap stage is best-effort — install with `Rscript scripts/setup/install_packages.R` and rerun, or just consume `motif_output.txt` directly and skip the heatmap. |
+| `motif_output.txt` is produced but no heatmap appears | `matplotlib` / `pandas` are missing, or no pair passed the significance filter. | `pip install -r apps/pmet_backend/requirements.txt`; the run log says which case it was. |
 | `make up` says `port 5960 already in use` | Another container or a non-docker process is bound to 5960. | The Makefile auto-stops leftover docker containers on 5960; if it still fails, the bound process is non-docker — the error message lists the PID. Free it, or change the host port in [`deploy/docker-compose.yml`](deploy/docker-compose.yml). |
 | Web task is stuck on "running" forever | The worker was SIGKILLed mid-run and never wrote the final status. | The `liveness-watchdog` container marks any task with no `progress.json` update for 15 min as `failed`. To rescue earlier: `cd deploy && make restart-worker` and resubmit. |
 
@@ -592,7 +591,6 @@ workflow 假定在 `$PATH` 上的系统工具。`00_env_check.sh` 会做同样�
 | GNU `parallel` | 任意 | promoter / elements | per-cluster fan-out |
 | MEME suite（`fasta-get-markov`、`fimo`） | 5.0+ | indexing | motif 对序列扫描 |
 | `python3` | 3.8+ | helper 脚本 + 后端 | 后端依赖在 `apps/pmet_backend/requirements.txt` |
-| `R` + `Rscript` | 4.0+ | 仅 heatmap 阶段 | 包列表见 [`scripts/setup/install_packages.R`](scripts/setup/install_packages.R)。缺 R 不影响 `motif_output.txt`，只跳过 heatmap。 |
 
 跑 web 栈（[§9](#cn-9)）还要：
 
@@ -612,7 +610,7 @@ demo 不需要额外数据。真实数据：
 - **TAIR10 参考（~250 MB）** —— `promoter.sh` / `elements.sh` 要用。跑 `bash scripts/setup/00_env_check.sh`（顺带检查 `$PATH` 上的工具版本）。
 - **21 物种预计算索引（~16 GB）** —— `pair_only.sh` 跑 canonical 物种、web app 的 `promoters_pre` 模式都要用。`make fetch-data` 跑**一次**。
 
-R heatmap best-effort：按 [`scripts/setup/install_packages.R`](scripts/setup/install_packages.R) 装包或者跳过 —— `motif_output.txt` 都照出。
+热图用 matplotlib 绘制（随 `apps/pmet_backend/requirements.txt` 安装）；缺它时 `motif_output.txt` 照常产出。
 
 ### 帮你省一小时
 
@@ -940,7 +938,7 @@ PMET 给用户发结果通知邮件，并通过 `@pmet.online` 收信。两项�
 |---|---|---|
 | Core 数学 kernel（C/C++） | `make test-core`（或 `make test-pairing` / `make test-indexing`） | 防重构悄悄把引擎下面的数学（BH、超几何、MinHash …）改坏，在真实 workflow 把错的 p 值写出之前就 fail。测试二进制与生产共享同一份 OBJECT library —— 测的就是跑的。**< 5 秒。** 110 case。 |
 | 仓库级单元测试（Python / R / bash / TS） | `make test-unit` | 每个 fix 一份 test，把修过的 bug 钉死，防下次重构又悄悄退化。前端 tsx 在缺 `apps/pmet_frontend/node_modules` 时自动跳过。**< 5 秒。** 16 个 test 文件。 |
-| Pipeline 级集成 | `make test-integration`（跑 smoke；其它重脚本见 [`tests/integration/README.md`](tests/integration/README.md)） | 单元测试盖不到的跨脚本不变量：`bedtools -s`、染色体名预检、GFF3 拆段、R 与前端热图一致性。**smoke ~3–10 秒**，取决于 PATH 上有没有 `Rscript`。 |
+| Pipeline 级集成 | `make test-integration`（跑 smoke；其它重脚本见 [`tests/integration/README.md`](tests/integration/README.md)） | 单元测试盖不到的跨脚本不变量：`bedtools -s`、染色体名预检、GFF3 拆段。**smoke ~3–10 秒**。 |
 | 后端 API smoke | `make test-backend-smoke` | FastAPI 5 阶段 smoke（imports / TaskCreate / StorageService / PMETExecutor / app load）。优先用 `/tmp/pmet_test_venv`，没有则 fallback 系统 python3。**~2 秒。** |
 | 前端 E2E（Playwright） | `make test-e2e`（[`apps/pmet_frontend/e2e/`](apps/pmet_frontend/e2e/)） | 真浏览器跑管理员 walkthrough —— 登录跳转 / 健康检查 / audit 日志 / cleanup 刷新 / brute-force 锁。**需要 dev server + `PMET_E2E_ADMIN_TOKEN`** env；缺 env 时整套 skip。环境齐了 ~10 秒。 |
 | Workflow audit（[`tests/audit/`](tests/audit/)） | `make test-audit`（或 `python3 tests/audit/generate.py <name>` 跑指定） | 把每个 workflow 用 canonical 输入跑一遍，把新数字 + SHA-256 anchor 重新渲染回 [`docs/workflows/*.md`](docs/workflows/)。pair_only ~15 s，intervals ~16 s，promoter ~2 min，elements ~5 min。**会写 `docs/workflows/`** → opt-in。 |
@@ -948,7 +946,7 @@ PMET 给用户发结果通知邮件，并通过 `@pmet.online` 收信。两项�
 
 CI（[`.github/workflows/test.yml`](.github/workflows/test.yml)）每次 push / PR 并行跑前四条。每条 track 覆盖了哪些具体 case 见 [`docs/reference/test-coverage.md`](docs/reference/test-coverage.md)，让上表保持易扫。
 
-**本地跑 GitHub workflow** —— `make test` 一般够用，但 CI runner 的工具链跟你本地不一样（Ubuntu apt vs macOS brew、裸 `r-base` 没有你装的 CRAN 包、没拉 TAIR10 …），本地通过的 check 上去还是可能失败。[`nektos/act`](https://github.com/nektos/act) 把 workflow 跑在本地 Docker 容器里，能在推送前先发现：
+**本地跑 GitHub workflow** —— `make test` 一般够用，但 CI runner 的工具链跟你本地不一样（Ubuntu apt vs macOS brew、没拉 TAIR10 …），本地通过的 check 上去还是可能失败。[`nektos/act`](https://github.com/nektos/act) 把 workflow 跑在本地 Docker 容器里，能在推送前先发现：
 
 ```bash
 # macOS
@@ -975,7 +973,7 @@ act push                     # 模拟 git push 事件（跑全部）
 | pipeline 报 `Chromosome name mismatch (gff3='Chr1', fasta='1')` 然后中止 | TAIR10 的染色体名是 `1, 2, ...`；很多别的 GFF3 是 `Chr1, Chr2, ...`。两边必须一致。 | 改一边的名字，或者直接换匹配的文件。`promoter` / `elements` / `02_perf_params` 几条 workflow 都有这个预检，会在跑 FIMO **之前**就拦下来，省你一小时。 |
 | `intervals.sh` 在含 `:` 的 header（例如 `chr1:1234-5678`）上报错 | FIMO 和二进制 `fimohits` 格式都不认 FASTA record 名里的 `:`。 | `intervals.sh` 会自动把 `:` → `_`。还撞这个错说明你直接调底层二进制了 —— 走 workflow 脚本就行。 |
 | pairing 抱怨 gene list 空了 / 格式不对 | gene list 是**两列**（`cluster_name<TAB>gene_id`），不是一列。 | 看 [`data/demos/promoters/pairing/demo`](data/demos/promoters/pairing/demo) 的标准形态；[`data/genes/genes_cell_type_treatment.txt`](data/genes/genes_cell_type_treatment.txt) 是个真实样本。 |
-| `motif_output.txt` 跑出来了，heatmap 没出 | R 或它的某个包（`ggplot2`、`RColorBrewer`、`pheatmap`）没装。 | heatmap stage 是 best-effort —— 装了：`Rscript scripts/setup/install_packages.R` 重跑；不装：直接消费 `motif_output.txt` 也行。 |
+| `motif_output.txt` 跑出来了，heatmap 没出 | 缺 `matplotlib` / `pandas`，或没有 pair 通过显著性过滤。 | `pip install -r apps/pmet_backend/requirements.txt`；运行日志会说明是哪种。 |
 | `make up` 报 `port 5960 already in use` | 另一个容器或非 docker 进程占着 5960 端口。 | Makefile 会先尝试把 5960 上残留的 docker 容器停掉；还失败就是非 docker 进程占着 —— 错误信息里有 PID。腾出来，或者改 [`deploy/docker-compose.yml`](deploy/docker-compose.yml) 里的 host 端口。 |
 | web 任务一直卡在 "running" | worker 跑一半被 SIGKILL 了，没机会写最终状态。 | `liveness-watchdog` 容器会把 `progress.json` 超过 15 分钟没更新的任务标 `failed`。想立刻救场：`cd deploy && make restart-worker` 然后重提一次。 |
 

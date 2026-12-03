@@ -25,7 +25,7 @@ Sibling test directories serve different purposes:
 
 | Directory | Scope | Wall time | Needs |
 |---|---|---|---|
-| `tests/unit/` (this) | One function, no I/O beyond a tmp dir | < 5 s | bash + Rscript + python3 (+ tsx if frontend node_modules installed) |
+| `tests/unit/` (this) | One function, no I/O beyond a tmp dir | < 5 s | bash + python3 (+ tsx if frontend node_modules installed) |
 | `tests/integration/` | Cross-script invariants on tiny fixtures | < 5 s | bedtools, samtools |
 | `tests/audit/` | Whole-workflow runs against canonical inputs | minutes | full PMET stack |
 | `tests/baseline/` | Build + run + fingerprint hash diff | minutes | full PMET stack |
@@ -38,7 +38,7 @@ Sibling test directories serve different purposes:
 make test-unit                    # equivalent to: bash tests/unit/run.sh
 ```
 
-**Needs** — `python3` always; `Rscript` for the heatmap test; `apps/pmet_frontend/node_modules/.bin/tsx` for the Zustand store test (i.e. `npm install` was run at least once). Missing tools auto-skip with a clear message — they don't fail the run.
+**Needs** — `python3` with the backend requirements; `apps/pmet_frontend/node_modules/.bin/tsx` for the Zustand store test (i.e. `npm install` was run at least once). Missing tools auto-skip with a clear message — they don't fail the run.
 
 **Produces** — stdout only. Exit 0 if every wired-in test file returned 0; exit 1 if any failed.
 
@@ -65,23 +65,15 @@ OK
 [unit] all 9 test file(s) passed
 ```
 
-A SKIP message is informational, not a failure — common ones: "`Rscript not found`", "`apps/pmet_frontend/node_modules not installed`". A FAIL prints the failing assertion plus the traceback for that test file, then keeps going to the next file (so one bad file doesn't hide later breakage).
+A SKIP message is informational, not a failure — common ones: "`apps/pmet_frontend/node_modules not installed`". A FAIL prints the failing assertion plus the traceback for that test file, then keeps going to the next file (so one bad file doesn't hide later breakage).
 
 <a id="en-3"></a>
 
 ## 3. Current tests
 
-### `test_heatmap_dim_cap.R`
+### `test_heatmap.py`
 
-Covers the bug fixed in commit `4fd9aa2` (fix(heatmap): cap motifs, size figures dynamically). The original `scripts/plotting/heatmap.R` hard-coded `height <- 10 * ceiling(N/2)`; with many clusters this exceeded `ggplot2::ggsave`'s 50-inch sanity limit and aborted the whole task.
-
-The fix lives at `scripts/plotting/heatmap.R::compute_dims` (top-level since the unit-test refactor); this test verifies:
-
-- 25-cluster grid fits within `max_inches`
-- small inputs are not inflated up to the cap
-- monotonic in motif count
-- extreme inputs (1000 motifs × 100 rows) still cap
-- `max_inches` is configurable
+Static heatmaps: motif selection and cell values match the references in `fixtures/heatmap/` (recorded from the R implementation this replaced; the viewer's `test_selection.ts` uses the same files), the canvas is capped, and every view renders.
 
 ### `test_stage_status.py`
 
@@ -205,7 +197,7 @@ Convention:
 
 | 目录 | 范围 | 耗时 | 需要 |
 |---|---|---|---|
-| `tests/unit/`（本目录） | 单函数，I/O 不出 tmp 目录 | < 5 秒 | bash + Rscript + python3（前端 node_modules 装了再加 tsx） |
+| `tests/unit/`（本目录） | 单函数，I/O 不出 tmp 目录 | < 5 秒 | bash + python3（前端 node_modules 装了再加 tsx） |
 | `tests/integration/` | 跨脚本不变量 + 小 fixture | < 5 秒 | bedtools、samtools |
 | `tests/audit/` | 整 workflow 跑 canonical 输入 | 分钟 | 完整 PMET 栈 |
 | `tests/baseline/` | build + run + 指纹 hash diff | 分钟 | 完整 PMET 栈 |
@@ -218,7 +210,7 @@ Convention:
 make test-unit                    # 等价于：bash tests/unit/run.sh
 ```
 
-**需要** —— `python3` 必装；heatmap 测试要 `Rscript`；Zustand store 测试要 `apps/pmet_frontend/node_modules/.bin/tsx`（即至少跑过一次 `npm install`）。缺工具自动跳过并明确说明，不算 fail。
+**需要** —— `python3` 必装；需带后端依赖的 python3；Zustand store 测试要 `apps/pmet_frontend/node_modules/.bin/tsx`（即至少跑过一次 `npm install`）。缺工具自动跳过并明确说明，不算 fail。
 
 **产出** —— 仅 stdout。所有挂上去的 test 文件返回 0 就 exit 0；任一失败 exit 1。
 
@@ -245,23 +237,15 @@ OK
 [unit] all 9 test file(s) passed
 ```
 
-SKIP 是提示，不是失败 —— 常见的："`Rscript not found`"、 "`apps/pmet_frontend/node_modules not installed`"。FAIL 会打出失败的断言 + 该 test 文件的 traceback，然后继续跑下一个文件（一个坏的不会盖住后面的崩溃）。
+SKIP 是提示，不是失败 —— 常见的："`apps/pmet_frontend/node_modules not installed`"。FAIL 会打出失败的断言 + 该 test 文件的 traceback，然后继续跑下一个文件（一个坏的不会盖住后面的崩溃）。
 
 <a id="cn-3"></a>
 
 ## 3. 当前测试
 
-### `test_heatmap_dim_cap.R`
+### `test_heatmap.py`
 
-覆盖 commit `4fd9aa2`（fix(heatmap): cap motifs, size figures dynamically）修过的 bug。原版 `scripts/plotting/heatmap.R` 写死 `height <- 10 * ceiling(N/2)`； cluster 一多就超过 `ggplot2::ggsave` 的 50 寸 sanity 上限，整个任务 abort。
-
-修后的实现在 `scripts/plotting/heatmap.R::compute_dims`（unit-test 重构后挪到顶层）；本测试验证：
-
-- 25 个 cluster 的网格落在 `max_inches` 内
-- 小输入不会被放大到 cap
-- 对 motif 数单调
-- 极端输入（1000 motif × 100 行）仍 cap 住
-- `max_inches` 可配
+静态热图：motif 选择和每个格子的数值与 `fixtures/heatmap/` 里的参考结果一致（参考由被替换掉的 R 实现录制，前端 `test_selection.ts` 用同一批数据），画布尺寸有上限，各视图能生成。
 
 ### `test_stage_status.py`
 

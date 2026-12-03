@@ -20,7 +20,7 @@ usage () {
 USAGE: _pmet_index_element.sh -s <longest|merged> [options] <genome.fa> <annot.gff3> <motifs.meme>
 
 Required:
-  -r <dir>   Pipeline root holding {python,r,third_party/gff3sort}/...
+  -r <dir>   Pipeline root holding {indexing,checks}/...
   -i <key>   GFF3 attribute key holding the transcript id, e.g. 'ID=transcript:'
              for mRNA, 'Parent=transcript:' for exon/CDS/UTR.
   -o <dir>   Output directory.

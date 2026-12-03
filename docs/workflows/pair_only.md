@@ -55,7 +55,7 @@ The schema is defined in [`docs/methods/homotypic-contract.md`](../methods/homot
 | 3 | Gene-list filter | `grep -wFf universe.txt <gene_list>` → `genes_used_PMET.txt` + `genes_not_found.txt` | Word-boundary `-w` defends against substring collisions (e.g. AT1G01010 ⊂ AT1G010100). Records both kept and dropped genes for diagnostics |
 | 4 | Heterotypic pair test | `build/pairing_parallel -d <index> -g <kept_genes> -i <ic_thr> ...` | The actual binomial-vs-hypergeometric pair test. Produces per-thread `temp*.txt` shards |
 | 5 | Shard aggregation | `cat temp*.txt > motif_output.txt` then `rm temp*.txt` | `pairing_parallel` doesn't unify shards itself; the script does it |
-| 6 | Heatmaps (optional) | three `Rscript scripts/plotting/draw_heatmap.R` calls (All / Overlap-unique / Overlap-all) | Skipped silently with a warning if `Rscript` is absent |
+| 6 | Heatmaps (optional) | `scripts/plotting/heatmaps.py` | Skipped with a message if matplotlib is absent |
 
 <a id="en-4"></a>
 
@@ -69,7 +69,7 @@ make test-audit
 python3 tests/audit/generate.py pair_only
 ```
 
-**Needs** — built host binaries (`make build`); the bundled demo index at `data/demos/promoters/pairing/demo/` (ships with the repo); Python 3 standard library; optionally `Rscript`.
+**Needs** — built host binaries (`make build`); the bundled demo index at `data/demos/promoters/pairing/demo/` (ships with the repo); Python 3 with the backend requirements; matplotlib for heatmaps.
 
 **Produces** — overwrites `docs/workflows/pair_only.md` (this file). Working files at `results/tests/audit/runs/pair_only/` (gitignored). The audit's outputs:
 
@@ -79,7 +79,7 @@ python3 tests/audit/generate.py pair_only
 | `genes_used_PMET.txt` | input genes that matched the universe |
 | `genes_not_found.txt` | input genes dropped (universe miss) |
 | `pmet.log` | `pairing_parallel`'s own log (per-thread progress) |
-| `plot/` | optional heatmap PNGs (only if `Rscript` available) |
+| `plot/` | optional heatmap PNGs (needs matplotlib) |
 
 **How to read it** — see [§Verification](#verification). The verification anchor `motif_output.txt` SHA is captured against `data/demos/promoters/pairing/demo` on this machine. It will only change if the fixture itself changes (motif set or gene list). If `pairing_parallel`'s implementation drifts (or its sort order does) the SHA will differ — that's exactly the regression signal this audit catches.
 
@@ -131,7 +131,7 @@ schema 定义在 [`docs/methods/homotypic-contract.md`](../methods/homotypic-con
 | 3 | 基因列表过滤 | `grep -wFf universe.txt <gene_list>` → `genes_used_PMET.txt` + `genes_not_found.txt` | 词边界 `-w` 防子串撞车（如 AT1G01010 ⊂ AT1G010100）。同时记保留和丢的基因供诊断 |
 | 4 | 异型 pair 检验 | `build/pairing_parallel -d <index> -g <kept_genes> -i <ic_thr> ...` | 真正的 binomial-vs-hypergeometric pair 检验。产出 per-thread `temp*.txt` shard |
 | 5 | shard 聚合 | `cat temp*.txt > motif_output.txt` 再 `rm temp*.txt` | `pairing_parallel` 自己不合并 shard；脚本干 |
-| 6 | heatmap（可选） | 三次 `Rscript scripts/plotting/draw_heatmap.R`（All / Overlap-unique / Overlap-all） | 缺 `Rscript` 静默跳过（带 warning） |
+| 6 | heatmap（可选） | `scripts/plotting/heatmaps.py` | 缺 matplotlib 时提示并跳过 |
 
 <a id="cn-4"></a>
 
@@ -145,7 +145,7 @@ make test-audit
 python3 tests/audit/generate.py pair_only
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）；`data/demos/promoters/pairing/demo/` 下的 demo 索引（仓库自带）；Python 3 标准库；可选 `Rscript`。
+**需要** —— 编好的 host 二进制（`make build`）；`data/demos/promoters/pairing/demo/` 下的 demo 索引（仓库自带）；带后端依赖的 Python 3；matplotlib 用于热图。
 
 **产出** —— 覆盖写 `docs/workflows/pair_only.md`（本文件）。工作文件在 `results/tests/audit/runs/pair_only/`（gitignored）。审计的输出：
 
@@ -155,7 +155,7 @@ python3 tests/audit/generate.py pair_only
 | `genes_used_PMET.txt` | 与 universe 匹配上的输入基因 |
 | `genes_not_found.txt` | 被丢的输入基因（universe miss） |
 | `pmet.log` | `pairing_parallel` 自己的日志（per-thread 进度） |
-| `plot/` | 可选 heatmap PNG（仅在 `Rscript` 在的时候） |
+| `plot/` | 可选 heatmap PNG（需要 matplotlib） |
 
 **怎么解读** —— 见 [§Verification](#verification)。验证 anchor `motif_output.txt` SHA 是本机对 `data/demos/promoters/pairing/demo` 抓的。只要 fixture 本身（motif 集或基因列表）不变，SHA 就不变。`pairing_parallel` 的实现漂移（或排序顺序变）SHA 就不一样 —— 这正是本审计要抓的回归信号。
 

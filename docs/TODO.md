@@ -295,7 +295,7 @@ watchdog 容器已落地（杀僵任务），但阈值偏保守（900 s），原
 
 **接下来**：让内层循环（每 N 个 motif、每 N% pair test、每张 heatmap 前）push 心跳。完成后阈值可降到 300 s 不会误杀。
 
-触点：`core/indexing/fused_fimo/src/main.cpp`、`core/pairing/parallel/src/...`、`scripts/plotting/heatmap.R`、`scripts/lib/progress.sh`（加 `bump_progress` helper 仅更 `updated_at`）。
+触点：`core/indexing/fused_fimo/src/main.cpp`、`core/pairing/parallel/src/...`、`scripts/plotting/heatmaps.py`、`scripts/lib/progress.sh`（加 `bump_progress` helper 仅更 `updated_at`）。
 
 ### Worker concurrency 弹性化
 

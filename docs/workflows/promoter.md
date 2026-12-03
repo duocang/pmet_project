@@ -54,7 +54,7 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | 2 | TAIR10 fetch (if absent) | `bash scripts/setup/fetch_reference.sh` | One-shot ~220 MB download; subsequent runs find the file and skip |
 | 3 | Chromosome-name preflight | compare GFF3 first chrom vs FASTA first header | Catches the `'1'` vs `'Chr1'` mismatch that silently produces empty BED downstream — quick fail beats a 2-minute "everything succeeded but indexed nothing" run |
 | 4 | Homotypic indexing | `scripts/indexing/run_homotypic.py` — delegates the 10-step chain below | The expensive scan; produces the universe + per-motif binary fimohits + per-motif binomial thresholds |
-| 4.1 | Sort GFF3 | `scripts/third_party/gff3sort/gff3sort.pl` | Some downstream tools assume sorted GFF3; this normalises arbitrary input |
+| 4.1 | Sort GFF3 | `scripts/indexing/sort_gff3.py` | Some downstream tools assume sorted GFF3; this normalises arbitrary input |
 | 4.2 | Build gene BED | `scripts/indexing/build_gene_bed.py` | Pulls the gene-row subset (`feature == 'gene'` or the wider `gene$`-regex set) into a 6-column BED |
 | 4.3 | Chromosome lengths | `scripts/indexing/calculate_chrom_lengths.py` | `bedtools flank` needs a `<chr> <length>` table to clamp at chromosome ends |
 | 4.4 | Linearise FASTA + faidx | inline awk + `samtools faidx` | Single-line records make sed/grep predictable; the `.fai` index is consumed by `bedtools getfasta` later |
@@ -67,7 +67,7 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | 5 | Heterotypic gene filter | `grep -wFf universe.txt <gene_list>` | Drop user-list genes that aren't in the indexed universe (no promoter passed extraction) |
 | 6 | Pair test | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shards | Per-cluster hypergeometric pair enrichment, gated by the per-motif binomial pre-filter in `binomial_thresholds.txt` |
 | 7 | Shard aggregation | `cat temp*.txt > motif_output.txt` then `rm temp*.txt` | `pairing_parallel` doesn't unify shards itself |
-| 8 | Heatmaps (optional) | three `Rscript scripts/plotting/draw_heatmap.R` calls | Skipped silently if `Rscript` is absent |
+| 8 | Heatmaps (optional) | `scripts/plotting/heatmaps.py` | Skipped with a message if matplotlib is absent |
 
 <a id="en-4"></a>
 
@@ -82,7 +82,7 @@ make test-audit
 python3 tests/audit/generate.py promoter
 ```
 
-**Needs** — built host binaries (`make build`), TAIR10 (`make fetch-data`), Python 3 standard library, optionally `Rscript` for the heatmap step.
+**Needs** — built host binaries (`make build`), TAIR10 (`make fetch-data`), Python 3 with the backend requirements, matplotlib for heatmaps.
 
 **Produces** — overwrites `docs/workflows/promoter.md` (this file). Working files land under `results/tests/audit/runs/promoter/` (gitignored).
 
@@ -135,7 +135,7 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | 2 | TAIR10 拉取（缺则补） | `bash scripts/setup/fetch_reference.sh` | 一次性 ~220 MB；后续运行发现已存在就跳 |
 | 3 | 染色体名预检 | GFF3 第一个 chrom 比 FASTA 第一个 header | 抓 `'1'` vs `'Chr1'` 不匹配，那种会让下游 BED 静默空的 case —— 早 fail 比跑 2 分钟"全 OK 但啥都没索引"强 |
 | 4 | 同型 indexing | `scripts/indexing/run_homotypic.py` —— 委托下面 10 步链 | 重头戏；产出 universe + per-motif 二进制 fimohits + per-motif 二项阈值 |
-| 4.1 | 排 GFF3 | `scripts/third_party/gff3sort/gff3sort.pl` | 部分下游工具假定 sorted GFF3；这步把任意输入 normalize |
+| 4.1 | 排 GFF3 | `scripts/indexing/sort_gff3.py` | 部分下游工具假定 sorted GFF3；这步把任意输入 normalize |
 | 4.2 | 建 gene BED | `scripts/indexing/build_gene_bed.py` | 把 gene 行子集（`feature == 'gene'` 或更宽的 `gene$`-regex）拉成 6 列 BED |
 | 4.3 | 染色体长度 | `scripts/indexing/calculate_chrom_lengths.py` | `bedtools flank` 要 `<chr> <length>` 表来 clamp 到染色体边界 |
 | 4.4 | 序列单行化 + faidx | inline awk + `samtools faidx` | 单行 record 让 sed/grep 行为可预测；`.fai` 索引后面 `bedtools getfasta` 用 |
@@ -148,7 +148,7 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | 5 | 异型 gene 过滤 | `grep -wFf universe.txt <gene_list>` | 丢掉用户列表里不在索引 universe 的（没有启动子通过抽取） |
 | 6 | pair 检验 | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shard | per-cluster 超几何 pair 富集，由 `binomial_thresholds.txt` 里的 per-motif 二项预筛门控 |
 | 7 | shard 聚合 | `cat temp*.txt > motif_output.txt` 再 `rm temp*.txt` | `pairing_parallel` 自己不合并 shard |
-| 8 | heatmap（可选） | 三次 `Rscript scripts/plotting/draw_heatmap.R` | 缺 `Rscript` 静默跳过 |
+| 8 | heatmap（可选） | `scripts/plotting/heatmaps.py` | 缺 matplotlib 时提示并跳过 |
 
 <a id="cn-4"></a>
 
@@ -163,7 +163,7 @@ make test-audit
 python3 tests/audit/generate.py promoter
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）、TAIR10（`make fetch-data`）、Python 3 标准库，可选 `Rscript` 用于 heatmap 步。
+**需要** —— 编好的 host 二进制（`make build`）、TAIR10（`make fetch-data`）、带后端依赖的 Python 3，matplotlib 用于热图。
 
 **产出** —— 覆盖写 `docs/workflows/promoter.md`（本文件）。工作文件落在 `results/tests/audit/runs/promoter/`（gitignored）。
 

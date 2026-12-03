@@ -138,7 +138,7 @@ Same `make test-unit` track; different runtimes.
 |---|---|
 | [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/lib/fimo_monitor.sh` per-motif progress poller — emits heartbeat lines, handles missing files cleanly |
 | [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/lib/minhash.sh::resolve_minhash_min` — the policy that picks the `-m` flag value (env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + motif-count threshold > off); **9 cases** |
-| [`test_heatmap_dim_cap.R`](unit/test_heatmap_dim_cap.R) | `scripts/plotting/heatmap.R::compute_dims` regression for commit `4fd9aa2` — figure sizes cap at ggplot2's 50-inch limit instead of OOM-crashing |
+| [`test_heatmap.py`](unit/test_heatmap.py) | `scripts/plotting/` — selection matches recorded references; figure size capped; views render |
 
 ### Frontend unit — `apps/pmet_frontend/tests/test_*.ts`
 
@@ -350,7 +350,7 @@ results/tests/
 |---|---|
 | [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/lib/fimo_monitor.sh` 的 per-motif 进度 poller —— 打 heartbeat、缺文件不崩 |
 | [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/lib/minhash.sh::resolve_minhash_min` —— 决定 `-m` flag 值的策略（env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + 阈值 > off）；**9 case** |
-| [`test_heatmap_dim_cap.R`](unit/test_heatmap_dim_cap.R) | `scripts/plotting/heatmap.R::compute_dims` —— commit `4fd9aa2` 的回归，图尺寸 cap 在 ggplot2 的 50 inch 上限，不再 OOM 崩 |
+| [`test_heatmap.py`](unit/test_heatmap.py) | `scripts/plotting/` —— motif 选择对照参考结果、画布尺寸上限、各视图能生成 |
 
 ### 前端单测 —— `apps/pmet_frontend/tests/test_*.ts`
 
