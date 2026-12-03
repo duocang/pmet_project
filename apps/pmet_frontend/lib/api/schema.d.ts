@@ -506,7 +506,7 @@ export interface paths {
         };
         /**
          * List Genomes
-         * @description Catalog of all documented genomes from genome_n_annotation.json.
+         * @description Catalog of all documented genomes from genome_annotation.json.
          *
          *     Independent of which species are actually installed under
          *     data/precomputed_indexes/ — this is the *catalog* the Data page

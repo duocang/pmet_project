@@ -443,7 +443,7 @@ Seven tracks, each catching a **different class of regression**. Fastest first; 
 | Track | Command | Why & runtime |
 |---|---|---|
 | Core math kernels (C/C++) | `make test-core` (or `make test-pairing` / `make test-indexing`) | Catches refactors that silently break the math under the engines (BH, hypergeometric, MinHash, …) before a real workflow writes wrong p-values. Test binary links the same OBJECT library production uses — no test/prod drift. **< 5 s.** 110 cases. |
-| Repo-wide unit tests (Python / R / bash / TS) | `make test-unit` | One test file per fixed bug — locks each fix in so a future refactor cannot quietly re-introduce it. Frontend tsx auto-skips if `apps/pmet_frontend/node_modules` is absent. **< 5 s.** 16 test files. |
+| Repo-wide unit tests (Python / bash / TS) | `make test-unit` | One test file per fixed bug — locks each fix in so a future refactor cannot quietly re-introduce it. Frontend tsx auto-skips if `apps/pmet_frontend/node_modules` is absent. **< 5 s.** 28 test files. |
 | Pipeline-level integration | `make test-integration` (smoke; heavier scripts in [`tests/integration/README.md`](tests/integration/README.md)) | Cross-script invariants unit tests miss: `bedtools -s`, chromosome-name preflight, GFF3 fragment handling. **~3–10 s**. |
 | Backend API smoke | `make test-backend-smoke` | FastAPI 5-stage smoke (imports / TaskCreate / StorageService / PMETExecutor / app load). Reads `/tmp/pmet_test_venv` if present, else system python3. **~2 s.** |
 | Frontend E2E (Playwright) | `make test-e2e` ([`apps/pmet_frontend/e2e/`](apps/pmet_frontend/e2e/)) | Replays the admin walkthrough in a real browser — login redirect / health / audit / cleanup refresh / brute-force lockout. **Needs dev server + `PMET_E2E_ADMIN_TOKEN`** env var; self-skips if env is absent. ~10 s once both are up. |
@@ -937,7 +937,7 @@ PMET 给用户发结果通知邮件，并通过 `@pmet.online` 收信。两项�
 | 轨道 | 命令 | 为什么 + 时长 |
 |---|---|---|
 | Core 数学 kernel（C/C++） | `make test-core`（或 `make test-pairing` / `make test-indexing`） | 防重构悄悄把引擎下面的数学（BH、超几何、MinHash …）改坏，在真实 workflow 把错的 p 值写出之前就 fail。测试二进制与生产共享同一份 OBJECT library —— 测的就是跑的。**< 5 秒。** 110 case。 |
-| 仓库级单元测试（Python / R / bash / TS） | `make test-unit` | 每个 fix 一份 test，把修过的 bug 钉死，防下次重构又悄悄退化。前端 tsx 在缺 `apps/pmet_frontend/node_modules` 时自动跳过。**< 5 秒。** 16 个 test 文件。 |
+| 仓库级单元测试（Python / bash / TS） | `make test-unit` | 每个 fix 一份 test，把修过的 bug 钉死，防下次重构又悄悄退化。前端 tsx 在缺 `apps/pmet_frontend/node_modules` 时自动跳过。**< 5 秒。** 28 个 test 文件。 |
 | Pipeline 级集成 | `make test-integration`（跑 smoke；其它重脚本见 [`tests/integration/README.md`](tests/integration/README.md)） | 单元测试盖不到的跨脚本不变量：`bedtools -s`、染色体名预检、GFF3 拆段。**smoke ~3–10 秒**。 |
 | 后端 API smoke | `make test-backend-smoke` | FastAPI 5 阶段 smoke（imports / TaskCreate / StorageService / PMETExecutor / app load）。优先用 `/tmp/pmet_test_venv`，没有则 fallback 系统 python3。**~2 秒。** |
 | 前端 E2E（Playwright） | `make test-e2e`（[`apps/pmet_frontend/e2e/`](apps/pmet_frontend/e2e/)） | 真浏览器跑管理员 walkthrough —— 登录跳转 / 健康检查 / audit 日志 / cleanup 刷新 / brute-force 锁。**需要 dev server + `PMET_E2E_ADMIN_TOKEN`** env；缺 env 时整套 skip。环境齐了 ~10 秒。 |

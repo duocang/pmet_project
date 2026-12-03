@@ -3828,7 +3828,7 @@
     },
     "/api/indexing/genomes": {
       "get": {
-        "description": "Catalog of all documented genomes from genome_n_annotation.json.\n\nIndependent of which species are actually installed under\ndata/precomputed_indexes/ \u2014 this is the *catalog* the Data page\nadvertises (species, genome FASTA, annotation GFF3, description).\nPath-literal route, must be declared before \"/{species}\" so FastAPI\nmatches it before treating \"genomes\" as a species name.",
+        "description": "Catalog of all documented genomes from genome_annotation.json.\n\nIndependent of which species are actually installed under\ndata/precomputed_indexes/ \u2014 this is the *catalog* the Data page\nadvertises (species, genome FASTA, annotation GFF3, description).\nPath-literal route, must be declared before \"/{species}\" so FastAPI\nmatches it before treating \"genomes\" as a species name.",
         "operationId": "list_genomes_api_indexing_genomes_get",
         "responses": {
           "200": {
