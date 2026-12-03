@@ -61,37 +61,48 @@ motifComparison makeComp(long N, std::vector<GeneId> universeGenes) {
 
 }  // namespace
 
-TEST_CASE("colocTest: empty universe genes → no-op (pval unchanged)") {
+TEST_CASE("colocTest: empty universe genes → pval 1") {
   auto mc = makeComp(/*N=*/10, /*universe=*/{});
-  // recordSkippedPair set pval to 1.0 — colocTest's no-op early-return
-  // should leave it there.
+  // An empty universe cannot be enriched.
   std::vector<GeneId> cluster = {1, 2, 3};
   mc.colocTest(/*N=*/10, /*ICthreshold=*/0.0, "c", cluster);
   REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
 }
 
-TEST_CASE("colocTest: empty cluster → no-op (pval unchanged)") {
+TEST_CASE("colocTest: empty cluster → pval 1") {
   auto mc = makeComp(10, {1, 2, 3, 4});
   std::vector<GeneId> cluster;
   mc.colocTest(10, 0.0, "c", cluster);
   REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
 }
 
-TEST_CASE("colocTest: universeSize 0 → no-op") {
+TEST_CASE("colocTest: universeSize 0 → pval 1") {
   auto mc = makeComp(10, {1, 2, 3});  // logf table still sized for tests
   std::vector<GeneId> cluster = {1, 2};
   mc.colocTest(/*N=*/0, 0.0, "c", cluster);
   REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
 }
 
-TEST_CASE("colocTest: zero intersection between universe + cluster → no-op") {
+TEST_CASE("colocTest: zero intersection between universe + cluster → pval 1") {
   // K = {1,2,3,4} but cluster = {7,8,9} — nothing in common.
-  // colocTest's set_intersection returns empty → return without
-  // updating pval.
+  // The empty hypergeometric tail has p-value 1.
   auto mc = makeComp(10, {1, 2, 3, 4});
   std::vector<GeneId> cluster = {7, 8, 9};
   mc.colocTest(10, 0.0, "c", cluster);
   REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
+}
+
+TEST_CASE("colocTest: zero-overlap cluster cannot inherit the previous cluster p-value") {
+  auto mc = makeComp(10, {1, 2, 3, 4});
+
+  std::vector<GeneId> enriched = {1, 2, 3, 4};
+  mc.colocTest(10, 0.0, "enriched", enriched);
+  REQUIRE(mc.getpValue() < 1.0);
+
+  std::vector<GeneId> noOverlap = {7, 8, 9};
+  mc.colocTest(10, 0.0, "no_overlap", noOverlap);
+  REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
+  REQUIRE(mc.getSharedGeneIdsInCluster().empty());
 }
 
 TEST_CASE("colocTest: hand-computed N=10, K=4, n=4, k=3 → 25/210") {
