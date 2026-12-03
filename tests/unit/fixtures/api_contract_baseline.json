@@ -1,0 +1,868 @@
+{
+  "admin.audit": {
+    "body": {
+      "records": [
+        {
+          "action": "task_terminate",
+          "category": "admin",
+          "detail": {
+            "killed_pids": [],
+            "reason": "r"
+          },
+          "ip": "testclient",
+          "ok": true,
+          "target": "pmet_cccccccccccc",
+          "ts": "<str>"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "admin.cleanup_preview": {
+    "body": {
+      "eligible": 3,
+      "retention_days": 30
+    },
+    "status": 200
+  },
+  "admin.cleanup_run": {
+    "body": {
+      "candidates": 3,
+      "dry_run": false,
+      "errors": [],
+      "removed_dirs": 3,
+      "removed_metas": 3,
+      "removed_zips": 1,
+      "retention_days": 30
+    },
+    "status": 200
+  },
+  "admin.cleanup_skipped": {
+    "body": {
+      "errors": [],
+      "reason": "retention_days not configured (set on the dashboard)",
+      "removed_dirs": 0,
+      "removed_metas": 0,
+      "removed_zips": 0,
+      "retention_days": 0,
+      "skipped": true
+    },
+    "status": 200
+  },
+  "admin.health": {
+    "body": {
+      "checks": [
+        "configure_dir",
+        "disk",
+        "redis",
+        "smtp",
+        "tasks_dir"
+      ],
+      "keys": [
+        "checks",
+        "detail",
+        "name",
+        "status"
+      ]
+    },
+    "status": 200
+  },
+  "admin.login": {
+    "body": {
+      "ok": true
+    },
+    "status": 200
+  },
+  "admin.login_bad": {
+    "body": {
+      "detail": "Invalid token"
+    },
+    "status": 401
+  },
+  "admin.logout": {
+    "body": {
+      "ok": true
+    },
+    "status": 200
+  },
+  "admin.me": {
+    "body": {
+      "is_admin": true,
+      "submissions_paused": false
+    },
+    "status": 200
+  },
+  "admin.me_anon": {
+    "body": {
+      "is_admin": false,
+      "submissions_paused": false
+    },
+    "status": 200
+  },
+  "admin.rotate": {
+    "body": {
+      "token": "<str>"
+    },
+    "status": 200
+  },
+  "admin.settings": {
+    "body": {
+      "admin_notify_email": "",
+      "notify_on_submit": false,
+      "notify_user_on_start": false,
+      "submissions_paused": false
+    },
+    "status": 200
+  },
+  "admin.settings_put": {
+    "body": {
+      "admin_notify_email": "a@b.c",
+      "minhash_threshold": 7,
+      "notify_on_submit": false,
+      "notify_user_on_start": false,
+      "result_retention_days": 30,
+      "submissions_paused": false
+    },
+    "status": 200
+  },
+  "admin.stats": {
+    "body": {
+      "range_days": 365,
+      "runtime_by_mode": {
+        "intervals": {
+          "count": 1,
+          "p50": 55.0,
+          "p95": 55.0,
+          "samples": [
+            55.0
+          ]
+        }
+      },
+      "status_distribution": {
+        "completed": 1,
+        "failed": 1,
+        "running": 1
+      },
+      "submit_trend": [
+        {
+          "cancelled": 0,
+          "completed": 0,
+          "date": "<str>",
+          "failed": 0,
+          "submitted": 0
+        }
+      ],
+      "top_errors": [
+        {
+          "count": 1,
+          "message": "Command failed: x"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "admin.task_debug": {
+    "body": {
+      "meta": {
+        "admin_note": "note",
+        "completed_at": "2026-01-01T00:01:00",
+        "created_at": "2026-01-01T00:00:00",
+        "email": "alice@example.com",
+        "fasta_file": "data/demos/a.fa",
+        "fimo_threshold": 0.05,
+        "genes_file": "results/pmet_aaaaaaaaaaaa/upload/peaks.txt",
+        "ic_threshold": 24,
+        "indexing_motif_db": "franco",
+        "indexing_species": "arabidopsis",
+        "max_match": 5,
+        "meme_file": "data/demos/a.meme",
+        "mode": "intervals",
+        "promoter_length": 1000,
+        "promoter_num": 5000,
+        "promoters_overlap": "NoOverlap",
+        "result_link": "http://x/tasks/a",
+        "started_at": "2026-01-01T00:00:05",
+        "status": "completed",
+        "task_id": "pmet_aaaaaaaaaaaa",
+        "utr5": "No"
+      },
+      "stderr_tail": [
+        "boom"
+      ],
+      "task_id": "pmet_aaaaaaaaaaaa"
+    },
+    "status": 200
+  },
+  "admin.task_note": {
+    "body": {
+      "admin_note": "hi",
+      "task_id": "pmet_aaaaaaaaaaaa"
+    },
+    "status": 200
+  },
+  "admin.task_rerun": {
+    "body": {
+      "rerun_of": "pmet_aaaaaaaaaaaa",
+      "task_id": "rerun_pmet_aaaaaaaaaaaa_<hex>"
+    },
+    "status": 200
+  },
+  "files.delete": {
+    "body": {
+      "deleted": "results/pmet_<hex>/upload/genes.txt"
+    },
+    "status": 200
+  },
+  "files.delete_again": {
+    "body": {
+      "deleted": "results/pmet_<hex>/upload/genes.txt",
+      "noop": true
+    },
+    "status": 200
+  },
+  "files.issue_session": {
+    "body": {
+      "expires_in": 3600,
+      "session_id": "<str>",
+      "session_token": "<str>"
+    },
+    "status": 200
+  },
+  "files.preview": {
+    "body": {
+      "content": "c1\tG1\n",
+      "filename": "peaks.txt",
+      "line_count": 1,
+      "size_bytes": 6,
+      "truncated": false
+    },
+    "status": 200
+  },
+  "files.upload": {
+    "body": {
+      "filename": "genes.txt",
+      "path": "results/pmet_<hex>/upload/genes.txt",
+      "size": 6
+    },
+    "status": 200
+  },
+  "files.use_example": {
+    "body": {
+      "filename": "peaks.txt",
+      "path": "data/demos/intervals/indexing/peaks.txt",
+      "size": 6
+    },
+    "status": 200
+  },
+  "indexing.genomes": {
+    "body": {
+      "species": [
+        {
+          "annotation_link": "u2",
+          "annotation_name": "a",
+          "description": "d",
+          "genome_link": "u",
+          "genome_name": "g",
+          "humanized": "arabidopsis",
+          "name": "arabidopsis"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "indexing.list": {
+    "body": {
+      "entries": [
+        {
+          "fixed_params": {
+            "max_match": 5,
+            "promoter_length": 1000,
+            "utr5": "Yes"
+          },
+          "label": "arabidopsis \u2014 franco",
+          "motif_db": "franco",
+          "species": "arabidopsis",
+          "value": "data/precomputed_indexes/arabidopsis/franco"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "indexing.motif_db": {
+    "body": {
+      "motif_db": {
+        "humanized": "franco",
+        "motif_count": 1,
+        "motif_sample": [
+          "M1"
+        ],
+        "name": "franco",
+        "source_link": "http://x"
+      }
+    },
+    "status": 200
+  },
+  "indexing.motif_dbs": {
+    "body": {
+      "databases": [
+        {
+          "humanized": "franco",
+          "local_file": {
+            "filename": "franco.meme",
+            "size_bytes": 8
+          },
+          "name": "franco",
+          "source_link": "http://x"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "indexing.species": {
+    "body": {
+      "species": {
+        "annotation_link": "u2",
+        "annotation_name": "a",
+        "description": "d",
+        "gene_count": 2,
+        "gene_sample": [
+          "G1\t100",
+          "G2\t100"
+        ],
+        "genome_link": "u",
+        "genome_name": "g",
+        "humanized": "arabidopsis",
+        "name": "arabidopsis"
+      }
+    },
+    "status": 200
+  },
+  "results.genes_used": {
+    "body": {
+      "genes_not_found": [
+        "G9"
+      ],
+      "genes_used": [
+        "c1\tG1"
+      ],
+      "task_id": "pmet_aaaaaaaaaaaa"
+    },
+    "status": 200
+  },
+  "results.rows": {
+    "body": {
+      "limit": 200,
+      "offset": 0,
+      "results": [
+        {
+          "cluster": "c1",
+          "cluster_genes": 20,
+          "gene_num": 3,
+          "genes": [
+            "G1",
+            "G2",
+            "G3"
+          ],
+          "motif1": "M1",
+          "motif2": "M2",
+          "p_adj_bh": 0.01,
+          "p_adj_bonf": 0.02,
+          "p_adj_global": 0.03,
+          "p_value": 0.001,
+          "total_genes": 10
+        }
+      ],
+      "sorted_by_p_adj_bh": true,
+      "task_id": "pmet_aaaaaaaaaaaa",
+      "total_matched": 1
+    },
+    "status": 200
+  },
+  "results.summary": {
+    "body": {
+      "clusters": [
+        {
+          "count": 1,
+          "name": "c1"
+        }
+      ],
+      "histogram": {
+        "bin_edges": [
+          0.0,
+          0.02,
+          0.04,
+          0.06,
+          0.08,
+          0.1,
+          0.12,
+          0.14,
+          0.16,
+          0.18,
+          0.2,
+          0.22,
+          0.24,
+          0.26,
+          0.28,
+          0.3,
+          0.32,
+          0.34,
+          0.36,
+          0.38,
+          0.4,
+          0.42,
+          0.44,
+          0.46,
+          0.48,
+          0.5,
+          0.52,
+          0.54,
+          0.56,
+          0.58,
+          0.6,
+          0.62,
+          0.64,
+          0.66,
+          0.68,
+          0.7,
+          0.72,
+          0.74,
+          0.76,
+          0.78,
+          0.8,
+          0.82,
+          0.84,
+          0.86,
+          0.88,
+          0.9,
+          0.92,
+          0.94,
+          0.96,
+          0.98,
+          1.0
+        ],
+        "counts": [
+          1,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0,
+          0
+        ]
+      },
+      "num_clusters": 1,
+      "num_unique_motifs": 2,
+      "significant_pairs_005": 1,
+      "task_id": "pmet_aaaaaaaaaaaa",
+      "total_pairs": 1
+    },
+    "status": 200
+  },
+  "tasks.cancel": {
+    "body": {
+      "killed_pids": [],
+      "ok": true,
+      "task_id": "pmet_cccccccccccc"
+    },
+    "status": 200
+  },
+  "tasks.create": {
+    "body": {
+      "created_at": "<time>",
+      "email": "bob@example.com",
+      "mode": "intervals",
+      "result_link": "http://pmet.test/tasks/pmet_<hex>",
+      "runtime_estimate": {
+        "estimate_seconds": 20,
+        "factors": {
+          "fasta_size_bytes": 6,
+          "mode": "intervals",
+          "n_intervals": 1,
+          "n_motifs": 0,
+          "n_target_genes": 1,
+          "ncpu": 2
+        },
+        "lower_seconds": 20,
+        "upper_seconds": 40
+      },
+      "status": "pending",
+      "task_id": "pmet_<hex>"
+    },
+    "status": 200
+  },
+  "tasks.estimate": {
+    "body": {
+      "estimate_seconds": 20,
+      "factors": {
+        "fasta_size_bytes": 0,
+        "mode": "intervals",
+        "n_intervals": 100,
+        "n_motifs": 10,
+        "n_target_genes": 0,
+        "ncpu": 2
+      },
+      "lower_seconds": 20,
+      "upper_seconds": 40
+    },
+    "status": 200
+  },
+  "tasks.get_done": {
+    "body": {
+      "admin_note": "note",
+      "completed_at": "<time>",
+      "created_at": "2026-01-01T00:00:00",
+      "effective_status": "completed_with_warnings",
+      "email": "alice@example.com",
+      "fasta_file": "data/demos/a.fa",
+      "fimo_threshold": 0.05,
+      "genes_file": "results/pmet_aaaaaaaaaaaa/upload/peaks.txt",
+      "ic_threshold": 24,
+      "indexing_motif_db": "franco",
+      "indexing_species": "arabidopsis",
+      "max_match": 5,
+      "meme_file": "data/demos/a.meme",
+      "mode": "intervals",
+      "ncpu": 2,
+      "promoter_length": 1000,
+      "promoter_num": 5000,
+      "promoters_overlap": "NoOverlap",
+      "result_link": "http://x/tasks/a",
+      "result_size_bytes": 3,
+      "runtime_estimate": {
+        "estimate_seconds": 20,
+        "factors": {
+          "fasta_size_bytes": 2,
+          "mode": "intervals",
+          "n_intervals": 1,
+          "n_motifs": 0,
+          "n_target_genes": 1,
+          "ncpu": 2
+        },
+        "lower_seconds": 20,
+        "upper_seconds": 40
+      },
+      "stages": [
+        {
+          "name": "indexing",
+          "state": "completed"
+        },
+        {
+          "name": "pairing",
+          "state": "completed"
+        },
+        {
+          "name": "heatmap",
+          "note": "no heatmap output found",
+          "state": "skipped"
+        },
+        {
+          "name": "zip",
+          "state": "completed"
+        }
+      ],
+      "started_at": "2026-01-01T00:00:05",
+      "status": "completed",
+      "task_id": "pmet_aaaaaaaaaaaa",
+      "utr5": "No",
+      "warnings": [
+        "heatmap: no heatmap output found"
+      ]
+    },
+    "status": 200
+  },
+  "tasks.get_failed": {
+    "body": {
+      "completed_at": "2026-01-01T00:01:00",
+      "created_at": "2026-01-01T00:00:00",
+      "effective_status": "partial_success",
+      "email": "alice@example.com",
+      "error_message": "Command failed: x",
+      "fasta_file": "data/demos/a.fa",
+      "fimo_threshold": 0.05,
+      "genes_file": "results/pmet_bbbbbbbbbbbb/upload/peaks.txt",
+      "ic_threshold": 24,
+      "max_match": 5,
+      "meme_file": "data/demos/a.meme",
+      "mode": "intervals",
+      "ncpu": 2,
+      "partial_result_link": "/api/tasks/pmet_bbbbbbbbbbbb/partial-result",
+      "partial_result_size_bytes": 103,
+      "promoter_length": 1000,
+      "promoter_num": 5000,
+      "promoters_overlap": "NoOverlap",
+      "result_link": "http://pmet.test/tasks/pmet_bbbbbbbbbbbb",
+      "runtime_estimate": {
+        "estimate_seconds": 20,
+        "factors": {
+          "fasta_size_bytes": 2,
+          "mode": "intervals",
+          "n_intervals": 0,
+          "n_motifs": 0,
+          "n_target_genes": 0,
+          "ncpu": 2
+        },
+        "lower_seconds": 20,
+        "upper_seconds": 40
+      },
+      "stages": [
+        {
+          "name": "indexing",
+          "state": "completed"
+        },
+        {
+          "name": "pairing",
+          "state": "completed"
+        },
+        {
+          "name": "heatmap",
+          "note": "rendering failed; motif_output.txt is complete",
+          "state": "skipped"
+        },
+        {
+          "name": "zip",
+          "note": "late-stage failure; partial result still available",
+          "state": "skipped"
+        }
+      ],
+      "started_at": "2026-01-01T00:00:05",
+      "status": "failed",
+      "task_id": "pmet_bbbbbbbbbbbb",
+      "utr5": "No",
+      "warnings": [
+        "heatmap: rendering failed; motif_output.txt is complete",
+        "zip: late-stage failure; partial result still available"
+      ]
+    },
+    "status": 200
+  },
+  "tasks.get_running": {
+    "body": {
+      "created_at": "2026-01-01T00:00:00",
+      "effective_status": "running",
+      "email": "alice@example.com",
+      "fasta_file": "data/demos/a.fa",
+      "fimo_threshold": 0.05,
+      "genes_file": "results/pmet_cccccccccccc/upload/peaks.txt",
+      "ic_threshold": 24,
+      "max_match": 5,
+      "meme_file": "data/demos/a.meme",
+      "mode": "intervals",
+      "ncpu": 2,
+      "promoter_length": 1000,
+      "promoter_num": 5000,
+      "promoters_overlap": "NoOverlap",
+      "result_link": "http://pmet.test/tasks/pmet_cccccccccccc",
+      "runtime_estimate": {
+        "estimate_seconds": 20,
+        "factors": {
+          "fasta_size_bytes": 2,
+          "mode": "intervals",
+          "n_intervals": 1,
+          "n_motifs": 0,
+          "n_target_genes": 1,
+          "ncpu": 2
+        },
+        "lower_seconds": 20,
+        "upper_seconds": 40
+      },
+      "stages": [
+        {
+          "name": "indexing",
+          "state": "running"
+        },
+        {
+          "name": "pairing",
+          "state": "pending"
+        },
+        {
+          "name": "heatmap",
+          "state": "pending"
+        },
+        {
+          "name": "zip",
+          "state": "pending"
+        }
+      ],
+      "started_at": "2026-01-01T00:00:05",
+      "status": "running",
+      "task_id": "pmet_cccccccccccc",
+      "utr5": "No"
+    },
+    "status": 200
+  },
+  "tasks.list": {
+    "body": {
+      "tasks": [
+        {
+          "admin_note": "note",
+          "completed_at": "<time>",
+          "created_at": "2026-01-01T00:00:00",
+          "effective_status": "completed_with_warnings",
+          "email": "alice@example.com",
+          "mode": "intervals",
+          "result_link": "http://x/tasks/a",
+          "result_size_bytes": 3,
+          "stages": [
+            {
+              "name": "indexing",
+              "state": "completed"
+            },
+            {
+              "name": "pairing",
+              "state": "completed"
+            },
+            {
+              "name": "heatmap",
+              "note": "no heatmap output found",
+              "state": "skipped"
+            },
+            {
+              "name": "zip",
+              "state": "completed"
+            }
+          ],
+          "started_at": "2026-01-01T00:00:05",
+          "status": "completed",
+          "task_id": "pmet_aaaaaaaaaaaa",
+          "warnings": [
+            "heatmap: no heatmap output found"
+          ]
+        },
+        {
+          "created_at": "2026-01-01T00:00:00",
+          "effective_status": "running",
+          "email": "alice@example.com",
+          "mode": "intervals",
+          "result_link": "http://pmet.test/tasks/pmet_cccccccccccc",
+          "stages": [
+            {
+              "name": "indexing",
+              "state": "running"
+            },
+            {
+              "name": "pairing",
+              "state": "pending"
+            },
+            {
+              "name": "heatmap",
+              "state": "pending"
+            },
+            {
+              "name": "zip",
+              "state": "pending"
+            }
+          ],
+          "started_at": "2026-01-01T00:00:05",
+          "status": "running",
+          "task_id": "pmet_cccccccccccc"
+        },
+        {
+          "completed_at": "2026-01-01T00:01:00",
+          "created_at": "2026-01-01T00:00:00",
+          "effective_status": "partial_success",
+          "email": "alice@example.com",
+          "error_message": "Command failed: x",
+          "mode": "intervals",
+          "partial_result_link": "/api/tasks/pmet_bbbbbbbbbbbb/partial-result",
+          "partial_result_size_bytes": 103,
+          "result_link": "http://pmet.test/tasks/pmet_bbbbbbbbbbbb",
+          "stages": [
+            {
+              "name": "indexing",
+              "state": "completed"
+            },
+            {
+              "name": "pairing",
+              "state": "completed"
+            },
+            {
+              "name": "heatmap",
+              "note": "rendering failed; motif_output.txt is complete",
+              "state": "skipped"
+            },
+            {
+              "name": "zip",
+              "note": "late-stage failure; partial result still available",
+              "state": "skipped"
+            }
+          ],
+          "started_at": "2026-01-01T00:00:05",
+          "status": "failed",
+          "task_id": "pmet_bbbbbbbbbbbb",
+          "warnings": [
+            "heatmap: rendering failed; motif_output.txt is complete",
+            "zip: late-stage failure; partial result still available"
+          ]
+        }
+      ],
+      "total": 3
+    },
+    "status": 200
+  },
+  "tasks.missing": {
+    "body": {
+      "detail": "Task not found"
+    },
+    "status": 404
+  },
+  "tasks.progress_done": {
+    "body": {
+      "running": false
+    },
+    "status": 200
+  },
+  "tasks.progress_running": {
+    "body": {
+      "label": "Interval indexing",
+      "running": true,
+      "stage": "indexing",
+      "stage_index": 1,
+      "total_stages": 3,
+      "updated_at": "<str>"
+    },
+    "status": 200
+  }
+}

@@ -68,6 +68,9 @@ run_one "minhash resolver policy (bash)" \
 run_one "fimo progress monitor (bash)" \
     bash tests/unit/test_fimo_monitor.sh
 
+run_one "API response baseline (Python)" \
+    "$PYTHON" tests/unit/test_api_contract.py
+
 run_one "list_tasks pagination + filter (Python)" \
     "$PYTHON" tests/unit/test_list_tasks_pagination.py
 
