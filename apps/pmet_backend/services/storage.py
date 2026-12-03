@@ -36,13 +36,22 @@ class StorageService:
         return task_dir
 
     def zip_results(self, result_dir: Path, task_id: str) -> Path:
-        """Create zip file of results"""
-        zip_path = config.RESULT_DIR / f"{task_id}.zip"
+        """Create zip file of results.
 
-        with zipfile.ZipFile(zip_path, 'w', zipfile.ZIP_DEFLATED) as zf:
-            for file_path in result_dir.rglob("*"):
-                if file_path.is_file():
-                    arcname = file_path.relative_to(result_dir)
-                    zf.write(file_path, arcname)
+        The API treats the presence of <task_id>.zip as "completed", so
+        write under a temporary name and rename once the archive is whole.
+        """
+        zip_path = config.RESULT_DIR / f"{task_id}.zip"
+        part_path = config.RESULT_DIR / f"{task_id}.zip.part"
+
+        try:
+            with zipfile.ZipFile(part_path, 'w', zipfile.ZIP_DEFLATED) as zf:
+                for file_path in result_dir.rglob("*"):
+                    if file_path.is_file():
+                        arcname = file_path.relative_to(result_dir)
+                        zf.write(file_path, arcname)
+            part_path.replace(zip_path)
+        finally:
+            part_path.unlink(missing_ok=True)
 
         return zip_path

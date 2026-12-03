@@ -93,6 +93,9 @@ run_one "admin login throttle + token rotate (Python)" \
 run_one "nginx result directory exposure (bash)" \
     bash tests/unit/test_nginx_results.sh
 
+run_one "result archive appears only when complete (Python)" \
+    "$PYTHON" tests/unit/test_zip_atomic.py
+
 # Frontend tsx tests (zustand stores + runtime formatters). Skip if
 # node_modules isn't installed (CI / fresh checkout where the user
 # hasn't run npm install yet).
