@@ -13,10 +13,10 @@
 #   [1] Indexing  — interval FASTA + MEME -> universe / promoter_lengths /
 #                   IC / fimohits via build/indexing_fimo_fused (OMP-batched)
 #   [2] Heterotypic — pairing_parallel consumes the index
-#   [3] Heatmaps    — three R-rendered views (skipped if Rscript absent)
+#   [3] Heatmaps    — three views drawn with matplotlib
 #
 # Merged from cli/04_intervals.sh + web/intervals.sh — same inlined
-# indexing body; takes web's better impl (BIN_DIR walker, R fallback,
+# indexing body; takes web's better impl (BIN_DIR walker,,
 # 3-heatmap default, threads=4) and adds the cli's `-s -m` named-arg
 # aliases for callers that don't want positional args.
 #
@@ -321,23 +321,8 @@ done
 print_green "\n[3/3] Generating heatmaps..."
 emit_progress "heatmaps" 3 3 "Generating heatmaps"
 
-if ! command -v Rscript >/dev/null 2>&1; then
-    print_orange "   Rscript not found — skipping heatmaps. Main output (motif_output.txt) is unaffected."
-else
-    # See pair_only.sh for rationale on max_motifs / max_fig_inches and the
-    # try-catch wrapper. motif_output.txt is the canonical product; heatmap
-    # is best-effort.
-    max_motifs=30
-    max_fig_inches=40
-    draw() {
-        if ! Rscript scripts/plotting/draw_heatmap.R "$@"; then
-            print_orange "   heatmap render failed (method=$1, file=$2); main output unaffected"
-        fi
-    }
-    draw All     "$plot_output/heatmap.png"                "$pairing_output/motif_output.txt" 5 3 6 FALSE "$max_motifs" "$max_fig_inches"
-    draw Overlap "$plot_output/heatmap_overlap_unique.png" "$pairing_output/motif_output.txt" 5 3 6 TRUE  "$max_motifs" "$max_fig_inches"
-    draw Overlap "$plot_output/heatmap_overlap.png"        "$pairing_output/motif_output.txt" 5 3 6 FALSE "$max_motifs" "$max_fig_inches"
-fi
+source scripts/lib/heatmaps.sh
+draw_heatmaps "$pairing_output/motif_output.txt" "$plot_output"
 clear_progress
 
 print_green "\nDone."

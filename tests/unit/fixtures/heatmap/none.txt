@@ -1,0 +1,57 @@
+Cluster	Motif 1	Motif 2	Number of genes in cluster with both motifs	Total number of genes with both motifs	Number of genes in cluster	Raw p-value	Adjusted p-value (BH)	Adjusted p-value (Bonf)	Adjusted p-value (Global Bonf)	Genes
+x	AHL_2	M00	9	50	40	1	1	1	1	xg16;xg22;xg33;xg1;xg29;xg15;xg3;xg10;xg7;
+x	AHL_2	M01	3	50	40	1	1	1	1	xg24;xg34;xg6;
+x	AHL_2	M02	0	50	40	1	1	1	1	
+x	AHL_2	M03	6	50	40	1	1	1	1	xg17;xg11;xg24;xg10;xg4;xg8;
+x	AHL_2	M04	7	50	40	1	1	1	1	xg8;xg39;xg0;xg37;xg13;xg35;xg10;
+x	AHL_2	Zed	4	50	40	1	1	1	1	xg20;xg12;xg34;xg13;
+x	AHL_2	abc	11	50	40	1	1	1	1	xg12;xg24;xg19;xg1;xg23;xg26;xg10;xg9;xg16;xg2;xg33;
+x	M00	M01	9	50	40	1	1	1	1	xg37;xg0;xg21;xg4;xg19;xg22;xg35;xg30;xg20;
+x	M00	M02	7	50	40	1	1	1	1	xg11;xg3;xg16;xg1;xg22;xg25;xg36;
+x	M00	M03	6	50	40	1	1	1	1	xg23;xg24;xg37;xg0;xg28;xg2;
+x	M00	M04	9	50	40	1	1	1	1	xg12;xg7;xg15;xg29;xg22;xg32;xg35;xg16;xg36;
+x	M00	Zed	11	50	40	1	1	1	1	xg23;xg18;xg2;xg27;xg5;xg13;xg21;xg32;xg39;xg29;xg4;
+x	M00	abc	11	50	40	1	1	1	1	xg34;xg5;xg19;xg20;xg37;xg11;xg38;xg9;xg35;xg15;xg33;
+x	M01	M02	1	50	40	1	1	1	1	xg38;
+x	M01	M03	6	50	40	1	1	1	1	xg2;xg15;xg22;xg16;xg29;xg26;
+x	M01	M04	10	50	40	1	1	1	1	xg2;xg31;xg21;xg13;xg8;xg35;xg26;xg6;xg10;xg36;
+x	M01	Zed	0	50	40	1	1	1	1	
+x	M01	abc	4	50	40	1	1	1	1	xg9;xg29;xg39;xg10;
+x	M02	M03	7	50	40	1	1	1	1	xg31;xg20;xg30;xg17;xg18;xg37;xg25;
+x	M02	M04	1	50	40	1	1	1	1	xg24;
+x	M02	Zed	8	50	40	1	1	1	1	xg11;xg31;xg21;xg39;xg5;xg38;xg17;xg32;
+x	M02	abc	8	50	40	1	1	1	1	xg23;xg4;xg22;xg2;xg19;xg39;xg17;xg31;
+x	M03	M04	11	50	40	1	1	1	1	xg18;xg21;xg11;xg0;xg30;xg16;xg20;xg17;xg29;xg9;xg26;
+x	M03	Zed	10	50	40	1	1	1	1	xg22;xg39;xg17;xg38;xg26;xg36;xg11;xg28;xg23;xg30;
+x	M03	abc	2	50	40	1	1	1	1	xg33;xg10;
+x	M04	Zed	5	50	40	1	1	1	1	xg30;xg18;xg5;xg26;xg10;
+x	M04	abc	9	50	40	1	1	1	1	xg33;xg26;xg19;xg35;xg17;xg1;xg12;xg10;xg28;
+x	Zed	abc	2	50	40	1	1	1	1	xg14;xg11;
+y	AHL_2	M00	0	50	40	1	1	1	1	
+y	AHL_2	M01	3	50	40	1	1	1	1	yg10;yg3;yg8;
+y	AHL_2	M02	2	50	40	1	1	1	1	yg30;yg12;
+y	AHL_2	M03	6	50	40	1	1	1	1	yg29;yg22;yg24;yg4;yg13;yg15;
+y	AHL_2	M04	5	50	40	1	1	1	1	yg0;yg22;yg25;yg17;yg26;
+y	AHL_2	Zed	11	50	40	1	1	1	1	yg35;yg23;yg2;yg39;yg19;yg6;yg18;yg32;yg21;yg30;yg33;
+y	AHL_2	abc	5	50	40	1	1	1	1	yg8;yg26;yg36;yg34;yg23;
+y	M00	M01	2	50	40	1	1	1	1	yg38;yg24;
+y	M00	M02	3	50	40	1	1	1	1	yg8;yg38;yg5;
+y	M00	M03	10	50	40	1	1	1	1	yg0;yg24;yg6;yg20;yg34;yg9;yg36;yg38;yg27;yg13;
+y	M00	M04	7	50	40	1	1	1	1	yg18;yg30;yg24;yg37;yg10;yg16;yg19;
+y	M00	Zed	6	50	40	1	1	1	1	yg1;yg20;yg19;yg31;yg18;yg9;
+y	M00	abc	1	50	40	1	1	1	1	yg39;
+y	M01	M02	3	50	40	1	1	1	1	yg18;yg2;yg8;
+y	M01	M03	0	50	40	1	1	1	1	
+y	M01	M04	8	50	40	1	1	1	1	yg17;yg15;yg30;yg2;yg38;yg31;yg39;yg9;
+y	M01	Zed	4	50	40	1	1	1	1	yg18;yg31;yg38;yg30;
+y	M01	abc	9	50	40	1	1	1	1	yg7;yg1;yg8;yg19;yg18;yg34;yg21;yg35;yg38;
+y	M02	M03	5	50	40	1	1	1	1	yg37;yg8;yg2;yg0;yg16;
+y	M02	M04	10	50	40	1	1	1	1	yg6;yg34;yg12;yg0;yg27;yg35;yg30;yg24;yg33;yg37;
+y	M02	Zed	11	50	40	1	1	1	1	yg12;yg18;yg29;yg4;yg19;yg0;yg27;yg38;yg30;yg37;yg9;
+y	M02	abc	7	50	40	1	1	1	1	yg35;yg31;yg21;yg34;yg9;yg27;yg3;
+y	M03	M04	3	50	40	1	1	1	1	yg17;yg5;yg4;
+y	M03	Zed	0	50	40	1	1	1	1	
+y	M03	abc	6	50	40	1	1	1	1	yg4;yg25;yg31;yg3;yg7;yg35;
+y	M04	Zed	10	50	40	1	1	1	1	yg7;yg8;yg18;yg28;yg9;yg11;yg34;yg26;yg10;yg2;
+y	M04	abc	0	50	40	1	1	1	1	
+y	Zed	abc	10	50	40	1	1	1	1	yg24;yg4;yg17;yg3;yg7;yg25;yg8;yg0;yg27;yg2;

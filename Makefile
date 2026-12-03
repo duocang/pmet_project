@@ -27,8 +27,8 @@ help:
 	@echo "    test-core        - C/C++ math kernels (test-pairing + test-indexing, ~5 s)"
 	@echo "    test-pairing     - just the pairing kernel tests"
 	@echo "    test-indexing    - just the indexing kernel tests"
-	@echo "    test-unit        - repo-wide unit tests (Python / R / bash / TS, ~5 s)"
-	@echo "    test-integration - integration smoke + heatmap consistency (~3-10 s; tests/integration/scripts/* need real data)"
+	@echo "    test-unit        - repo-wide unit tests (Python / bash / TS, ~5 s)"
+	@echo "    test-integration - integration smoke (~3-10 s; tests/integration/scripts/* need real data)"
 	@echo "    test-backend-smoke - backend FastAPI 5-stage smoke (~2 s; needs /tmp/pmet_test_venv or fastapi on \$$PATH)"
 	@echo "    test-audit       - workflow audit; renders docs/workflows/*.md (minutes)"
 	@echo "    test-e2e         - Playwright admin walkthrough (needs dev server + PMET_E2E_ADMIN_TOKEN)"
@@ -100,8 +100,8 @@ test-indexing:
 # Run both core test suites end-to-end.
 test-core: test-pairing test-indexing
 
-# Repo-wide unit tests — Python / R / bash / TS, < 5 s, no docker.
-# Auto-skips R / TS rows when their toolchains aren't installed.
+# Repo-wide unit tests — Python / bash / TS, < 5 s, no docker.
+# Auto-skips TS rows when their toolchains aren't installed.
 test-unit:
 	@bash tests/unit/run.sh
 

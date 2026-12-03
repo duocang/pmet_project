@@ -63,9 +63,8 @@ setup_pmet() {
 # Configuration
 # ==============================================================================
 
-core_bins=("R" "Rscript" "python3" "pip" "pip3" "fasta-get-markov" "parallel" "bedtools" "samtools")
-r_packages=("data.table" "tidyverse" "ggplot2" "hrbrthemes" "dplyr" "readr" "rJava")
-py_packages=("numpy" "pandas" "scipy" "bio" "biopython")
+core_bins=("python3" "pip" "pip3" "fasta-get-markov" "parallel" "bedtools" "samtools")
+py_packages=("numpy" "pandas" "scipy" "biopython" "matplotlib")
 
 # ==============================================================================
 # Main
@@ -107,12 +106,10 @@ else
 fi
 
 # Show package lists
-print_list "\nR packages needed:" "${r_packages[@]}"
 print_list "\nPython packages needed:" "${py_packages[@]}"
 
 print_orange "\n------------------------------------------"
 print_orange "Tips:"
-print_orange "  • Install R packages:      Rscript scripts/setup/install_packages.R"
-print_orange "  • Install Python packages: pip install numpy pandas scipy biopython"
+print_orange "  • Install Python packages: pip install numpy pandas scipy biopython matplotlib"
 print_orange "  • Setup PMET binaries:     make build  (or: $0 --setup-pmet)"
 print_orange "------------------------------------------\n"

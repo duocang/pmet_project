@@ -24,7 +24,7 @@ Cross-workflow helpers offered here:
                                                           motif-set
                                                           sanity over a
                                                           homotypic dir
-  r_invocation_checks(plot_dir)                           shared between
+  plot_checks(plot_dir)                           shared between
                                                           intervals + promoter
   run_workflow / sha256 / linecount / head_lines /
   count_dir_files / reset_dir                             IO helpers
@@ -241,51 +241,31 @@ def contract_invariant_checks(
 
 
 # ---------------------------------------------------------------------------
-# R heatmap invocation checks (intervals + promoter share these)
+# Heatmap checks (intervals + promoter share these)
 # ---------------------------------------------------------------------------
-def _count_histogram_dirs(plot_dir: Path) -> int:
-    """draw_heatmap.R unconditionally creates 3 histogram subdirs.
-    Their presence is the "did Rscript actually run?" probe."""
-    if not plot_dir.is_dir():
-        return 0
-    return sum(
-        1 for sub in ("histogram", "histogram_overlap", "histogram_overlap_unique")
-        if (plot_dir / sub).is_dir()
-    )
-
-
-def r_invocation_checks(plot_dir: Path) -> tuple[list[Check], dict]:
-    """Pair of (Rscript invoked? + headline PNGs landed?) checks.
-
-    Returns (checks, data) — `data` is a dict with histogram_dirs and
-    headline_pngs counts that the caller can also surface in the
-    template's run-snapshot section.
-    """
-    histograms = _count_histogram_dirs(plot_dir)
+def plot_checks(plot_dir: Path) -> tuple[list[Check], dict]:
+    """Did the plot step run, and did the headline PNGs land?"""
+    histograms = count_dir_files(plot_dir / "histogram", "*.png")
     pngs = count_dir_files(plot_dir, "*.png")
 
-    if histograms == 3:
-        c1 = Check.passing("Rscript invoked (3 histogram subdirs present)",
-                           "3", histograms)
-    elif histograms == 0:
-        c1 = Check.warning("Rscript invoked (3 histogram subdirs present)",
-                           "3", "0",
-                           note="Rscript may not be installed; data outputs still valid")
+    if histograms == 2:
+        c1 = Check.passing("histograms written", "2", histograms)
+    elif histograms == 1:
+        c1 = Check.passing("histograms written (nothing passed the filter)", "1", histograms)
     else:
-        c1 = Check.failing("Rscript invoked (3 histogram subdirs present)",
-                           "3", histograms,
-                           note="partial R run — investigate")
+        c1 = Check.warning("histograms written", "2", histograms,
+                           note="matplotlib may not be installed; data outputs still valid")
 
     if pngs == 3:
         c2 = Check.passing("3 headline heatmap PNGs rendered", "3", pngs)
-    elif pngs == 0 and histograms == 3:
+    elif pngs == 0 and histograms >= 1:
         c2 = Check.warning("3 headline heatmap PNGs rendered", "3", "0",
-                           note="R ran but draw_heatmap.R's p-adj filter "
-                                "left nothing to plot (expected on small demo data)")
+                           note="the significance filter left nothing to plot "
+                                "(expected on small demo data)")
     else:
         c2 = Check.failing("3 headline heatmap PNGs rendered", "3", pngs)
 
-    return [c1, c2], {"histogram_dirs": histograms, "headline_pngs": pngs}
+    return [c1, c2], {"histogram_files": histograms, "headline_pngs": pngs}
 
 
 # ---------------------------------------------------------------------------

@@ -9,7 +9,7 @@ in commit d2663c0).
 from pathlib import Path
 from lib import (
     Check, at_least_check, contract_invariant_checks, equal_check,
-    count_dir_files, head_lines, linecount, r_invocation_checks,
+    count_dir_files, head_lines, linecount, plot_checks,
     reset_dir, run_workflow, sha256, worked_example_block,
 )
 
@@ -68,7 +68,7 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
 
 def checks(data: dict) -> list[Check]:
     n_motifs_in_meme = 113  # data/motifs/Franco-Zorrilla_et_al_2014.meme
-    r_checks, _ = r_invocation_checks(data["_plot_dir"])
+    r_checks, _ = plot_checks(data["_plot_dir"])
     return [
         equal_check("script exit code", 0, data["returncode"]),
 

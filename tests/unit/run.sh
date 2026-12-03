@@ -30,19 +30,14 @@ run_one() {
     fi
 }
 
-# R unit tests
-if command -v Rscript >/dev/null 2>&1; then
-    run_one "heatmap compute_dims (R)" \
-        Rscript tests/unit/test_heatmap_dim_cap.R
-else
-    printf '\n[unit] heatmap compute_dims (R): SKIP — Rscript not found\n'
-fi
-
 # Python unit tests
 PYTHON=python3
 if [[ -x /tmp/pmet_test_venv/bin/python ]]; then
     PYTHON=/tmp/pmet_test_venv/bin/python
 fi
+run_one "static heatmaps vs recorded reference (Python)" \
+    "$PYTHON" tests/unit/test_heatmap.py
+
 run_one "watchdog staleness (Python)" \
     "$PYTHON" tests/unit/test_watchdog_staleness.py
 

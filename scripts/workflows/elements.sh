@@ -286,20 +286,8 @@ for gene_input_file in "${gene_files[@]}"; do
     print_elapsed_time $start_time
     print_green "    done: $task"
 
-    # Heatmaps: skip gracefully if Rscript is absent so the data outputs
-    # are still useful in container/CI without R installed.
-    # Each draw call is wrapped with `|| print_orange "..."` so a single
-    # heatmap failure (e.g. ggsave's 50-inch dimension cap on huge gene
-    # lists) doesn't take down the rest of the for-loop's tasks.
-    if command -v Rscript >/dev/null 2>&1; then
-        draw() {
-            Rscript scripts/plotting/draw_heatmap.R "$@" \
-                || print_orange "    heatmap step failed for $(basename "$1") on $task — continuing"
-        }
-        draw All     "$plot_output/heatmap.png"                "$heterotypic_output/motif_output.txt" 15 3 6 FALSE
-        draw Overlap "$plot_output/heatmap_overlap_unique.png" "$heterotypic_output/motif_output.txt" 15 3 6 TRUE
-        draw Overlap "$plot_output/heatmap_overlap.png"        "$heterotypic_output/motif_output.txt" 15 3 6 FALSE
-    fi
+    source scripts/lib/heatmaps.sh
+    draw_heatmaps "$heterotypic_output/motif_output.txt" "$plot_output"
 done
 
 print_green "\nAll tasks done."

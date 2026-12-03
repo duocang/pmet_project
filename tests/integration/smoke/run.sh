@@ -122,26 +122,6 @@ else
     else
         fail "01 gene_input_file missing or unset ($gene_path)"
     fi
-
-    # draw_heatmap.R hard-requires exactly 7 args; count tokens after the
-    # script name on the Rscript line (split into a flat list).
-    args_count=$(awk '
-        /Rscript scripts\/plotting\/draw_heatmap.R/ { in_call = 1; next }
-        in_call {
-            for (i = 1; i <= NF; i++) {
-                tok = $i
-                if (tok == "\\") continue
-                if (tok ~ /^#/) continue
-                count++
-            }
-            if ($0 !~ /\\$/) { print count; exit }
-        }
-    ' "$p1")
-    if [[ "${args_count:-0}" -eq 7 ]]; then
-        pass "01 draw_heatmap.R receives 7 arguments"
-    else
-        fail "01 draw_heatmap.R receives ${args_count:-0} arguments (need 7)"
-    fi
 fi
 
 # ---------------------------------------------------------------------------
@@ -246,41 +226,6 @@ if [[ -s "$repo_root/data/reference/TAIR10.fasta" && -s "$repo_root/data/referen
     fi
 else
     printf '  SKIP  TAIR10 inputs not present\n'
-fi
-
-# ---------------------------------------------------------------------------
-# Test 7: R vs frontend heatmap motif-selection consistency. Needs
-# Rscript (the verify script can't drive its R-side dump otherwise);
-# skips cleanly when not present so machines without R still pass the
-# rest of the smoke.
-# ---------------------------------------------------------------------------
-section "R vs frontend heatmap consistency"
-
-heatmap_fixture="$script_dir/fixtures/heatmap/motif_output.txt"
-# The R-side dump pulls in dplyr / data.table / stringr / jsonlite.
-# Bare r-base on a fresh Ubuntu (CI) doesn't have these, and installing
-# them from CRAN takes minutes — too slow for a smoke. Probe first and
-# SKIP cleanly when any are missing, same shape as the TAIR10 skip.
-r_libs_ok() {
-    Rscript -e 'q(status = ifelse(all(c("dplyr","data.table","stringr","jsonlite") %in% rownames(installed.packages())), 0, 1))' >/dev/null 2>&1
-}
-if [[ ! -s "$heatmap_fixture" ]]; then
-    printf '  SKIP  fixture missing: tests/integration/smoke/fixtures/heatmap/motif_output.txt\n'
-elif ! command -v Rscript >/dev/null 2>&1; then
-    printf '  SKIP  Rscript not on PATH (heatmap consistency check needs R)\n'
-elif ! r_libs_ok; then
-    printf '  SKIP  R packages missing (need dplyr / data.table / stringr / jsonlite — run scripts/setup/install_packages.R)\n'
-else
-    heatmap_log="$log_dir/heatmap_consistency.log"
-    if python3 "$script_dir/verify_heatmap_consistency.py" \
-            --input "$heatmap_fixture" > "$heatmap_log" 2>&1; then
-        pass "R and frontend pipelines pick the same motifs on the bundled fixture"
-    else
-        fail "R/frontend heatmap motif selection diverged (see $heatmap_log)"
-        # Surface the first DIVERGE block so the failure is actionable
-        # without the user opening the log.
-        sed -n '/^!!/,/^$/p' "$heatmap_log" | head -20 | sed 's/^/  /' >&2
-    fi
 fi
 
 # ---------------------------------------------------------------------------

@@ -13,7 +13,7 @@
 #
 # Stages:
 #   [1] Heterotypic — pairing_parallel consumes the pre-built index
-#   [2] Heatmaps    — three R-rendered views (skipped if Rscript absent)
+#   [2] Heatmaps    — three views drawn with matplotlib
 #
 # Merged from cli/08_pair_only.sh + web/promoter_precomputed.sh — same
 # core; takes web's BIN_DIR walker (docker-friendly) + cli's homotypic
@@ -230,24 +230,8 @@ rm -f "${shards[@]}"
 print_green "\n[2/2] Generating heatmaps..."
 emit_progress "heatmaps" 2 2 "Generating heatmaps"
 
-if ! command -v Rscript >/dev/null 2>&1; then
-    print_orange "   Rscript not found — skipping heatmaps. Main output (motif_output.txt) is unaffected."
-else
-    # Heatmaps are derived art — failures here (R package quirks, oversize
-    # plots, etc) must not nuke the run. motif_output.txt is the science
-    # product; this stage is best-effort. max_motifs / max_fig_inches cap
-    # readability and on-disk size (see scripts/plotting/draw_heatmap.R).
-    max_motifs=30
-    max_fig_inches=40
-    draw() {
-        if ! Rscript scripts/plotting/draw_heatmap.R "$@"; then
-            print_orange "   heatmap render failed (method=$1, file=$2); main output unaffected"
-        fi
-    }
-    draw All     "$plot_output/heatmap.png"                "$outputdir/motif_output.txt" 5 3 6 FALSE "$max_motifs" "$max_fig_inches"
-    draw Overlap "$plot_output/heatmap_overlap_unique.png" "$outputdir/motif_output.txt" 5 3 6 TRUE  "$max_motifs" "$max_fig_inches"
-    draw Overlap "$plot_output/heatmap_overlap.png"        "$outputdir/motif_output.txt" 5 3 6 FALSE "$max_motifs" "$max_fig_inches"
-fi
+source scripts/lib/heatmaps.sh
+draw_heatmaps "$outputdir/motif_output.txt" "$plot_output"
 clear_progress
 
 print_green "\nDone."

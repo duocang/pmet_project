@@ -4,31 +4,14 @@ WORKDIR /app
 
 # Install system dependencies: build tools + PMET runtime dependencies.
 # bedtools, samtools, parallel, zip are invoked by the PMET shell scripts;
-# perl runs gff3sort.pl and several MEME helper scripts; curl fetches the
-# MEME tarball; zlib1g-dev is needed by MEME's configure. r-base-core +
-# the libfontconfig/harfbuzz/freetype/etc. dev headers are for the heatmap
-# step in scripts/03_promoter.sh — `hrbrthemes`/`ggplot2` build
-# their text/font code against these.
+# perl runs MEME helper scripts; curl fetches the MEME tarball; zlib1g-dev is
+# needed by MEME's configure.
 RUN apt-get update && apt-get install -y \
     gcc g++ cmake make git pkg-config \
     libxml2-dev libxslt1-dev zlib1g-dev \
     bedtools samtools parallel zip \
     curl perl \
-    r-base-core \
-    libfontconfig1-dev libharfbuzz-dev libfribidi-dev \
-    libfreetype6-dev libpng-dev libtiff5-dev libjpeg-dev \
-    libcurl4-openssl-dev libssl-dev \
     && rm -rf /var/lib/apt/lists/*
-
-# R packages needed by scripts/plotting/draw_heatmap.R (heatmap step).
-# The first batch is `library()` calls in the helper scripts; the second
-# batch (reshape2 / tibble / ggasym) comes from `pkg::fn()` calls inside
-# motif_pair_diagonal.R and process_pmet_result.R, which don't show up in
-# `library()` greps but break the pipeline if missing. ggasym was archived
-# from CRAN, so install it from GitHub. Nothing else from the Shiny-era
-# install_packages.R is required.
-RUN R -e "install.packages(c('dplyr','data.table','stringr','ggplot2','ggpubr','hrbrthemes','reshape2','tibble','remotes'), repos='https://cloud.r-project.org', Ncpus=parallel::detectCores())" \
- && R -e "remotes::install_github('jhrcook/ggasym', upgrade='never', quiet=TRUE)"
 
 # Build MEME suite from source — the `meme` apt package was dropped from
 # Debian 12. fasta-get-markov is invoked directly by the shell pipeline;

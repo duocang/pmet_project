@@ -67,7 +67,7 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | 5 | Heterotypic gene filter | `grep -wFf universe.txt <gene_list>` | Drop user-list genes that aren't in the indexed universe (no promoter passed extraction) |
 | 6 | Pair test | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shards | Per-cluster hypergeometric pair enrichment, gated by the per-motif binomial pre-filter in `binomial_thresholds.txt` |
 | 7 | Shard aggregation | `cat temp*.txt > motif_output.txt` then `rm temp*.txt` | `pairing_parallel` doesn't unify shards itself |
-| 8 | Heatmaps (optional) | three `Rscript scripts/plotting/draw_heatmap.R` calls | Skipped silently if `Rscript` is absent |
+| 8 | Heatmaps (optional) | three `matplotlib scripts/plotting/heatmaps.py` calls | Skipped silently if `matplotlib` is absent |
 
 <a id="en-4"></a>
 
@@ -82,7 +82,7 @@ make test-audit
 python3 tests/audit/generate.py promoter
 ```
 
-**Needs** — built host binaries (`make build`), TAIR10 (`make fetch-data`), Python 3 standard library, optionally `Rscript` for the heatmap step.
+**Needs** — built host binaries (`make build`), TAIR10 (`make fetch-data`), Python 3 standard library, optionally `matplotlib` for the heatmap step.
 
 **Produces** — overwrites `docs/workflows/promoter.md` (this file). Working files land under `results/tests/audit/runs/promoter/` (gitignored).
 
@@ -148,7 +148,7 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | 5 | 异型 gene 过滤 | `grep -wFf universe.txt <gene_list>` | 丢掉用户列表里不在索引 universe 的（没有启动子通过抽取） |
 | 6 | pair 检验 | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shard | per-cluster 超几何 pair 富集，由 `binomial_thresholds.txt` 里的 per-motif 二项预筛门控 |
 | 7 | shard 聚合 | `cat temp*.txt > motif_output.txt` 再 `rm temp*.txt` | `pairing_parallel` 自己不合并 shard |
-| 8 | heatmap（可选） | 三次 `Rscript scripts/plotting/draw_heatmap.R` | 缺 `Rscript` 静默跳过 |
+| 8 | heatmap（可选） | 三次 `matplotlib scripts/plotting/heatmaps.py` | 缺 `matplotlib` 静默跳过 |
 
 <a id="cn-4"></a>
 
@@ -163,7 +163,7 @@ make test-audit
 python3 tests/audit/generate.py promoter
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）、TAIR10（`make fetch-data`）、Python 3 标准库，可选 `Rscript` 用于 heatmap 步。
+**需要** —— 编好的 host 二进制（`make build`）、TAIR10（`make fetch-data`）、Python 3 标准库，可选 `matplotlib` 用于 heatmap 步。
 
 **产出** —— 覆盖写 `docs/workflows/promoter.md`（本文件）。工作文件落在 `results/tests/audit/runs/promoter/`（gitignored）。
 

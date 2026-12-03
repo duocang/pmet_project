@@ -87,7 +87,7 @@ make test-audit
 python3 tests/audit/generate.py elements
 ```
 
-**Needs** — built host binaries (`make build`); TAIR10 (`make fetch-data`); Franco-Zorrilla MEME at `data/motifs/Franco-Zorrilla_et_al_2014.meme` (in-repo); Python 3 standard library; optionally `Rscript`.
+**Needs** — built host binaries (`make build`); TAIR10 (`make fetch-data`); Franco-Zorrilla MEME at `data/motifs/Franco-Zorrilla_et_al_2014.meme` (in-repo); Python 3 standard library; optionally `matplotlib`.
 
 **Produces** — overwrites `docs/workflows/elements.md` (this file). Working files at `results/tests/audit/runs/elements/` (gitignored). Per-gene-task heterotypic outputs at `<results>/02_heterotypic_<task>/motif_output.txt`.
 
@@ -177,7 +177,7 @@ make test-audit
 python3 tests/audit/generate.py elements
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）；TAIR10（`make fetch-data`）；Franco-Zorrilla MEME 在 `data/motifs/Franco-Zorrilla_et_al_2014.meme`（仓库自带）；Python 3 标准库；可选 `Rscript`。
+**需要** —— 编好的 host 二进制（`make build`）；TAIR10（`make fetch-data`）；Franco-Zorrilla MEME 在 `data/motifs/Franco-Zorrilla_et_al_2014.meme`（仓库自带）；Python 3 标准库；可选 `matplotlib`。
 
 **产出** —— 覆盖写 `docs/workflows/elements.md`（本文件）。工作文件在 `results/tests/audit/runs/elements/`（gitignored）。每个 gene-task 的异型输出在 `<results>/02_heterotypic_<task>/motif_output.txt`。
 

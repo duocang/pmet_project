@@ -17,6 +17,8 @@ psutil>=5.9
 # pipeline's Python helpers (numpy pulled in transitively via pandas,
 # biopython required by deduplicate.py and parse_promoter_lengths_from_fasta.py).
 pandas>=2.0.0
+# Static heatmaps in the result archive (scripts/plotting).
+matplotlib>=3.8
 biopython>=1.83
 
 # Development

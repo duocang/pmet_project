@@ -56,7 +56,7 @@ After indexing + pairing, only the user-facing text outputs (`motif_output.txt`,
 | 8 | Gene-list filter | `sed` colon sanitize → `grep -wFf universe.txt` | Match user's `peaks.txt` against the sanitized index universe |
 | 9 | Heterotypic pair test | `build/pairing_parallel -d <index> -g <kept> ...` → temp shards | The actual pair enrichment |
 | 10 | Shard aggregation + colon restore | `cat temp*.txt > motif_output.txt`, then `sed 's/__COLON__/:/g'` over the user-facing text outputs | Final `motif_output.txt` has the user's original `chr:start-end(strand)` interval names back |
-| 11 | Heatmaps (optional) | three `Rscript scripts/plotting/draw_heatmap.R` calls | Skipped silently if `Rscript` is absent |
+| 11 | Heatmaps (optional) | three `matplotlib scripts/plotting/heatmaps.py` calls | Skipped silently if `matplotlib` is absent |
 
 <a id="en-4"></a>
 
@@ -70,7 +70,7 @@ make test-audit
 python3 tests/audit/generate.py intervals
 ```
 
-**Needs** — built host binaries (`make build`); the bundled demo inputs at `data/demos/intervals/` (ship with the repo, no fetch needed); Python 3 standard library; optionally `Rscript`.
+**Needs** — built host binaries (`make build`); the bundled demo inputs at `data/demos/intervals/` (ship with the repo, no fetch needed); Python 3 standard library; optionally `matplotlib`.
 
 **Produces** — overwrites `docs/workflows/intervals.md` (this file). Working files at `results/tests/audit/runs/intervals/` (gitignored).
 
@@ -125,7 +125,7 @@ indexing + pairing 之后，只有用户面文本输出（`motif_output.txt`、`
 | 8 | 基因列表过滤 | `sed` colon sanitize → `grep -wFf universe.txt` | 把用户 `peaks.txt` 跟 sanitized 索引 universe 对上 |
 | 9 | 异型 pair 检验 | `build/pairing_parallel -d <index> -g <kept> ...` → temp shard | 真正的 pair 富集 |
 | 10 | shard 聚合 + colon 还原 | `cat temp*.txt > motif_output.txt`，再 `sed 's/__COLON__/:/g'` 处理用户面文本输出 | 最终 `motif_output.txt` 把用户原本的 `chr:start-end(strand)` 区间名还原 |
-| 11 | heatmap（可选） | 三次 `Rscript scripts/plotting/draw_heatmap.R` | 缺 `Rscript` 静默跳过 |
+| 11 | heatmap（可选） | 三次 `matplotlib scripts/plotting/heatmaps.py` | 缺 `matplotlib` 静默跳过 |
 
 <a id="cn-4"></a>
 
@@ -139,7 +139,7 @@ make test-audit
 python3 tests/audit/generate.py intervals
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）；`data/demos/intervals/` 下自带的 demo 输入（随仓库走，不用 fetch）；Python 3 标准库；可选 `Rscript`。
+**需要** —— 编好的 host 二进制（`make build`）；`data/demos/intervals/` 下自带的 demo 输入（随仓库走，不用 fetch）；Python 3 标准库；可选 `matplotlib`。
 
 **产出** —— 覆盖写 `docs/workflows/intervals.md`（本文件）。工作文件在 `results/tests/audit/runs/intervals/`（gitignored）。
 

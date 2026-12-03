@@ -10,7 +10,7 @@
 #   [1] Homotypic — genome/annotation prep → promoter BED (with gap) →
 #       FIMO + pmetindex via build/indexing_fimo_fused
 #   [2] Heterotypic — pairing_parallel consumes the index
-#   [3] Heatmaps — three R-rendered views
+#   [3] Heatmaps — three views drawn with matplotlib
 # ==============================================================================
 
 set -euo pipefail
@@ -205,11 +205,8 @@ rm -f "$heterotypic_output"/temp*.txt
 
 print_green "\n[3/3] Generating heatmaps..."
 
-draw() { Rscript scripts/plotting/draw_heatmap.R "$@"; }
-
-draw All     "$plot_output/heatmap.png"                "$heterotypic_output/motif_output.txt" 5 3 6 FALSE
-draw Overlap "$plot_output/heatmap_overlap_unique.png" "$heterotypic_output/motif_output.txt" 5 3 6 TRUE
-draw Overlap "$plot_output/heatmap_overlap.png"        "$heterotypic_output/motif_output.txt" 5 3 6 FALSE
+source scripts/lib/heatmaps.sh
+draw_heatmaps "$heterotypic_output/motif_output.txt" "$plot_output"
 
 print_green "\nDone."
 print_elapsed_time "$grand_start"
