@@ -217,6 +217,8 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
         result = executor.execute(task_meta)
 
         if result["success"]:
+            # A finished workflow also wins over a watchdog mark that raced
+            # with it: the results exist, so the task did complete.
             # If the cancel API beat us to it (rare but possible: cancel
             # arrives just as the subprocess exits cleanly), respect that
             # and don't overwrite the terminal state with "completed".
@@ -230,7 +232,15 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
 
             # Zip results
             result_dir = Path(task_dir)
-            storage.zip_results(result_dir, task_id)
+            # The workflow's progress file is gone by now. Without a fresh
+            # one the watchdog would measure from started_at and flag a long
+            # run as hung while it is being zipped.
+            heartbeat = result_dir / "progress.json"
+            heartbeat.write_text(json.dumps({"stage": "packaging", "label": "Packaging results"}))
+            try:
+                storage.zip_results(result_dir, task_id)
+            finally:
+                heartbeat.unlink(missing_ok=True)
 
             # Build the public link from the configured deployment URL
             # (deploy/configure/public_base_url.txt) and persist it to

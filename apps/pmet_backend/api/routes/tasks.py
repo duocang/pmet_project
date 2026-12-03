@@ -5,7 +5,7 @@ from pathlib import Path
 from typing import Optional
 import json
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from ..models.task import (
     CancelResponse, EstimateResponse, TaskCreate, TaskListResponse, TaskMode,
@@ -496,8 +496,10 @@ async def get_task(task_id: str):
     task_data = json.loads(task_file.read_text())
     view = _compute_task_view(task_data, task_id)
 
-    runtime_estimate = task_data.get("runtime_estimate")
-    if not runtime_estimate:
+    try:
+        runtime_estimate = EstimateResponse.model_validate(task_data.get("runtime_estimate"))
+    except ValidationError:
+        # Missing, or incomplete in an old or hand-edited task file.
         runtime_estimate = _runtime_estimate_response(task_data)
     index_summary = _premade_index_summary(task_data.get("premade_index"))
 

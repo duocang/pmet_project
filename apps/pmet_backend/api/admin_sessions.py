@@ -8,6 +8,7 @@ tests or a bare ``uvicorn``, they live in this process.
 import os
 import time
 from threading import Lock
+from typing import Optional
 
 import redis
 
@@ -20,27 +21,28 @@ class SessionStoreUnavailable(RuntimeError):
 
 class MemorySessions:
     def __init__(self):
-        self._expires: dict[str, float] = {}
+        self._sessions: dict[str, tuple[str, float]] = {}  # sid -> (owner, expiry)
         self._lock = Lock()
 
-    def add(self, sid: str, ttl: int) -> None:
+    def add(self, sid: str, owner: str, ttl: int) -> None:
         with self._lock:
-            self._expires[sid] = time.monotonic() + ttl
+            self._sessions[sid] = (owner, time.monotonic() + ttl)
 
-    def exists(self, sid: str) -> bool:
+    def get(self, sid: str) -> Optional[str]:
         with self._lock:
-            if self._expires.get(sid, 0) > time.monotonic():
-                return True
-            self._expires.pop(sid, None)
-            return False
+            owner, expires = self._sessions.get(sid, (None, 0.0))
+            if expires > time.monotonic():
+                return owner
+            self._sessions.pop(sid, None)
+            return None
 
     def remove(self, sid: str) -> None:
         with self._lock:
-            self._expires.pop(sid, None)
+            self._sessions.pop(sid, None)
 
     def clear(self) -> None:
         with self._lock:
-            self._expires.clear()
+            self._sessions.clear()
 
 
 class RedisSessions:
@@ -53,16 +55,17 @@ class RedisSessions:
         except redis.RedisError as exc:
             raise SessionStoreUnavailable(str(exc)) from exc
 
-    def add(self, sid: str, ttl: int) -> None:
-        self._write(lambda: self._redis.set(_PREFIX + sid, 1, ex=ttl))
+    def add(self, sid: str, owner: str, ttl: int) -> None:
+        self._write(lambda: self._redis.set(_PREFIX + sid, owner, ex=ttl))
 
-    def exists(self, sid: str) -> bool:
+    def get(self, sid: str) -> Optional[str]:
         # An unreachable store must not turn public pages into 500s.
         try:
-            return bool(self._redis.exists(_PREFIX + sid))
+            owner = self._redis.get(_PREFIX + sid)
         except redis.RedisError as exc:
             print(f"admin session lookup failed: {exc}", flush=True)
-            return False
+            return None
+        return owner.decode() if owner is not None else None
 
     def remove(self, sid: str) -> None:
         self._write(lambda: self._redis.delete(_PREFIX + sid))

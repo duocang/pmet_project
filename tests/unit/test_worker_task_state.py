@@ -19,6 +19,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import zipfile
 from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
@@ -124,6 +125,42 @@ class WorkerTaskStateTests(unittest.TestCase):
 
         self.assertEqual(self.executions, 1 + worker.run_pmet_task.max_retries)
         self.assertEqual(self._stored()["status"], "failed")
+
+    def test_finished_workflow_wins_over_a_late_watchdog_mark(self):
+        """The results exist, so the task is completed, not failed."""
+        def kill_then_succeed(_meta):
+            self.assertIsNotNone(wd._kill_if_stale(self.task_file, threshold_sec=0))
+            return {"success": True}
+
+        self._run(kill_then_succeed)
+
+        stored = self._stored()
+        self.assertEqual(stored["status"], "completed")
+        self.assertNotIn("killed_by", stored)
+        self.assertEqual(self.mails.count("send_result_notification"), 1)
+
+    def test_packaging_counts_as_progress(self):
+        """progress.json is gone once the workflow exits; zipping a long run
+        must not look like a hang, and the heartbeat stays out of the zip."""
+        seen = {}
+        real_zip = worker.StorageService.zip_results
+
+        def zip_while_watched(service, result_dir, task_id):
+            self.task_file.write_text(json.dumps(
+                {**self._stored(), "started_at": "2020-01-01T00:00:00"}))
+            seen["killed"] = wd._kill_if_stale(self.task_file, threshold_sec=60)
+            path = real_zip(service, result_dir, task_id)
+            seen["names"] = zipfile.ZipFile(path).namelist()
+            return path
+
+        (self.tmp / TASK_ID / "out.txt").write_text("x")
+        with patch.object(worker.StorageService, "zip_results", zip_while_watched):
+            self._run(lambda _m: {"success": True})
+
+        self.assertIsNone(seen["killed"])
+        self.assertEqual(seen["names"], ["out.txt"])
+        self.assertFalse((self.tmp / TASK_ID / "progress.json").exists())
+        self.assertEqual(self._stored()["status"], "completed")
 
     def test_admin_rerun_drops_the_watchdog_marker(self):
         self._run(self._watchdog_kills_during_run)

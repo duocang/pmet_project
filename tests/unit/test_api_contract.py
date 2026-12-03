@@ -18,6 +18,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -28,6 +29,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from pmet_backend.api.main import app  # noqa: E402
 from pmet_backend.api.routes import admin as admin_mod  # noqa: E402
+from pmet_backend.api.routes import admin_stats  # noqa: E402
 from pmet_backend.config import config  # noqa: E402
 
 BASELINE = Path(__file__).parent / "fixtures" / "api_contract_baseline.json"
@@ -42,6 +44,14 @@ _VOLATILE_KEYS = {
     "total_gb", "used_pct", "free_pct", "date", "updated_at",
 }
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+
+
+class _FrozenNow(datetime):
+    """The stats endpoint looks at a rolling window ending today."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return datetime(2026, 1, 15, tzinfo=tz)
 
 
 def _write(path: Path, text: str) -> None:
@@ -244,7 +254,8 @@ def collect() -> dict:
             call("admin.settings_put", "PUT", "/api/admin/settings", json={
                 "notify_on_submit": False, "minhash_threshold": 7,
                 "result_retention_days": 30, "admin_notify_email": "a@b.c"})
-            call("admin.stats", "GET", "/api/admin/stats", params={"days": 365})
+            with patch.object(admin_stats, "datetime", _FrozenNow):
+                call("admin.stats", "GET", "/api/admin/stats", params={"days": 365})
             call("admin.health", "GET", "/api/admin/health/check")
             call("admin.cleanup_preview", "GET", "/api/admin/cleanup/preview")
             call("admin.task_debug", "GET", f"/api/admin/task/{DONE}/debug")

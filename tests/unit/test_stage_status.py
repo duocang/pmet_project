@@ -91,6 +91,11 @@ class InferStagesTests(unittest.TestCase):
                 self.assertEqual((got["indexing"], got["pairing"], got["heatmap"]), expected)
                 self.assertEqual(got["zip"], "pending")
 
+    def test_packaging_marks_only_the_zip_running(self):
+        self._progress("packaging")
+        got = self._by_name("intervals", "running")
+        self.assertEqual((got["heatmap"], got["zip"]), ("completed", "running"))
+
     def test_precomputed_indexing_stays_precomputed_while_running(self):
         self._progress("heterotypic")
         self.assertEqual(self._by_name("promoters_pre", "running")["indexing"], "precomputed")

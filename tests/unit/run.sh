@@ -77,6 +77,9 @@ run_one "API schema + error shape (Python)" \
 run_one "CORS, cookie flags, admin session store (Python)" \
     "$PYTHON" tests/unit/test_api_security.py
 
+run_one "edited files + session store failures (Python)" \
+    "$PYTHON" tests/unit/test_api_robustness.py
+
 run_one "list_tasks pagination + filter (Python)" \
     "$PYTHON" tests/unit/test_list_tasks_pagination.py
 

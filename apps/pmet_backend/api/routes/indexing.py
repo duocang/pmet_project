@@ -2,12 +2,13 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from pydantic import ValidationError
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from ...config import config
 from ..models.indexing import (
-    GenomeCatalogResponse, IndexingListResponse, MotifDbCatalogResponse,
+    GenomeCatalogResponse, IndexingFixedParams, IndexingListResponse, MotifDbCatalogResponse,
     MotifDbDetailResponse, SpeciesDetailResponse,
 )
 
@@ -76,6 +77,23 @@ def _load_motif_databases() -> dict:
     return {k: v for k, v in raw.items() if isinstance(v, str) and not k.startswith("_")}
 
 
+def _valid_fixed_params(raw: dict) -> dict:
+    """The metadata file is edited by hand: drop a mistyped parameter rather
+    than fail the whole index list."""
+    try:
+        IndexingFixedParams.model_validate(raw)
+    except ValidationError as exc:
+        bad = {error["loc"][0] for error in exc.errors()}
+        print(f"ignoring invalid indexing metadata keys: {sorted(map(str, bad))}", flush=True)
+        return {key: value for key, value in raw.items() if key not in bad}
+    return raw
+
+
+def _text(meta: dict, key: str) -> Optional[str]:
+    value = meta.get(key)
+    return value if isinstance(value, str) and value else None
+
+
 def _fixed_params_for(metadata: dict, species: str, motif_db: str) -> dict:
     """Resolve fixed params with optional per-motif-db override."""
     entry = metadata.get(species)
@@ -85,7 +103,7 @@ def _fixed_params_for(metadata: dict, species: str, motif_db: str) -> dict:
     merged = {k: v for k, v in entry.items() if k != "by_motif_db"}
     if isinstance(overrides, dict):
         merged.update(overrides.get(motif_db, {}))
-    return merged
+    return _valid_fixed_params(merged)
 
 
 def _safe_component(name: str) -> str:
@@ -178,11 +196,11 @@ async def list_genomes():
         species_list.append({
             "name": name,
             "humanized": _humanize(name),
-            "description": meta.get("description") or None,
-            "genome_name": meta.get("genome_name") or None,
-            "genome_link": meta.get("genome_link") or None,
-            "annotation_name": meta.get("annotation_name") or None,
-            "annotation_link": meta.get("annotation_link") or None,
+            "description": _text(meta, "description"),
+            "genome_name": _text(meta, "genome_name"),
+            "genome_link": _text(meta, "genome_link"),
+            "annotation_name": _text(meta, "annotation_name"),
+            "annotation_link": _text(meta, "annotation_link"),
         })
     return {"species": species_list}
 
@@ -251,11 +269,11 @@ def _species_block(species: str, species_meta: dict, species_dir: Path) -> dict:
     return {
         "name": species,
         "humanized": _humanize(species),
-        "description": species_meta.get("description") or None,
-        "genome_name": species_meta.get("genome_name") or None,
-        "genome_link": species_meta.get("genome_link") or None,
-        "annotation_name": species_meta.get("annotation_name") or None,
-        "annotation_link": species_meta.get("annotation_link") or None,
+        "description": _text(species_meta, "description"),
+        "genome_name": _text(species_meta, "genome_name"),
+        "genome_link": _text(species_meta, "genome_link"),
+        "annotation_name": _text(species_meta, "annotation_name"),
+        "annotation_link": _text(species_meta, "annotation_link"),
         "gene_count": gene_count,
         "gene_sample": gene_sample,
     }

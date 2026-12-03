@@ -76,7 +76,8 @@ class CookieTests(unittest.TestCase):
 
 class FakeRedis:
     def __init__(self):
-        self.data: dict[str, int] = {}
+        self.data: dict[str, object] = {}
+        self.ttls: dict[str, int] = {}
         self.down = False
 
     def _check(self):
@@ -85,11 +86,12 @@ class FakeRedis:
 
     def set(self, key, value, ex):
         self._check()
-        self.data[key] = ex
+        self.data[key] = value.encode()
+        self.ttls[key] = ex
 
-    def exists(self, key):
+    def get(self, key):
         self._check()
-        return int(key in self.data)
+        return self.data.get(key)
 
     def delete(self, *keys):
         self._check()
@@ -107,25 +109,25 @@ class RedisSessionTests(unittest.TestCase):
         self.store = admin_sessions.RedisSessions(self.redis)
 
     def test_sessions_live_in_redis_with_an_expiry(self):
-        self.store.add("abc", 60)
-        self.assertEqual(self.redis.data, {"pmet:admin:session:abc": 60})
+        self.store.add("abc", "owner", 60)
+        self.assertEqual(self.redis.ttls, {"pmet:admin:session:abc": 60})
         # A second instance (another process, or after a restart) sees it.
-        self.assertTrue(admin_sessions.RedisSessions(self.redis).exists("abc"))
+        self.assertEqual(admin_sessions.RedisSessions(self.redis).get("abc"), "owner")
 
     def test_remove_and_clear(self):
-        self.store.add("a", 60)
-        self.store.add("b", 60)
-        self.redis.data["unrelated"] = 1
+        self.store.add("a", "o", 60)
+        self.store.add("b", "o", 60)
+        self.redis.data["unrelated"] = b"1"
         self.store.remove("a")
-        self.assertFalse(self.store.exists("a"))
+        self.assertIsNone(self.store.get("a"))
         self.store.clear()
         self.assertEqual(list(self.redis.data), ["unrelated"])
 
     def test_outage_reads_as_logged_out_and_login_reports_it(self):
         self.redis.down = True
-        self.assertFalse(self.store.exists("abc"))
+        self.assertIsNone(self.store.get("abc"))
         with self.assertRaises(admin_sessions.SessionStoreUnavailable):
-            self.store.add("abc", 60)
+            self.store.add("abc", "o", 60)
 
     def test_redis_is_chosen_only_when_configured(self):
         with patch.dict(os.environ, {"REDIS_URL": "redis://example:6379/0"}):

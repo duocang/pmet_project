@@ -43,8 +43,9 @@ def _heatmap_empty(plot_dir: Path) -> bool:
     return any(plot_dir.glob("heatmap*.png.empty")) if plot_dir.is_dir() else False
 
 
-# Stage names emitted by scripts/workflows/*.sh -> position in the timeline.
-_PROGRESS_POSITION = {"indexing": 0, "homotypic": 0, "heterotypic": 1, "heatmaps": 2}
+# Stage names emitted by scripts/workflows/*.sh (and "packaging" by the
+# worker) -> position in the timeline.
+_PROGRESS_POSITION = {"indexing": 0, "homotypic": 0, "heterotypic": 1, "heatmaps": 2, "packaging": 3}
 
 
 def _progress_position(task_dir: Path) -> Optional[int]:

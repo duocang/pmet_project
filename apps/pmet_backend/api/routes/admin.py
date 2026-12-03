@@ -8,6 +8,7 @@ endpoints check the cookie via ``Depends(require_admin)``.
 This is intentionally minimal — single-admin internal tool, not user RBAC.
 """
 
+import hashlib
 import hmac
 import json
 import secrets
@@ -19,13 +20,14 @@ from typing import Optional
 from urllib.parse import urlparse
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ValidationError
 
 from ...config import config
 from ...services import audit, cleanup, healthcheck
 from .. import admin_sessions
 from ..models.admin import (
-    AdminMeResponse, AdminSettingsResponse, AuditResponse, CleanupPreviewResponse,
+    AdminMeResponse, AdminSettingsResponse, AuditRecord, AuditResponse, CleanupPreviewResponse,
     CleanupReport, HealthResponse, RotateTokenResponse,
 )
 from ..models.common import OkResponse
@@ -122,14 +124,23 @@ _SESSION_TTL_SEC = 60 * 60 * 24 * 30  # mirrors the cookie max_age
 _sessions = admin_sessions.build_store()
 
 
+def _token_fingerprint() -> str:
+    """Stored with each session, so replacing the token ends the sessions
+    that were opened with the old one."""
+    return hashlib.sha256(config.ADMIN_TOKEN.encode()).hexdigest()
+
+
 def _new_session() -> str:
     sid = secrets.token_hex(16)  # 128 bits
-    _sessions.add(sid, _SESSION_TTL_SEC)
+    _sessions.add(sid, _token_fingerprint(), _SESSION_TTL_SEC)
     return sid
 
 
 def _session_valid(sid: Optional[str]) -> bool:
-    return bool(sid) and _sessions.exists(sid)
+    if not sid or not config.ADMIN_TOKEN:
+        return False
+    owner = _sessions.get(sid)
+    return owner is not None and hmac.compare_digest(owner, _token_fingerprint())
 
 
 def _drop_session(sid: Optional[str]) -> None:
@@ -221,8 +232,18 @@ async def login(payload: LoginPayload, request: Request, response: Response):
 @router.post("/logout", response_model=OkResponse)
 async def logout(request: Request, response: Response,
                  pmet_admin: Optional[str] = Cookie(default=None)):
+    try:
+        _drop_session(pmet_admin)
+    except admin_sessions.SessionStoreUnavailable as exc:
+        # Still take the cookie away, or this browser is admin again as soon
+        # as the store comes back.
+        print(f"logout could not revoke the session: {exc}", flush=True)
+        audit.emit(action="logout", ok=False, ip=_client_ip(request))
+        failed = JSONResponse(status_code=503, content={
+            "detail": "Signed out here, but the server session could not be revoked"})
+        failed.delete_cookie(ADMIN_COOKIE)
+        return failed
     audit.emit(action="logout", ok=True, ip=_client_ip(request))
-    _drop_session(pmet_admin)
     response.delete_cookie(ADMIN_COOKIE)
     return {"ok": True}
 
@@ -310,7 +331,13 @@ async def get_audit(n: int = 200, category: Optional[str] = None):
     server-side so an over-eager client can't make us read everything.
     """
     n = max(1, min(1000, n))
-    return {"records": audit.read_tail(n=n, category=category)}
+    records = []
+    for record in audit.read_tail(n=n, category=category):
+        try:
+            records.append(AuditRecord.model_validate(record))
+        except ValidationError:
+            print(f"skipping malformed audit record: {str(record)[:200]}", flush=True)
+    return {"records": records}
 
 
 @router.get("/health/check", response_model=HealthResponse, dependencies=[Depends(require_admin)])
@@ -358,9 +385,10 @@ async def rotate_token(request: Request, response: Response):
     new_token = secrets.token_hex(32)
     path = config.CONFIGURE_DIR / "admin_token.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
+    # Revoke first: if the session store refuses, nothing has changed yet.
+    _drop_all_sessions()
     path.write_text(new_token + "\n")
     config.reload()
-    _drop_all_sessions()
     response.delete_cookie(ADMIN_COOKIE)
     audit.emit(
         action="rotate_token",
