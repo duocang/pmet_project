@@ -164,11 +164,18 @@ bool loadFiles(const std::string& path, const std::string& genesFile, const std:
     clusters[clusterID].push_back(geneIt->second);
     genesFound++;
   }
-  std::cout << "Found " << genesFound << " gene IDs in " << clusters.size() << " clusters" << std::endl;
-
-  // need to sort clustrer first oc can find intersection efficiently.
-  for (auto& cl : clusters)
+  long uniqueGenesFound = 0;
+  // Cluster membership is a set: sort for set_intersection, then discard
+  // duplicate input rows before they can inflate the hypergeometric n.
+  for (auto& cl : clusters) {
     std::sort(cl.second.begin(), cl.second.end());
+    cl.second.erase(std::unique(cl.second.begin(), cl.second.end()), cl.second.end());
+    uniqueGenesFound += static_cast<long>(cl.second.size());
+  }
+  std::cout << "Found " << uniqueGenesFound << " unique gene IDs in " << clusters.size() << " clusters";
+  if (uniqueGenesFound != genesFound)
+    std::cout << " (ignored " << (genesFound - uniqueGenesFound) << " duplicate rows)";
+  std::cout << std::endl;
 
   // list of fimo files
   std::string searchDir = fimoDir;
