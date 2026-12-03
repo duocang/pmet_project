@@ -44,6 +44,12 @@ run_one "GFF3 sort + interval lengths (Python)" \
 run_one "watchdog staleness (Python)" \
     "$PYTHON" tests/unit/test_watchdog_staleness.py
 
+run_one "worker task state: cancel / watchdog kills are final (Python)" \
+    "$PYTHON" tests/unit/test_worker_task_state.py
+
+run_one "task inputs, runtime files, non-blocking upload (Python)" \
+    "$PYTHON" tests/unit/test_task_api_inputs.py
+
 run_one "partial-result rescue link (Python)" \
     "$PYTHON" tests/unit/test_partial_result_link.py
 

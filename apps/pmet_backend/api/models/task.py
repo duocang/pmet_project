@@ -1,7 +1,7 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
-from pydantic import BaseModel, EmailStr, Field
+from typing import Literal, Optional
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class TaskMode(str, Enum):
@@ -18,6 +18,14 @@ class TaskStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+# Input files each mode's workflow reads (see services/executor.py).
+_REQUIRED_FILES = {
+    TaskMode.PROMOTERS_PRE: ("genes_file", "premade_index"),
+    TaskMode.PROMOTERS: ("genes_file", "fasta_file", "gff3_file", "meme_file"),
+    TaskMode.INTERVALS: ("genes_file", "fasta_file", "meme_file"),
+}
+
+
 class TaskCreate(BaseModel):
     email: EmailStr
     mode: TaskMode
@@ -31,13 +39,16 @@ class TaskCreate(BaseModel):
     # Common parameters
     ic_threshold: int = Field(default=24, ge=2, le=32)
     max_match: int = Field(default=5, ge=2, le=20)
-    promoter_num: int = Field(default=5000)
-    fimo_threshold: float = Field(default=0.05)
+    # The scripts accept any positive value; the upper bounds only stop
+    # absurd input, well above what the submit form offers.
+    promoter_num: int = Field(default=5000, ge=1, le=1_000_000)
+    # A p-value cutoff.
+    fimo_threshold: float = Field(default=0.05, gt=0, le=1)
 
     # promoters mode specific
-    promoter_length: Optional[int] = Field(default=1000)
-    utr5: Optional[str] = Field(default="No")
-    promoters_overlap: Optional[str] = Field(default="NoOverlap")
+    promoter_length: int = Field(default=1000, ge=1, le=100_000)
+    utr5: Literal["Yes", "No"] = "No"
+    promoters_overlap: Literal["NoOverlap", "AllowOverlap"] = "NoOverlap"
 
     # File paths (relative to result dir)
     genes_file: str
@@ -45,6 +56,13 @@ class TaskCreate(BaseModel):
     gff3_file: Optional[str] = None
     meme_file: Optional[str] = None
     premade_index: Optional[str] = None
+
+    @model_validator(mode="after")
+    def _require_mode_files(self):
+        missing = [name for name in _REQUIRED_FILES[self.mode] if not getattr(self, name)]
+        if missing:
+            raise ValueError(f"mode {self.mode.value} requires: {', '.join(missing)}")
+        return self
 
 
 class TaskResponse(BaseModel):

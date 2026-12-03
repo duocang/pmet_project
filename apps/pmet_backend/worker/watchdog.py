@@ -44,6 +44,10 @@ from typing import Optional
 from ..config import config
 from ..proc import kill_process_tree
 
+# Value of the task JSON's "killed_by" field. The worker treats a task
+# carrying it as finally failed: no overwrite, no retry.
+KILLED_BY_WATCHDOG = "liveness_watchdog"
+
 
 def _load_meta(path: Path) -> Optional[dict]:
     try:
@@ -94,6 +98,7 @@ def _kill_if_stale(task_json: Path, threshold_sec: int) -> Optional[str]:
     # Mark failed BEFORE killing so the worker's outer except block
     # sees a terminal state and won't overwrite it on retry.
     meta["status"] = "failed"
+    meta["killed_by"] = KILLED_BY_WATCHDOG
     meta["error_message"] = reason
     meta["completed_at"] = datetime.utcnow().isoformat()
     task_json.write_text(json.dumps(meta, indent=2))

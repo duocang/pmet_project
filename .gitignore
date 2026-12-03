@@ -49,6 +49,9 @@ admin_token.txt
 *.pem
 *.key
 
+# Worker runtime records (append-only JSONL)
+runtime_history.jsonl
+
 # Admin audit trail (append-only JSONL; rotated to .jsonl.1)
 admin_audit.jsonl
 admin_audit.jsonl.1

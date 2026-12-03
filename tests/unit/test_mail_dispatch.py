@@ -368,6 +368,7 @@ class EmailHeaderInjectionTests(unittest.TestCase):
             email="user@example.com",
             mode="promoters_pre",
             genes_file="results/dummy/upload/genes.txt",
+            premade_index="data/precomputed_indexes/dummy/dummy",
         )
         self.assertEqual(m.email, "user@example.com")
 

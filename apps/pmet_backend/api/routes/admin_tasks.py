@@ -163,6 +163,7 @@ async def task_rerun(task_id: str, request: Request):
     new_meta.pop("cancelled_at", None)
     new_meta.pop("cancelled_by", None)
     new_meta.pop("cancel_reason", None)
+    new_meta.pop("killed_by", None)
     new_meta.pop("error_message", None)
     new_meta.pop("result_link", None)
     new_meta.pop("partial_result_link", None)

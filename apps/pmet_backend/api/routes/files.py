@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Form, Header, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from ...config import config
@@ -325,7 +326,8 @@ async def upload_file(
     """
     task_id = _require_upload_session(session_id, session_token)
     file, file_type = await _parse_upload_form(request)
-    result = _save_uploaded_file(file, task_id, file_type)
+    # Copying / gunzipping up to GBs is blocking work.
+    result = await run_in_threadpool(_save_uploaded_file, file, task_id, file_type)
     _record_upload_or_reject(task_id, session_token, result)
     return result
 

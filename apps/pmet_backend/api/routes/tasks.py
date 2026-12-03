@@ -236,7 +236,7 @@ def _premade_index_summary(premade_index: Optional[str]) -> dict:
 def _load_runtime_calibration() -> dict:
     """Hot-read coefficients on each estimate call so admins can tune without
     restarting the worker."""
-    path = config.PROJECT_ROOT / "data" / "configure" / "runtime_calibration.json"
+    path = config.CONFIGURE_DIR / "runtime_calibration.json"
     if not path.exists():
         return {}
     try:

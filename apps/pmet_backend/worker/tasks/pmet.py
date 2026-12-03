@@ -8,6 +8,7 @@ from urllib.parse import urlparse
 from celery import shared_task
 
 from ..celery_app import celery_app
+from ..watchdog import KILLED_BY_WATCHDOG
 from ...config import config
 from ...services.executor import PMETExecutor
 from ...services.mail import MailService
@@ -94,14 +95,16 @@ def _summarize_error(msg: str) -> str:
 
 
 def _log_runtime_history(task_meta: dict) -> None:
-    """Append one JSON line to data/app/runtime_history.jsonl with the
+    """Append one JSON line to CONFIGURE_DIR/runtime_history.jsonl with the
     features needed to fit a future empirical runtime model. Best-effort —
     failure here must not block result delivery to the user.
     """
     try:
         from datetime import datetime as _dt
 
-        history_path = config.PROJECT_ROOT / "data" / "app" / "runtime_history.jsonl"
+        # CONFIGURE_DIR is writable in docker (data/ is mounted read-only) and,
+        # unlike the results dir, never served by nginx.
+        history_path = config.CONFIGURE_DIR / "runtime_history.jsonl"
         history_path.parent.mkdir(parents=True, exist_ok=True)
 
         started = task_meta.get("started_at")
@@ -156,9 +159,21 @@ def _log_runtime_history(task_meta: dict) -> None:
         }
         with history_path.open("a") as fh:
             fh.write(json.dumps(record) + "\n")
-    except Exception:
+    except Exception as e:
         # Best-effort — never let logging take down a task completion.
-        pass
+        print(f"runtime-history write failed: {e}", flush=True)
+
+
+def _read_task_file(task_file: Path) -> dict:
+    """Current on-disk task metadata, or {} if absent / unreadable."""
+    try:
+        return json.loads(task_file.read_text())
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
+def _killed_by_watchdog(meta: dict) -> bool:
+    return meta.get("status") == "failed" and meta.get("killed_by") == KILLED_BY_WATCHDOG
 
 
 @shared_task(bind=True, max_retries=3, default_retry_delay=60)
@@ -172,6 +187,12 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
     mail = MailService()
 
     task_file = config.TASKS_DIR / f"{task_id}.json"
+
+    # Cancelled while queued, or redelivered after the watchdog gave up on
+    # it: the state on disk is final.
+    current = _read_task_file(task_file)
+    if current.get("status") == "cancelled" or _killed_by_watchdog(current):
+        return {"success": False, "error": current["status"]}
 
     try:
         preflight_error = executor.preflight_check(task_meta)
@@ -244,26 +265,27 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
             raise Exception(result.get("error", "PMET execution failed"))
 
     except Exception as e:
-        # The cancel endpoint marks status=cancelled BEFORE killing the
-        # subprocess. If we re-read the file and find that already, don't
-        # overwrite to "failed" — the cancellation path owns the final
-        # state and has already emailed the user.
-        if task_file.exists():
-            try:
-                current = json.loads(task_file.read_text())
-                if current.get("status") == "cancelled":
-                    return {"success": False, "error": "cancelled"}
-            except json.JSONDecodeError:
-                pass
+        # The cancel endpoint and the liveness watchdog both write their
+        # final state BEFORE killing the subprocess. Don't overwrite it.
+        # Cancellation has already emailed the user; the watchdog has not,
+        # so its kills skip the retry but still reach the notification below.
+        current = _read_task_file(task_file)
+        if current.get("status") == "cancelled":
+            return {"success": False, "error": "cancelled"}
 
-        task_meta["status"] = "failed"
-        task_meta["error_message"] = str(e)
-        task_meta["completed_at"] = datetime.utcnow().isoformat()
-        task_file.write_text(json.dumps(task_meta, indent=2))
+        if _killed_by_watchdog(current):
+            task_meta = current
+            error = current.get("error_message") or str(e)
+        else:
+            error = str(e)
+            task_meta["status"] = "failed"
+            task_meta["error_message"] = error
+            task_meta["completed_at"] = datetime.utcnow().isoformat()
+            task_file.write_text(json.dumps(task_meta, indent=2))
 
-        # Retry logic
-        if self.request.retries < self.max_retries and is_retryable_task_error(str(e)):
-            raise self.retry(exc=e)
+            # Retry logic
+            if self.request.retries < self.max_retries and is_retryable_task_error(error):
+                raise self.retry(exc=e)
 
         # Final failure — branch by recoverability. If the pairing stage
         # produced motif_output.txt despite the late-stage crash, mail
@@ -274,7 +296,7 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
             stages = infer_stages(task_meta, config.RESULT_DIR / task_id)
             effective = derive_effective_status("failed", stages)
             warnings = derive_warnings(stages)
-            error_summary = _summarize_error(str(e))
+            error_summary = _summarize_error(error)
 
             if effective == "partial_success":
                 partial_link = _build_partial_result_link(task_id)
@@ -293,6 +315,6 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
             # Never let a mail failure mask the original exception path.
             print(f"failure-notification dispatch error: {mail_err}", flush=True)
 
-        return {"success": False, "error": str(e)}
+        return {"success": False, "error": error}
 
     return {"success": True, "task_id": task_id}
