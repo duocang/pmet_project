@@ -1,6 +1,6 @@
 // The only way pages talk to the backend. Types come from ./schema.d.ts,
 // generated from the backend (`make api-types`). See docs/api-contract.md.
-export { ApiError, API_URL } from './client';
+export { ApiError, API_URL, errorDetail } from './client';
 export { apiUrl } from './urls';
 export { taskApi } from './tasks';
 export { resultsApi } from './results';

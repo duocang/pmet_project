@@ -9,7 +9,7 @@ import ParameterPanel from '@/components/ParameterPanel';
 import { EXAMPLE_FASTA, EXAMPLE_GFF3, EXAMPLE_MEME, EXAMPLE_GENE_LIST, EXAMPLE_PEAK_LIST } from '@/lib/fileExamples';
 import type { ModeParams } from '@/lib/store';
 import { AnalysisMode, EstimateResponse } from '@/lib/types';
-import { ApiError, apiUrl, taskApi, fileApi, indexingApi, IndexingEntry, IndexingSpeciesDetail, IndexingMotifDbDetail, MotifDbCatalogEntry } from '@/lib/api';
+import { apiUrl, errorDetail, taskApi, fileApi, indexingApi, IndexingEntry, IndexingSpeciesDetail, IndexingMotifDbDetail, MotifDbCatalogEntry } from '@/lib/api';
 import { useSettingsStore, useTaskStore } from '@/lib/store';
 import { useAdminStore } from '@/lib/adminStore';
 import { useTranslation } from '@/lib/i18n';
@@ -464,7 +464,7 @@ function SubmitPageContent() {
       toast.success(t('submit.toast.success'));
       router.push(`/tasks/${task.task_id}`);
     } catch (error: any) {
-      toast.error(error instanceof ApiError ? error.message : t('submit.toast.failed'));
+      toast.error(errorDetail(error) ?? t('submit.toast.failed'));
       console.error(error);
     } finally {
       setSubmitting(false);

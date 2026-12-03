@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ApiError, adminApi, taskApi } from '@/lib/api';
+import { adminApi, errorDetail, taskApi } from '@/lib/api';
 import { TaskMode, TaskResponse, TaskStatus } from '@/lib/types';
 import TaskCard from '@/components/TaskCard';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -154,7 +154,7 @@ function TasksPageInner() {
       fetchTasks(urlQuery, false);
     } catch (e: any) {
       await dropExpiredAdmin();
-      alert(e instanceof ApiError ? e.message : t('admin.cancel.error'));
+      alert(errorDetail(e) ?? t('admin.cancel.error'));
     }
   };
 

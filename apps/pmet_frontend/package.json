@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:unit": "tsx tests/test_settings_store.ts && tsx tests/test_admin_store.ts && tsx tests/test_runtime.ts && tsx tests/test_selection.ts",
+    "test:unit": "tsx tests/test_settings_store.ts && tsx tests/test_admin_store.ts && tsx tests/test_runtime.ts && tsx tests/test_selection.ts && tsx tests/test_api_error.ts",
     "test:e2e": "playwright test",
     "gen:api": "openapi-typescript lib/api/openapi.json -o lib/api/schema.d.ts"
   },

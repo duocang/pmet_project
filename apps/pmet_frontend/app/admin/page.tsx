@@ -1,5 +1,6 @@
 'use client';
 
+import toast from 'react-hot-toast';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/api';
@@ -28,7 +29,9 @@ export default function AdminDashboardPage() {
     try {
       await adminApi.logout();
     } catch {
-      // Ignore — cookie may already be gone; we'll reset state anyway.
+      // This browser is signed out regardless; say that the server side
+      // may still hold the session.
+      toast.error(t('admin.dashboard.logout.unrevoked'));
     }
     reset();
     router.replace('/');

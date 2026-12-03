@@ -419,7 +419,7 @@ Single shared token grants "see all tasks + terminate any task". Regular users o
 - **Terminate** pending or running tasks — backend walks the worker process tree with `psutil` (SIGTERM, then SIGKILL after 5 s), marks the task `cancelled`, emails the user
 - **`/admin/settings`** toggles `notify_on_submit` — turns the per-task "New Task Submitted" admin email on/off (user-facing started / completed / cancelled emails unaffected). Persists in `deploy/configure/admin_settings.json`, hot-reloaded.
 
-**Rotate / sign out** — overwrite `admin_token.txt` (bind-mounted, hot-read on the next admin API call; existing cookies invalidate immediately). `Sign out` on the settings page deletes the cookie.
+**Rotate / sign out** — use the rotate-token button on the admin dashboard (takes effect immediately and ends every session), or overwrite `admin_token.txt` and restart the API. Sessions are tied to the token they were opened with, so either way the old cookies stop working. `Sign out` removes the session and the cookie.
 
 Finer deploy targets: `cd deploy && make help`.
 
@@ -913,7 +913,7 @@ make rebuild
 - **终止** pending / running 任务 —— 后端用 `psutil` 递归 walk worker 进程树（先 SIGTERM，5 秒未死再 SIGKILL），标 `cancelled`、给用户发邮件
 - **`/admin/settings`** 切 `notify_on_submit` —— 控制"新任务提交"那封管理员通知开关（用户侧的开始 / 完成 / 被取消邮件不受影响）。开关持久化到 `deploy/configure/admin_settings.json`，hot-reload。
 
-**轮换 / 登出** —— 覆盖 `admin_token.txt` 即可（bind-mount，下一次 admin API 调用就用新值；旧 cookie 立即失效）。设置页 `Sign out` 删 cookie。
+**轮换 / 登出** —— 用管理面板里的“轮换 token”按钮（立即生效，所有会话下线），或覆盖 `admin_token.txt` 后重启 API。会话与登录时所用的 token 绑定，两种方式都会让旧 cookie 失效。“退出登录”会删除会话和 cookie。
 
 更细的 deploy target：`cd deploy && make help`。
 
