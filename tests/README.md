@@ -125,6 +125,7 @@ Run by `make test-unit` via [`tests/unit/run.sh`](unit/run.sh). Each file is "on
 | [`test_error_classification.py`](unit/test_error_classification.py) | Celery permanent-vs-transient classifier — skips useless retries on missing-file / bad-input / OOM type errors |
 | [`test_healthcheck.py`](unit/test_healthcheck.py) | A6 self-test probes — each probe's status thresholds (disk warn at <5 GB / fail at <1 GB), `run_all` ordering contract; **12 cases** |
 | [`test_list_tasks_pagination.py`](unit/test_list_tasks_pagination.py) | `list_tasks` filters email / task_id BEFORE paging (historical "I know I submitted but search returns nothing" bug) |
+| [`test_list_tasks_auth.py`](unit/test_list_tasks_auth.py) | Anonymous `list_tasks` needs an exact email / task_id; unfiltered listing and substring search are admin-only |
 | [`test_mail_dispatch.py`](unit/test_mail_dispatch.py) | Mail template rendering for every status path including partial-success (motif_output.txt direct link) |
 | [`test_partial_result_link.py`](unit/test_partial_result_link.py) | "Problem 4" regression — failed tasks with usable motif_output.txt expose a downloadable partial link, both detail + list views |
 | [`test_stage_status.py`](unit/test_stage_status.py) | FS-derived per-stage view extends the binary `status` field with timeline + warnings (long-term Problem 4 fix) |
@@ -337,6 +338,7 @@ results/tests/
 | [`test_error_classification.py`](unit/test_error_classification.py) | Celery 永久 vs 瞬时分类器 —— 缺文件 / 错输入 / OOM 类错误不要浪费重试 |
 | [`test_healthcheck.py`](unit/test_healthcheck.py) | A6 自检 probe —— 各 probe 的状态阈值（disk warn <5 GB / fail <1 GB）、`run_all` 顺序契约；**12 case** |
 | [`test_list_tasks_pagination.py`](unit/test_list_tasks_pagination.py) | `list_tasks` 在分页**之前**先按 email / task_id 过滤（历史 bug："明明提过任务但搜不到"） |
+| [`test_list_tasks_auth.py`](unit/test_list_tasks_auth.py) | 匿名访问 `list_tasks` 必须给出精确 email / task_id；列全部与子串搜索仅限管理员 |
 | [`test_mail_dispatch.py`](unit/test_mail_dispatch.py) | 所有状态分支的邮件模板渲染，含 partial-success（motif_output.txt 直链）那一路 |
 | [`test_partial_result_link.py`](unit/test_partial_result_link.py) | "问题 4" 回归 —— 失败任务若已写出 motif_output.txt，详情页 + 列表都暴露部分结果下载链 |
 | [`test_stage_status.py`](unit/test_stage_status.py) | FS 派生的 per-stage 视图扩展了二元 `status` 字段（含 timeline + warnings；问题 4 长期方案） |

@@ -15,7 +15,7 @@ from ...services.storage import StorageService
 from ...services.mail import MailService
 from ...services.stage_status import infer_stages, derive_warnings, derive_effective_status
 from ...services import audit
-from .admin import require_admin, _client_ip
+from .admin import require_admin, is_admin, _client_ip
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 storage = StorageService()
@@ -574,9 +574,22 @@ async def download_partial_result(task_id: str):
 
 
 @router.get("", response_model=TaskListResponse)
-async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, offset: int = 0):
+async def list_tasks(
+    email: Optional[str] = None,
+    task_id: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+    admin: bool = Depends(is_admin),
+):
     """List tasks, newest first by created_at. Filter by exact email
-    match, by task_id substring, or both. Filtering happens BEFORE
+    match, by task_id, or both.
+
+    Anonymous callers must supply at least one filter, and task_id must
+    then match exactly: listing everything or searching by fragment would
+    expose other users' emails and task ids. Admins may list everything
+    and search task_id by substring.
+
+    Filtering happens BEFORE
     pagination — the prior revision sliced the file list first, which
     made an email-filtered search silently return empty whenever the
     first `limit` newest files happened not to match (real matches sat
@@ -589,12 +602,23 @@ async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, of
     when the timezone is consistent — gives the user a stable
     "newest first" view. mtime would be wrong because every status
     update rewrites the file."""
+    email = (email or "").strip()
+    task_id = (task_id or "").strip()
+    if not admin and not (email or task_id):
+        raise HTTPException(
+            status_code=401,
+            detail="Provide an email or a task ID; listing all tasks requires admin login",
+        )
+
     candidates = list(config.TASKS_DIR.glob("*.json"))
     # task_id filters by filename stem (== task_id by writer convention),
     # so we can drop non-matching files without parsing JSON. Email lives
     # only inside the JSON, so the email check has to read each file.
     if task_id:
-        candidates = [p for p in candidates if task_id in p.stem]
+        candidates = [
+            p for p in candidates
+            if (task_id in p.stem if admin else task_id == p.stem)
+        ]
 
     matched: list[dict] = []
     for task_file in candidates:
@@ -603,8 +627,6 @@ async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, of
         except (json.JSONDecodeError, OSError):
             continue
         if email and task_data.get("email") != email:
-            continue
-        if task_id and task_id not in task_data.get("task_id", ""):
             continue
         matched.append(task_data)
 

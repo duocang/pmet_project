@@ -52,7 +52,7 @@ celery -A worker.celery_app worker --loglevel=info
 | GET  | `/health`                          | Health check |
 | GET  | `/docs`                            | Swagger UI |
 | POST | `/api/tasks`                       | Create a new PMET task |
-| GET  | `/api/tasks`                       | List tasks (server-side filtered + paginated) |
+| GET  | `/api/tasks`                       | List tasks (server-side filtered + paginated). Without admin login, requires an exact `email` or exact `task_id`; admins may list all and search `task_id` by substring |
 | GET  | `/api/tasks/{id}`                  | Task detail (status, stages, partial-result link if any) |
 | GET  | `/api/tasks/{id}/result`           | Download the success-case zip |
 | GET  | `/api/tasks/{id}/partial-result`   | Stream `motif_output.txt` for failed-but-have-output tasks |
@@ -207,7 +207,7 @@ celery -A worker.celery_app worker --loglevel=info
 | GET  | `/health`                          | 健康检查 |
 | GET  | `/docs`                            | Swagger UI |
 | POST | `/api/tasks`                       | 创建新 PMET 任务 |
-| GET  | `/api/tasks`                       | 列任务（服务端过滤 + 分页） |
+| GET  | `/api/tasks`                       | 列任务（服务端过滤 + 分页）。未登录管理员时必须提供精确的 `email` 或 `task_id`；管理员可列全部、按 `task_id` 子串搜索 |
 | GET  | `/api/tasks/{id}`                  | 任务详情（status、stages、若有 partial-result link） |
 | GET  | `/api/tasks/{id}/result`           | 下载成功 case 的 zip |
 | GET  | `/api/tasks/{id}/partial-result`   | 流式下载 `motif_output.txt`（失败但有产物的任务） |

@@ -12,7 +12,8 @@ tasks under that email but the search returns nothing."
 
 These tests pin the filter-first ordering by writing many newer
 non-matching tasks and one older matching task, then asking for it via
-both filter modes.
+both filter modes. They run as admin, since unfiltered listing and
+task_id substring search require it; see test_list_tasks_auth.py.
 """
 
 from __future__ import annotations
@@ -32,6 +33,7 @@ sys.path.insert(0, str(REPO / "apps"))
 from fastapi.testclient import TestClient  # noqa: E402
 
 from pmet_backend.api.main import app  # noqa: E402
+from pmet_backend.api.routes.admin import is_admin  # noqa: E402
 from pmet_backend.config import config  # noqa: E402
 
 
@@ -59,10 +61,12 @@ class ListTasksPaginationTests(unittest.TestCase):
             RESULT_DIR=self.results_root,
         )
         self.cfg_patch.start()
+        app.dependency_overrides[is_admin] = lambda: True
         self.client = TestClient(app)
 
     def tearDown(self):
         self.cfg_patch.stop()
+        app.dependency_overrides.pop(is_admin, None)
         import shutil
         shutil.rmtree(self.tmp, ignore_errors=True)
         self.client.close()

@@ -172,7 +172,7 @@ class PartialResultLinkTests(unittest.TestCase):
         tid = self._write_task(status="failed")
         body_text = "motif1\tmotif2\tp_adj\nA\tB\t0.001\n"
         self._write_motif_output(tid, body_text)
-        r = self.client.get("/api/tasks")
+        r = self.client.get(f"/api/tasks?task_id={tid}")
         self.assertEqual(r.status_code, 200)
         match = next((t for t in r.json()["tasks"] if t["task_id"] == tid), None)
         self.assertIsNotNone(match, "newly written task should appear in list")
@@ -183,7 +183,7 @@ class PartialResultLinkTests(unittest.TestCase):
         tid = self._write_task(status="completed")
         zip_body = b"fake zip"
         (self.results_root / f"{tid}.zip").write_bytes(zip_body)
-        r = self.client.get("/api/tasks")
+        r = self.client.get(f"/api/tasks?task_id={tid}")
         match = next((t for t in r.json()["tasks"] if t["task_id"] == tid), None)
         self.assertIsNotNone(match)
         self.assertEqual(match["result_size_bytes"], len(zip_body))
@@ -194,7 +194,7 @@ class PartialResultLinkTests(unittest.TestCase):
         for the disclosure to render anything."""
         tid = self._write_task(status="failed")
         self._write_motif_output(tid)
-        r = self.client.get("/api/tasks")
+        r = self.client.get(f"/api/tasks?task_id={tid}")
         match = next((t for t in r.json()["tasks"] if t["task_id"] == tid), None)
         self.assertIsNotNone(match)
         self.assertIsNotNone(match["stages"])

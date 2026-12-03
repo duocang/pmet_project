@@ -65,6 +65,9 @@ run_one "fimo progress monitor (bash)" \
 run_one "list_tasks pagination + filter (Python)" \
     "$PYTHON" tests/unit/test_list_tasks_pagination.py
 
+run_one "list_tasks access control (Python)" \
+    "$PYTHON" tests/unit/test_list_tasks_auth.py
+
 # Backend security: upload-session binding + task-creation hardening.
 run_one "task creation security: session binding + token (Python)" \
     "$PYTHON" tests/unit/test_task_creation_security.py

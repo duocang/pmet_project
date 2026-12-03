@@ -190,6 +190,12 @@ def require_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
     return True
 
 
+def is_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
+    """Non-raising companion to ``require_admin``, for public routes that
+    only widen what they return when the caller is an admin."""
+    return bool(config.ADMIN_TOKEN) and _session_valid(pmet_admin)
+
+
 @router.post("/login")
 async def login(payload: LoginPayload, request: Request, response: Response):
     if not config.ADMIN_TOKEN:
