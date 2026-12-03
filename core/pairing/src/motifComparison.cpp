@@ -134,18 +134,21 @@ bool motifComparison::motifInstancesOverlap(const motif& motif1, const motif& mo
     return true; // one motif entirely with the other so reject
 
   if (m2Start > m1Start) {
-    // overlap is in the last part of motif1 and beginning of motif2
+    // Genomic-high end of motif1 and genomic-low end of motif2.
     int overlapLen = m1End - m2Start + 1;
-    return (std::min(motif1.getReverseICScore(overlapLen), motif2.getForwardICScore(overlapLen)) > ICthreshold);
-
-    // fwdIC is defined as the sum of the IC of the overlap in the
-    // beginning of the second motif
-    // revIC is defined as the sum of IC in the overlapping end of motif 1
-    // if the overlap is too large and we need to ditch both of these hits
+    double m1IC = m1Instance.getStrand() == '-' ? motif1.getForwardICScore(overlapLen)
+                                                 : motif1.getReverseICScore(overlapLen);
+    double m2IC = m2Instance.getStrand() == '-' ? motif2.getReverseICScore(overlapLen)
+                                                 : motif2.getForwardICScore(overlapLen);
+    return std::min(m1IC, m2IC) > ICthreshold;
   } else {
-    // overlap is in the first part of motif1 and end of motif2
+    // Genomic-low end of motif1 and genomic-high end of motif2.
     int overlapLen = m2End - m1Start + 1;
-    return (std::min(motif1.getForwardICScore(overlapLen), motif2.getReverseICScore(overlapLen)) > ICthreshold);
+    double m1IC = m1Instance.getStrand() == '-' ? motif1.getReverseICScore(overlapLen)
+                                                 : motif1.getForwardICScore(overlapLen);
+    double m2IC = m2Instance.getStrand() == '-' ? motif2.getForwardICScore(overlapLen)
+                                                 : motif2.getReverseICScore(overlapLen);
+    return std::min(m1IC, m2IC) > ICthreshold;
   }
 }
 

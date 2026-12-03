@@ -21,21 +21,19 @@ constexpr int kMinHashK = 128;
 
 class motifInstance {
   // Represents one row of a fimohits file (text or binary).
-  // The strand column from fimohits is loaded but never consumed by pairing
-  // logic (overlap / hypergeometric tests are strand-agnostic), so it isn't
-  // stored — saves ~24 B of std::string overhead per hit, which is millions
-  // of hits at full scale.
 public:
-  motifInstance(int start, int end, double p1, double p2) : startPos(start), endPos(end), pVal(p1), adjPVal(p2) {};
+  motifInstance(int start, int end, double /*score*/, double hitPValue, char hitStrand = '+')
+      : startPos(start), endPos(end), pVal(hitPValue), strand(hitStrand) {};
   int getStartPos() const { return startPos; };
   int getEndPos() const { return endPos; };
-  double getPValue() const { return adjPVal; }; // used for geometric mean
+  double getPValue() const { return pVal; }; // used for geometric mean
+  char getStrand() const { return strand; };
 
 private:
   int startPos;
   int endPos;
   double pVal;
-  double adjPVal;
+  char strand;
 };
 
 bool sortHits(const motifInstance& a, const motifInstance& b);

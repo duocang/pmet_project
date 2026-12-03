@@ -37,8 +37,8 @@ motif buildMotifWithHits(const std::vector<double>& pVals, int motifLen) {
     // Position columns are arbitrary — getPValue() drives the test.
     motifInstance inst(static_cast<int>(10 * (i + 1)),
                        static_cast<int>(10 * (i + 1) + motifLen - 1),
-                       pVals[i],   // raw pVal (unused by getPValue())
-                       pVals[i]);  // adjPVal — what getPValue() returns
+                       0.0,       // FIMO score (unused by getPValue())
+                       pVals[i]); // hit p-value returned by getPValue()
     m.addInstanceForTest(/*gene=*/0, inst);
   }
   return m;

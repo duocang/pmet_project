@@ -25,10 +25,10 @@ namespace {
 // reverseIC(k) = 2k. Total = 10.
 const std::vector<double> kFlatIC = {2.0, 2.0, 2.0, 2.0, 2.0};
 
-motifInstance makeInst(int start, int end) {
-  // pVal / adjPVal are unused by motifInstancesOverlap; values
+motifInstance makeInst(int start, int end, char strand = '+') {
+  // score / p-value are unused by motifInstancesOverlap; values
   // chosen to be visually distinct from the position columns.
-  return motifInstance(start, end, 0.001, 0.005);
+  return motifInstance(start, end, 0.001, 0.005, strand);
 }
 
 }  // namespace
@@ -113,6 +113,28 @@ TEST_CASE("motifInstancesOverlap: asymmetric IC means min() picks the lower side
   auto i1 = makeInst(10, 14);
   auto i2 = makeInst(13, 17);
   REQUIRE(motifComparison::motifInstancesOverlap(m1, m2, i1, i2, 4.0) == false);
+}
+
+TEST_CASE("motifInstancesOverlap: reverse m1 maps genomic-high overlap to its 5-prime IC") {
+  auto m1 = motif::makeForTest("M1", {10.0, 0.0, 0.0, 0.0, 0.0});
+  auto m2 = motif::makeForTest("M2", {3.0, 3.0, 3.0, 3.0, 3.0});
+  auto m1Forward = makeInst(10, 14, '+');
+  auto m1Reverse = makeInst(10, 14, '-');
+  auto i2 = makeInst(13, 17, '+');
+
+  REQUIRE(motifComparison::motifInstancesOverlap(m1, m2, m1Forward, i2, 4.0) == false);
+  REQUIRE(motifComparison::motifInstancesOverlap(m1, m2, m1Reverse, i2, 4.0) == true);
+}
+
+TEST_CASE("motifInstancesOverlap: reverse m2 maps genomic-high overlap to its 5-prime IC") {
+  auto m1 = motif::makeForTest("M1", {3.0, 3.0, 3.0, 3.0, 3.0});
+  auto m2 = motif::makeForTest("M2", {10.0, 0.0, 0.0, 0.0, 0.0});
+  auto i1 = makeInst(13, 17, '+');
+  auto m2Forward = makeInst(10, 14, '+');
+  auto m2Reverse = makeInst(10, 14, '-');
+
+  REQUIRE(motifComparison::motifInstancesOverlap(m1, m2, i1, m2Forward, 4.0) == false);
+  REQUIRE(motifComparison::motifInstancesOverlap(m1, m2, i1, m2Reverse, 4.0) == true);
 }
 
 TEST_CASE("motifInstancesOverlap: identical interval treated as containment → drop") {

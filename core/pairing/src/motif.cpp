@@ -150,6 +150,11 @@ bool motif::readBinaryFimoFile(const std::string& filename, const std::unordered
   // caller can collect every problem in one pass.
   long totalHits = 0;
   for (const BinHit& h : hits) {
+    const char strand = static_cast<char>(h.strand);
+    if (strand != '+' && strand != '-') {
+      std::cerr << "Error: Invalid strand byte in binary fimo file " << filename << std::endl;
+      return false;
+    }
     const char* gene_name = namePool.data() + h.seq_name_offset;
     auto geneIt = geneNameToId.find(gene_name);
     if (geneIt == geneNameToId.end()) {
@@ -158,7 +163,8 @@ bool motif::readBinaryFimoFile(const std::string& filename, const std::unordered
       *missingValues = true;
       continue;
     }
-    instances[geneIt->second].emplace_back(static_cast<int>(h.startPos), static_cast<int>(h.stopPos), h.score, h.pVal);
+    instances[geneIt->second].emplace_back(static_cast<int>(h.startPos), static_cast<int>(h.stopPos), h.score, h.pVal,
+                                           strand);
     ++totalHits;
   }
 
@@ -338,7 +344,7 @@ bool motif::readFimoFile(const std::string filename, const std::unordered_map<st
 
   if (success) {
     std::string motif, gene;
-    std::string strandIgnored; // parsed to advance the stream, then discarded
+    std::string strand;
     int first, last;
     double p1, p2;
 
@@ -352,7 +358,7 @@ bool motif::readFimoFile(const std::string filename, const std::unordered_map<st
       }
 
       auto iter = instances.emplace(geneIt->second, std::vector<motifInstance>());
-      iter.first->second.emplace_back(first, last, p1, p2);
+      iter.first->second.emplace_back(first, last, p1, p2, strand[0]);
     };
 
     std::string line;
@@ -363,8 +369,13 @@ bool motif::readFimoFile(const std::string filename, const std::unordered_map<st
     auto parseLine = [&](const std::string& rawLine) {
       std::istringstream lineStream(rawLine);
       std::string ignoredSequence;
-      if (!(lineStream >> motif >> gene >> first >> last >> strandIgnored >> p1 >> p2)) {
+      if (!(lineStream >> motif >> gene >> first >> last >> strand >> p1 >> p2)) {
         std::cerr << "Error parsing fimo file " << filename << std::endl;
+        success = false;
+        return false;
+      }
+      if (strand.size() != 1 || (strand[0] != '+' && strand[0] != '-')) {
+        std::cerr << "Error: Invalid strand '" << strand << "' in fimo file " << filename << std::endl;
         success = false;
         return false;
       }
