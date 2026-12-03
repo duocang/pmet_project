@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-12-03 23:02:42 UTC on this machine — workflow `pair_only`, exit 0, 10.8s_
+_Audit refreshed 2026-12-03 23:50:41 UTC on this machine — workflow `pair_only`, exit 0, 2.6s_
 
 **Source:** [`scripts/workflows/pair.sh`](../../scripts/workflows/pair.sh)
 &nbsp;&nbsp;**Used by:** CLI re-runs · web `promoters_pre` mode (`apps/pmet_backend/services/executor.py` SCRIPT_MAP)
@@ -168,7 +168,7 @@ python3 tests/audit/generate.py pair_only
 This audit just ran:
 
 ```
-bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/pair_only/out -i 4 -t 4
+bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt -o results/tests/audit/runs/pair_only/out -c 4 -t 4
 ```
 
 into `results/tests/audit/runs/pair_only/out/`. Outputs landed at:

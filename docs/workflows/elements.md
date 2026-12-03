@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-12-03 23:06:17 UTC on this machine — workflow `elements`, exit 0, 95.7s_
+_Audit refreshed 2026-12-03 23:53:44 UTC on this machine — workflow `elements`, exit 0, 77.1s_
 
 **Source:** [`scripts/workflows/elements.sh`](../../scripts/workflows/elements.sh)
 &nbsp;&nbsp;**Helper sub-workflow:** [`scripts/workflows/elements.sh`](../../scripts/workflows/elements.sh)
@@ -198,7 +198,7 @@ R `ggsave` 强制 50 寸尺寸 cap。某些 gene task（如 `random_genes_topN` 
 This audit just ran:
 
 ```
-bash scripts/workflows/elements.sh -e 5UTR -t 4
+bash scripts/workflows/elements.sh -S longest -e 5UTR -t 4
 ```
 
 Output root: `results/cli/elements_longest_five_prime_UTR/`.

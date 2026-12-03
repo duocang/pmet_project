@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-12-03 23:04:41 UTC on this machine — workflow `promoter`, exit 0, 106.5s_
+_Audit refreshed 2026-12-03 23:52:27 UTC on this machine — workflow `promoter`, exit 0, 93.8s_
 
 **Source:** [`scripts/workflows/promoter.sh`](../../scripts/workflows/promoter.sh)
 &nbsp;&nbsp;**Used by:** CLI research runs · web `promoters` mode
@@ -178,10 +178,10 @@ python3 tests/audit/generate.py promoter
 This audit just ran:
 
 ```
-bash scripts/workflows/promoter.sh -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/indexing -x /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/pairing -y /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/03_plot -t 4
+bash scripts/workflows/promoter.sh -o results/tests/audit/runs/promoter/indexing -x results/tests/audit/runs/promoter/pairing -t 4
 ```
 
-Indexing landed at `results/tests/audit/runs/promoter/indexing/`, pairing at `results/tests/audit/runs/promoter/pairing/`, plots at `results/tests/audit/runs/promoter/03_plot/`.
+Indexing landed at `results/tests/audit/runs/promoter/indexing/`, pairing at `results/tests/audit/runs/promoter/pairing/`, plots at `results/tests/audit/runs/promoter/pairing/plot/`.
 
 ### Indexing-stage outputs · 同型阶段产出
 
@@ -205,7 +205,7 @@ Cortex_flg22_up	AHL12	AHL12_3ARY	3	682	119	5.1393905122e-01	1.0000000000e+00	1.0
 
 Total enriched pair rows · 富集对总行数：**37969** — these are the per-cluster motif pairs that survived `pairing_parallel`'s binomial pre-filter and the cluster-level hypergeometric test at the canonical IC and FIMO thresholds.
 
-This run took **106.53924924999592s** at 4 threads. The dominant cost is stage 4 (FIMO scanning 113 motifs across ~30k 1 kb promoters); pair testing in stage 6 takes <30s of that.
+This run took **93.82176066699321s** at 4 threads. The dominant cost is stage 4 (FIMO scanning 113 motifs across ~30k 1 kb promoters); pair testing in stage 6 takes <30s of that.
 
 ### Worked example · 推导示例
 

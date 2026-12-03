@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-12-03 23:02:54 UTC on this machine — workflow `intervals`, exit 0, 12.6s_
+_Audit refreshed 2026-12-03 23:50:53 UTC on this machine — workflow `intervals`, exit 0, 11.9s_
 
 **Source:** [`scripts/workflows/intervals.sh`](../../scripts/workflows/intervals.sh)
 &nbsp;&nbsp;**Used by:** CLI research runs · web `intervals` mode
@@ -154,7 +154,7 @@ python3 tests/audit/generate.py intervals
 This audit just ran:
 
 ```
-bash scripts/workflows/intervals.sh -s data/demos/intervals/indexing/intervals.fa -m data/demos/intervals/indexing/motif.meme -g data/demos/intervals/indexing/peaks.txt -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/intervals/indexing -x /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/intervals/pairing -t 4
+bash scripts/workflows/intervals.sh -s data/demos/intervals/indexing/intervals.fa -m data/demos/intervals/indexing/motif.meme -g data/demos/intervals/indexing/peaks.txt -o results/tests/audit/runs/intervals/indexing -x results/tests/audit/runs/intervals/pairing -t 4
 ```
 
 Indexing landed at `results/tests/audit/runs/intervals/indexing/`, pairing at `results/tests/audit/runs/intervals/pairing/`.
