@@ -6,7 +6,8 @@
 Writes heatmap.png (one panel per cluster), heatmap_overlap.png and
 heatmap_overlap_unique.png (all clusters on one grid, the latter without
 pairs found in several clusters) and histogram/padj_{before,after}_filter.png.
-Views with nothing significant to show are not written.
+A view with nothing significant to show gets an empty "<name>.png.empty"
+marker instead.
 """
 
 from __future__ import annotations
@@ -139,6 +140,12 @@ def _save(figure: plt.Figure, path: Path, dpi: int) -> None:
     plt.close(figure)
 
 
+def _mark_empty(path: Path) -> None:
+    """Tells the web app this was an empty result rather than a failed render."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.with_name(f"{path.name}.empty").touch()
+
+
 def render(source: Path, plot_dir: Path, max_motifs: int, max_inches: float, dpi: int) -> int:
     """Draw every view; returns the number of views that failed."""
     frame = sel.read_results(source)
@@ -157,9 +164,14 @@ def render(source: Path, plot_dir: Path, max_motifs: int, max_inches: float, dpi
             print(f"heatmaps: {name} failed: {error}", file=sys.stderr)
 
     attempt("histogram", lambda: draw_histograms(frame, plot_dir / "histogram" / "padj_before_filter.png"))
+    views = ("heatmap.png", "heatmap_overlap.png", "heatmap_overlap_unique.png")
+    for name in views:
+        (plot_dir / f"{name}.empty").unlink(missing_ok=True)
     filtered = sel.filter_results(frame)
     if filtered.empty:
         print("heatmaps: no motif pair passed the significance filter")
+        for name in views:
+            _mark_empty(plot_dir / name)
         return failures
     attempt("histogram", lambda: draw_histograms(filtered, plot_dir / "histogram" / "padj_after_filter.png"))
 
@@ -171,6 +183,7 @@ def render(source: Path, plot_dir: Path, max_motifs: int, max_inches: float, dpi
         selection = sel.select(filtered, max_motifs, unique)
         if selection is None:
             print(f"heatmaps: nothing to draw for {name}")
+            _mark_empty(plot_dir / name)
             continue
         attempt(name, lambda: _save(drawer(selection, max_inches), plot_dir / name, dpi))
     return failures

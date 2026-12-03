@@ -153,6 +153,9 @@ export default function TaskDetailPage({ params }: PageProps) {
                 </Fragment>
               ))}
             </div>
+            {task.stages.some((s) => s.state === 'empty') && (
+              <p className="mt-3 text-xs text-slate-500">{t('task.stages.heatmap_empty')}</p>
+            )}
             {task.warnings && task.warnings.length > 0 && (
               <ul className="mt-3 space-y-1 text-xs text-amber-700">
                 {task.warnings.map((w) => (
@@ -305,7 +308,7 @@ export default function TaskDetailPage({ params }: PageProps) {
         </Card>
 
         <Card title={t('task.section.params')}>
-          {task.promoter_length != null && (
+          {task.mode !== 'intervals' && task.promoter_length != null && (
             <DataRow
               label={t('task.param.promoter_length')}
               value={`${task.promoter_length} bp`}
@@ -323,8 +326,8 @@ export default function TaskDetailPage({ params }: PageProps) {
           {task.ic_threshold != null && (
             <DataRow label={t('task.param.ic_threshold')} value={String(task.ic_threshold)} />
           )}
-          {task.utr5 && <DataRow label={t('task.param.utr5')} value={task.utr5} />}
-          {task.promoters_overlap && (
+          {task.mode !== 'intervals' && task.utr5 && <DataRow label={t('task.param.utr5')} value={task.utr5} />}
+          {task.mode !== 'intervals' && task.promoters_overlap && (
             <DataRow label={t('task.param.overlap')} value={task.promoters_overlap} />
           )}
           {task.ncpu != null && (

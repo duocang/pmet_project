@@ -66,6 +66,45 @@ class InferStagesTests(unittest.TestCase):
     # ------------------------------------------------------------------
     # Happy path: full Promoters mode, every stage completed
     # ------------------------------------------------------------------
+    def _progress(self, stage: str):
+        (self.task_dir / "progress.json").write_text(f'{{"stage": "{stage}"}}')
+
+    def _by_name(self, mode: str, status: str) -> dict:
+        stages = ss.infer_stages({"mode": mode, "status": status}, self.task_dir)
+        return {s["name"]: s["state"] for s in stages}
+
+    def test_progress_stage_overrides_early_artifacts_while_running(self):
+        """universe.txt lands before FIMO finishes; the timeline must agree
+        with the progress bar."""
+        for path in ("indexing/universe.txt", "pairing/motif_output.txt"):
+            (self.task_dir / path).parent.mkdir(parents=True, exist_ok=True)
+            (self.task_dir / path).write_text("x")
+        for stage, expected in (
+            ("indexing", ("running", "pending", "pending")),
+            ("homotypic", ("running", "pending", "pending")),
+            ("heterotypic", ("completed", "running", "pending")),
+            ("heatmaps", ("completed", "completed", "running")),
+        ):
+            with self.subTest(stage=stage):
+                self._progress(stage)
+                got = self._by_name("intervals", "running")
+                self.assertEqual((got["indexing"], got["pairing"], got["heatmap"]), expected)
+                self.assertEqual(got["zip"], "pending")
+
+    def test_precomputed_indexing_stays_precomputed_while_running(self):
+        self._progress("heterotypic")
+        self.assertEqual(self._by_name("promoters_pre", "running")["indexing"], "precomputed")
+
+    def test_empty_heatmap_is_reported_without_a_warning(self):
+        (self.task_dir / "pairing" / "plot").mkdir(parents=True)
+        (self.task_dir / "pairing" / "motif_output.txt").write_text("x")
+        (self.task_dir / "pairing" / "plot" / "heatmap.png.empty").write_text("")
+        stages = ss.infer_stages({"mode": "intervals", "status": "completed"}, self.task_dir)
+        heatmap = next(s for s in stages if s["name"] == "heatmap")
+        self.assertEqual(heatmap["state"], "empty")
+        self.assertEqual(ss.derive_warnings(stages), [])
+        self.assertEqual(ss.derive_effective_status("completed", stages), "completed")
+
     def test_full_completed(self):
         self._write_indexing()
         self._write_pairing()

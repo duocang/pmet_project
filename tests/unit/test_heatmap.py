@@ -99,7 +99,9 @@ class RenderTests(unittest.TestCase):
         self.assertIn("heatmap_overlap.png", self._run("single"))
 
     def test_nothing_significant_draws_only_the_input_histogram(self):
-        self.assertEqual(self._run("none"), {"histogram/padj_before_filter.png"})
+        self.assertEqual(self._run("none"), {
+            "histogram/padj_before_filter.png", "heatmap.png.empty",
+            "heatmap_overlap.png.empty", "heatmap_overlap_unique.png.empty"})
 
 
 if __name__ == "__main__":
