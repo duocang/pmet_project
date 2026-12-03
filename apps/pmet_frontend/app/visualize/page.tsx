@@ -5,7 +5,7 @@ import { useState, useMemo, useCallback, useRef, useEffect, Suspense } from 'rea
 import dynamic from 'next/dynamic';
 import { useSearchParams } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n';
-import { resultsApi } from '@/lib/api';
+import { apiUrl, resultsApi } from '@/lib/api';
 
 const Plot = dynamic(() => import('react-plotly.js'), { ssr: false });
 
@@ -314,8 +314,7 @@ function VisualizePageContent() {
   const loadExample = useCallback(async () => {
     setError(null);
     try {
-      const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
-      const res = await fetch(`${API_URL}/api/demo/example-result`);
+      const res = await fetch(apiUrl.exampleResult());
       if (!res.ok) throw new Error(t('viz.err.example_load'));
       const text = await res.text();
       const results = parsePmetFile(text);

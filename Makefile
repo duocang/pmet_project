@@ -1,6 +1,6 @@
 # PMET monorepo top-level Makefile
 
-.PHONY: help build build-core clean-core-binaries build-indexing build-pairing baseline clean \
+.PHONY: api-types api-types-check help build build-core clean-core-binaries build-indexing build-pairing baseline clean \
         clean-results clean-results-app clean-results-cli clean-results-tests \
         fetch-data build-app up down logs ps rebuild \
         test test-core test-pairing test-indexing test-unit test-integration test-audit
@@ -99,6 +99,17 @@ test-indexing:
 
 # Run both core test suites end-to-end.
 test-core: test-pairing test-indexing
+
+# Regenerate the frontend's view of the API from the backend models.
+api-types:
+	@if [ -x /tmp/pmet_test_venv/bin/python ]; then PY=/tmp/pmet_test_venv/bin/python; else PY=python3; fi; \
+		$$PY scripts/checks/export_openapi.py
+	@cd apps/pmet_frontend && npm run -s gen:api
+
+# CI guard: fails when the committed contract no longer matches the code.
+api-types-check: api-types
+	@git diff --exit-code -- apps/pmet_frontend/lib/api/openapi.json apps/pmet_frontend/lib/api/schema.d.ts \
+		|| { echo "API contract is stale: run 'make api-types' and commit the result"; exit 1; }
 
 # Repo-wide unit tests — Python / bash / TS, < 5 s, no docker.
 # Auto-skips TS rows when their toolchains aren't installed.

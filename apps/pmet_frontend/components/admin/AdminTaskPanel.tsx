@@ -65,7 +65,7 @@ export function AdminTaskPanel({ taskId, initialNote }: Props) {
       const r = await adminApi.taskRerun(taskId);
       router.push(`/tasks/${r.task_id}`);
     } catch (e: any) {
-      setErr(e?.response?.data?.detail ?? e?.message ?? 'Failed');
+      setErr(e?.message ?? 'Failed');
     } finally {
       setRerunBusy(false);
     }

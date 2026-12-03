@@ -18,6 +18,7 @@ export const STAGE_STYLES: Record<
   failed:      { icon: '✕', cls: 'bg-red-50 text-red-700 border-red-200' },
   skipped:     { icon: '⊘', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   precomputed: { icon: '↻', cls: 'bg-slate-50 text-slate-600 border-hairline' },
+  empty:       { icon: '∅', cls: 'bg-slate-50 text-slate-600 border-hairline' },
 };
 
 interface StageBadgeProps {

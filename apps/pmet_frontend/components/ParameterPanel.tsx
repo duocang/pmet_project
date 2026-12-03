@@ -1,29 +1,15 @@
 'use client';
 
 import { useTranslation } from '@/lib/i18n';
+import type { ModeParams } from '@/lib/store';
+import type { AnalysisMode, IndexingFixedParams } from '@/lib/types';
 
 interface ParameterPanelProps {
-  mode: 'promoters_pre' | 'promoters' | 'intervals';
-  params: {
-    ic_threshold: number;
-    max_match: number;
-    promoter_num: number;
-    fimo_threshold: number;
-    promoter_length?: number;
-    utr5?: string;
-    promoters_overlap?: string;
-  };
-  onChange: (params: Record<string, any>) => void;
+  mode: AnalysisMode;
+  params: ModeParams;
+  onChange: (params: Partial<ModeParams>) => void;
   /** Pre-baked values shown (disabled) in promoters_pre mode. */
-  fixedParams?: {
-    promoter_length?: number;
-    promoter_num?: number;
-    max_match?: number;
-    fimo_threshold?: number;
-    ic_threshold?: number;
-    utr5?: string;
-    promoters_overlap?: string;
-  };
+  fixedParams?: IndexingFixedParams;
 }
 
 const DISABLED_CLASS = 'disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed';
@@ -71,19 +57,21 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
       <h3 className="text-lg font-semibold mb-4">{t('params.heading')}</h3>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        <div>
-          <label className="label">{t('params.promoter_length')}</label>
-          <select
-            className={`select-field ${DISABLED_CLASS}`}
-            value={promoterLengthValue}
-            onChange={(e) => onChange({ promoter_length: parseInt(e.target.value) })}
-            disabled={isPre}
-          >
-            {promoterLengthOptions.map((n) => (
-              <option key={n} value={n}>{n} bp</option>
-            ))}
-          </select>
-        </div>
+        {mode !== 'intervals' && (
+          <div>
+            <label className="label">{t('params.promoter_length')}</label>
+            <select
+              className={`select-field ${DISABLED_CLASS}`}
+              value={promoterLengthValue}
+              onChange={(e) => onChange({ promoter_length: parseInt(e.target.value) })}
+              disabled={isPre}
+            >
+              {promoterLengthOptions.map((n) => (
+                <option key={n} value={n}>{n} bp</option>
+              ))}
+            </select>
+          </div>
+        )}
 
         <div>
           <label className="label">{t('params.max_match')}</label>
@@ -148,7 +136,7 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
               <select
                 className={`select-field ${DISABLED_CLASS}`}
                 value={utr5Value}
-                onChange={(e) => onChange({ utr5: e.target.value })}
+                onChange={(e) => onChange({ utr5: e.target.value as ModeParams['utr5'] })}
                 disabled={isPre}
               >
                 <option value="Yes">{t('params.utr5.yes')}</option>
@@ -161,7 +149,7 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
               <select
                 className={`select-field ${DISABLED_CLASS}`}
                 value={overlapValue}
-                onChange={(e) => onChange({ promoters_overlap: e.target.value })}
+                onChange={(e) => onChange({ promoters_overlap: e.target.value as ModeParams['promoters_overlap'] })}
                 disabled={isPre}
               >
                 <option value="NoOverlap">{t('params.overlap.no')}</option>

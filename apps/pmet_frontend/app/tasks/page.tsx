@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { adminApi, taskApi } from '@/lib/api';
+import { ApiError, adminApi, taskApi } from '@/lib/api';
 import { TaskMode, TaskResponse, TaskStatus } from '@/lib/types';
 import TaskCard from '@/components/TaskCard';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -114,7 +114,9 @@ function TasksPageInner() {
       if (q) window.sessionStorage.setItem(STORAGE_KEY, q);
       else window.sessionStorage.removeItem(STORAGE_KEY);
     }
-    router.push(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks');
+    // An unchanged query leaves the URL as it is, so refetch explicitly.
+    if (q === urlQuery.trim()) fetchTasks(urlQuery);
+    else router.push(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks');
   };
 
   // Client-side filter pass for the admin-only knobs (status / mode / date).
@@ -152,7 +154,7 @@ function TasksPageInner() {
       fetchTasks(urlQuery, false);
     } catch (e: any) {
       await dropExpiredAdmin();
-      alert(e?.response?.data?.detail || t('admin.cancel.error'));
+      alert(e instanceof ApiError ? e.message : t('admin.cancel.error'));
     }
   };
 

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { indexingApi, GenomeCatalogEntry, MotifDbCatalogEntry } from '@/lib/api';
+import { apiUrl, indexingApi, GenomeCatalogEntry, MotifDbCatalogEntry } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/translations';
 
@@ -169,7 +169,7 @@ export default function DataPage() {
                       <dd className="text-slate-700 break-all">
                         {db.local_file ? (
                           <a
-                            href={`/api/indexing/motif-databases/${encodeURIComponent(db.name)}/file`}
+                            href={apiUrl.motifDatabaseFile(db.name)}
                             className="text-primary-700 hover:underline"
                             download={db.local_file.filename}
                           >
