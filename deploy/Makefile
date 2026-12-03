@@ -138,7 +138,7 @@ install-frontend:
 	cd ../apps/pmet_frontend && npm install
 
 install-backend:
-	pip install -r ../apps/pmet_backend/requirements.txt
+	pip install -r ../apps/pmet_backend/requirements.lock
 
 init:
 	make install-backend

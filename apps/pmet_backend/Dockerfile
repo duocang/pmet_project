@@ -35,8 +35,8 @@ ENV PATH="/opt/meme/bin:/opt/meme/libexec/meme-${MEME_VERSION}:${PATH}"
 
 # Install Python dependencies
 # Build context is the repo root; backend lives at apps/pmet_backend/.
-COPY apps/pmet_backend/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+COPY apps/pmet_backend/requirements.lock .
+RUN pip install --no-cache-dir -r requirements.lock
 
 # Build PMET binaries from the in-repo core/ sources. Binaries land in
 # /app/build/, the path config.PMET_SCRIPTS_DIR/build resolves to.

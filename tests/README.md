@@ -44,7 +44,7 @@ All `make` targets are repo-root. The `make` ones are the canonical entry points
 
 ```bash
 python3 -m venv /tmp/pmet_test_venv
-/tmp/pmet_test_venv/bin/pip install -q -r apps/pmet_backend/requirements.txt
+/tmp/pmet_test_venv/bin/pip install -q -r apps/pmet_backend/requirements.lock
 ```
 
 Frontend tests need `apps/pmet_frontend/node_modules`:
@@ -257,7 +257,7 @@ The two backend files are the real problem — they have **30 cases of unique up
 
 ```bash
 python3 -m venv /tmp/pmet_test_venv
-/tmp/pmet_test_venv/bin/pip install -q -r apps/pmet_backend/requirements.txt
+/tmp/pmet_test_venv/bin/pip install -q -r apps/pmet_backend/requirements.lock
 ```
 
 前端测试需要 `apps/pmet_frontend/node_modules`：
