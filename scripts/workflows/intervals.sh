@@ -213,7 +213,7 @@ rm -f "$indexing_output/no_duplicates.fa"
 fasta-get-markov "$genome_sanitized" > "$indexing_output/genome.bg"
 
 mkdir -p "$indexing_output/fimohits"
-python3 "$PY/calculateICfrommeme_IC_to_csv.py" \
+python3 "$PY/calculate_ic_from_meme.py" \
     "$meme" \
     "$indexing_output/IC.txt"
 

@@ -68,7 +68,7 @@ Both strategies typically produce multiple intervals per gene (e.g. 3 exons → 
 | 7 | Universe + per-interval lengths | `_pmet_index_element.sh` step 4 — `cut -f1 promoter_lengths.txt` → `universe.txt` | Index metadata |
 | 8 | Promoter FASTA extract | `_pmet_index_element.sh` step 5 — `bedtools getfasta -s` (strand-aware) over a linearised + faidx'd genome | Per-interval sequences for FIMO |
 | 9 | Markov background | `_pmet_index_element.sh` step 6 — `fasta-get-markov` over the just-extracted promoter set | Zero-order base composition; FIMO uses it as the null model so p-values reflect the local element composition rather than the genome's |
-| 10 | IC.txt | `_pmet_index_element.sh` step 7 — `calculateICfrommeme_IC_to_csv.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor (skip motifs less informative than `-i`) |
+| 10 | IC.txt | `_pmet_index_element.sh` step 7 — `calculate_ic_from_meme.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor (skip motifs less informative than `-i`) |
 | 11 | FIMO + indexing | `_pmet_index_element.sh` step 8 — one `indexing_fimo_fused` call (OpenMP) | Replaces the older two-step (split MEME → parallel fimo → separate pmet indexer) flow that depended on PMET-patched `--topn`/`--topk` flags absent from upstream MEME's `fimo` (commit `d2663c0`) |
 | 12 | **Gene-level fold** | `_pmet_index_element.sh` step 9 — `scripts/python/collapse_element_fimohits.py` | Decodes PMETBN01 binary fimohits, strips `__GENE__N` from sequence names, groups hits by gene, keeps top-`maxk` per gene by ascending p-value, filters against the per-motif binomial threshold, re-encodes. Also normalises `binomial_thresholds.txt` motif IDs to upper-case to match `IC.txt` and the fimohits filenames |
 | 13 | Indexing contract validation | `scripts/python/check_homotypic_contract.py <homotypic>` | Catches motif-id case mismatches and missing files |
@@ -159,7 +159,7 @@ R `ggsave` enforces a hard 50-inch dimension cap. Some gene tasks (e.g. `random_
 | 7 | universe + per-interval 长度 | `_pmet_index_element.sh` step 4 —— `cut -f1 promoter_lengths.txt` → `universe.txt` | 索引元数据 |
 | 8 | 启动子 FASTA 抽取 | `_pmet_index_element.sh` step 5 —— `bedtools getfasta -s`（链感知）处理已经单行化 + faidx 的基因组 | per-interval 序列给 FIMO |
 | 9 | Markov 背景 | `_pmet_index_element.sh` step 6 —— `fasta-get-markov` 处理刚抽出来的启动子集 | 零阶碱基组成；FIMO 当零分布用，让 p 值反映局部 element 组成而不是基因组的 |
-| 10 | IC.txt | `_pmet_index_element.sh` step 7 —— `calculateICfrommeme_IC_to_csv.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor（IC 比 `-i` 低的 motif 跳过） |
+| 10 | IC.txt | `_pmet_index_element.sh` step 7 —— `calculate_ic_from_meme.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor（IC 比 `-i` 低的 motif 跳过） |
 | 11 | FIMO + indexing | `_pmet_index_element.sh` step 8 —— 一次 `indexing_fimo_fused`（OpenMP） | 替代旧的两步流程（拆 MEME → 并行 fimo → 单独的 pmet indexer），那个流程依赖上游 MEME `fimo` 没有的 PMET 补丁 `--topn` / `--topk` flag（commit `d2663c0`） |
 | 12 | **gene-level fold** | `_pmet_index_element.sh` step 9 —— `scripts/python/collapse_element_fimohits.py` | 解码 PMETBN01 二进制 fimohits，从序列名里剥 `__GENE__N`，按基因分组 hit，按 p 值升序保留每基因 top-`maxk`，按 per-motif 二项阈值过滤，再编码回去。同时把 `binomial_thresholds.txt` 的 motif ID 大写化以匹配 `IC.txt` 和 fimohits 文件名 |
 | 13 | indexing 契约校验 | `scripts/python/check_homotypic_contract.py <homotypic>` | 抓 motif-id 大小写不一致和缺文件 |
@@ -219,7 +219,7 @@ The script loops over every `data/genes/*.txt` file. Per-task results:
 
 | task | motif_output rows | sha-256 (16) | anchor match |
 |---|---|---|---|
-| `gene_cortex_epidermis_pericycle` | 18985 | `821f00782d42e230` | ✅ |
+| `genes_cortex_epidermis_pericycle` | 18985 | `821f00782d42e230` | ✅ |
 | `genes_cell_type_treatment` | 37969 | `0c9ca861133e4401` | ✅ |
 | `heat_top300` | 12657 | `8cb976813f466199` | ✅ |
 | `random_genes_300` | 25313 | `325fc7241b23055d` | ✅ |
@@ -232,7 +232,7 @@ Total enriched pair rows across all tasks · 所有 task 的富集对总行数�
 
 ### Worked example · 推导示例
 
-Workflow output written one row per `(cluster, motif1, motif2)`. Picking the first data row of `motif_output.txt` from the elements audit (task `gene_cortex_epidermis_pericycle`) (prefers a row with k > 0 when one exists) and unpacking what each number means + how the reported p-value would be derived from the inputs.
+Workflow output written one row per `(cluster, motif1, motif2)`. Picking the first data row of `motif_output.txt` from the elements audit (task `genes_cortex_epidermis_pericycle`) (prefers a row with k > 0 when one exists) and unpacking what each number means + how the reported p-value would be derived from the inputs.
 
 **The row:**
 
@@ -281,7 +281,7 @@ _The recomputed and reported raw-p match to within numerical precision; any drif
 | 10 | indexing contract: binomial == IC motifs | `set equal` | `|both|=113` | ✅ PASS |
 | 11 | indexing contract: binomial == fimohits motifs | `set equal` | `|both|=113` | ✅ PASS |
 | 12 | indexing contract: IC == fimohits motifs | `set equal` | `|both|=113` | ✅ PASS |
-| 13 | per-task anchor: gene_cortex_epidermis_pericycle | `821f00782d42e230…` | `821f00782d42e230…` | ✅ PASS |
+| 13 | per-task anchor: genes_cortex_epidermis_pericycle | `821f00782d42e230…` | `821f00782d42e230…` | ✅ PASS |
 | 14 | per-task anchor: genes_cell_type_treatment | `0c9ca861133e4401…` | `0c9ca861133e4401…` | ✅ PASS |
 | 15 | per-task anchor: heat_top300 | `8cb976813f466199…` | `8cb976813f466199…` | ✅ PASS |
 | 16 | per-task anchor: random_genes_300 | `325fc7241b23055d…` | `325fc7241b23055d…` | ✅ PASS |

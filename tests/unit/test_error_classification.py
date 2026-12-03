@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Unit tests for is_retryable_task_error (Problem 3 in TODO.md).
+"""Unit tests for is_retryable_task_error (Problem 3 in docs/TODO.md).
 
 celery's default 3x60s retry backoff is wasted on errors that will
 recur every retry — typical case is a user uploading a gene list whose

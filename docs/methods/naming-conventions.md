@@ -26,7 +26,7 @@ Goals: **predictable** (a name should hint at what the file does), **mechanicall
 
 ```
 .
-├── README.md / Makefile / TODO.md / .gitignore
+├── README.md / Makefile / .gitignore
 ├── apps/                  CLI + web backend + web frontend
 ├── core/                  C/C++ engines (indexing + pairing) + CMake
 ├── scripts/               bash / python / R helpers + workflow scripts
@@ -36,10 +36,8 @@ Goals: **predictable** (a name should hint at what the file does), **mechanicall
 ├── tests/                 unit / integration / audit / baseline
 ├── build/                 host-compiled binaries (gitignored)
 ├── results/               run outputs (gitignored): app/ for web, cli/ for CLI
-└── legacy/                pre-monorepo archive (gitignored)
 ```
 
-Anything under `legacy/` is frozen historical reference and is not built, tested, or documented going forward.
 
 <a id="en-2"></a>
 
@@ -204,7 +202,7 @@ Commit subjects use Conventional Commits prefixes (`feat`, `fix`, `docs`, `refac
 
 These exist in the repo and predate this document. They're not failures; they get cleaned up opportunistically when the file is next substantively edited.
 
-- `scripts/python/calculateICfrommeme_IC_to_csv.py` — camel-mash. Functional; rename when next substantively edited.
+- `scripts/python/calculate_ic_from_meme.py` — camel-mash. Functional; rename when next substantively edited.
 
 ---
 
@@ -226,7 +224,7 @@ These exist in the repo and predate this document. They're not failures; they ge
 
 ```
 .
-├── README.md / Makefile / TODO.md / .gitignore
+├── README.md / Makefile / .gitignore
 ├── apps/                  CLI + web 后端 + web 前端
 ├── core/                  C/C++ 引擎（indexing + pairing）+ CMake
 ├── scripts/               bash / python / R helper + workflow 脚本
@@ -236,10 +234,8 @@ These exist in the repo and predate this document. They're not failures; they ge
 ├── tests/                 unit / integration / audit / baseline
 ├── build/                 host 编译产物（gitignored）
 ├── results/               运行输出（gitignored）：app/ 给 web，cli/ 给 CLI
-└── legacy/                迁 monorepo 前的归档（gitignored）
 ```
 
-`legacy/` 下的东西冻结成历史参考，往后不构建、不测、不维护。
 
 <a id="cn-2"></a>
 
@@ -404,4 +400,4 @@ Commit subject 用 Conventional Commits 前缀（`feat`、`fix`、`docs`、`refa
 
 下面这些存在于仓库里、早于本文档。不算失败；下一次因为别的原因实质性编辑该文件时顺手清理。
 
-- `scripts/python/calculateICfrommeme_IC_to_csv.py` —— camelCase 混搭。功能正常；下次实质性编辑再改名。
+- `scripts/python/calculate_ic_from_meme.py` —— camelCase 混搭。功能正常；下次实质性编辑再改名。

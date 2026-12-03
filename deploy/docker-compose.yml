@@ -54,7 +54,7 @@ services:
       - PMET_RESULT_DIR_REL=results
       - PMET_CONFIGURE_DIR=/app/deploy/configure
       # MinHash prefilter on the pair stage. Default off (calibration found no
-      # generally-safe positive value — see docs/perf/minhash_calibration.md).
+      # generally-safe positive value — see docs/perf/minhash-calibration.md).
       # Power users who tolerate some false negatives can opt in:
       # - PMET_MINHASH_MIN=900        # force this exact value (e.g. 900 ≈ 18 % speedup, ≈ 22 % FN on CIS-BP2)
       # - PMET_MINHASH_THRESHOLD=500  # motif-count cutoff for auto-enable (default 500)

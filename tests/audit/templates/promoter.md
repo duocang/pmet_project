@@ -55,11 +55,11 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | 3 | Chromosome-name preflight | compare GFF3 first chrom vs FASTA first header | Catches the `'1'` vs `'Chr1'` mismatch that silently produces empty BED downstream — quick fail beats a 2-minute "everything succeeded but indexed nothing" run |
 | 4 | Homotypic indexing | `scripts/python/run_homotypic.py` — delegates the 10-step chain below | The expensive scan; produces the universe + per-motif binary fimohits + per-motif binomial thresholds |
 | 4.1 | Sort GFF3 | `scripts/third_party/gff3sort/gff3sort.pl` | Some downstream tools assume sorted GFF3; this normalises arbitrary input |
-| 4.2 | Build gene BED | `scripts/python/gff3_to_gene_bed.py` | Pulls the gene-row subset (`feature == 'gene'` or the wider `gene$`-regex set) into a 6-column BED |
-| 4.3 | Chromosome lengths | `scripts/python/genome_chrom_lengths.py` | `bedtools flank` needs a `<chr> <length>` table to clamp at chromosome ends |
+| 4.2 | Build gene BED | `scripts/python/build_gene_bed.py` | Pulls the gene-row subset (`feature == 'gene'` or the wider `gene$`-regex set) into a 6-column BED |
+| 4.3 | Chromosome lengths | `scripts/python/calculate_chrom_lengths.py` | `bedtools flank` needs a `<chr> <length>` table to clamp at chromosome ends |
 | 4.4 | Linearise FASTA + faidx | inline awk + `samtools faidx` | Single-line records make sed/grep predictable; the `.fai` index is consumed by `bedtools getfasta` later |
 | 4.5 | Build promoters | `scripts/python/build_promoters.py` | The conceptual core — `bedtools flank -l <length> -r 0 -s` → trim against gene bodies → optional 5'-UTR extension → `bedtools getfasta -s` → drop fragments < min length → emit `promoter.fa` + `promoter_lengths.txt` |
-| 4.6 | IC per motif | `scripts/python/calculateICfrommeme_IC_to_csv.py` | Reads the combined MEME directly (deterministic motif order); upper-cases motif IDs so they line up with what `indexing_fimo_fused` writes |
+| 4.6 | IC per motif | `scripts/python/calculate_ic_from_meme.py` | Reads the combined MEME directly (deterministic motif order); upper-cases motif IDs so they line up with what `indexing_fimo_fused` writes |
 | 4.7 | MEME header upper-casing | inline (`meme_upper.meme`) | Same case as `IC.txt` → matches `indexing_fimo_fused`'s binary fimohits and `binomial_thresholds.txt`; `pairing_parallel` does case-sensitive lookups |
 | 4.8 | FIMO + indexing | `build/indexing_fimo_fused` (one OpenMP-batched call) | The scan itself; writes `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin` (PMETBN01 binary) |
 | 4.9 | Sanity: file count | inline `find ... -name '*.bin' \| wc -l` | Catches "indexing didn't crash but produced 0 files" early |
@@ -136,11 +136,11 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | 3 | 染色体名预检 | GFF3 第一个 chrom 比 FASTA 第一个 header | 抓 `'1'` vs `'Chr1'` 不匹配，那种会让下游 BED 静默空的 case —— 早 fail 比跑 2 分钟"全 OK 但啥都没索引"强 |
 | 4 | 同型 indexing | `scripts/python/run_homotypic.py` —— 委托下面 10 步链 | 重头戏；产出 universe + per-motif 二进制 fimohits + per-motif 二项阈值 |
 | 4.1 | 排 GFF3 | `scripts/third_party/gff3sort/gff3sort.pl` | 部分下游工具假定 sorted GFF3；这步把任意输入 normalize |
-| 4.2 | 建 gene BED | `scripts/python/gff3_to_gene_bed.py` | 把 gene 行子集（`feature == 'gene'` 或更宽的 `gene$`-regex）拉成 6 列 BED |
-| 4.3 | 染色体长度 | `scripts/python/genome_chrom_lengths.py` | `bedtools flank` 要 `<chr> <length>` 表来 clamp 到染色体边界 |
+| 4.2 | 建 gene BED | `scripts/python/build_gene_bed.py` | 把 gene 行子集（`feature == 'gene'` 或更宽的 `gene$`-regex）拉成 6 列 BED |
+| 4.3 | 染色体长度 | `scripts/python/calculate_chrom_lengths.py` | `bedtools flank` 要 `<chr> <length>` 表来 clamp 到染色体边界 |
 | 4.4 | 序列单行化 + faidx | inline awk + `samtools faidx` | 单行 record 让 sed/grep 行为可预测；`.fai` 索引后面 `bedtools getfasta` 用 |
 | 4.5 | 建启动子 | `scripts/python/build_promoters.py` | 概念核心 —— `bedtools flank -l <length> -r 0 -s` → 切掉与基因体重叠 → 可选 5'-UTR 延伸 → `bedtools getfasta -s` → 丢小于最小长度的 fragment → 写出 `promoter.fa` + `promoter_lengths.txt` |
-| 4.6 | per-motif IC | `scripts/python/calculateICfrommeme_IC_to_csv.py` | 直接读合并的 MEME（确定性 motif 顺序）；motif ID 大写化以与 `indexing_fimo_fused` 写出的对齐 |
+| 4.6 | per-motif IC | `scripts/python/calculate_ic_from_meme.py` | 直接读合并的 MEME（确定性 motif 顺序）；motif ID 大写化以与 `indexing_fimo_fused` 写出的对齐 |
 | 4.7 | MEME header 大写化 | inline（`meme_upper.meme`） | 与 `IC.txt` 同 case → 匹配 `indexing_fimo_fused` 的二进制 fimohits 和 `binomial_thresholds.txt`；`pairing_parallel` 是大小写敏感查找 |
 | 4.8 | FIMO + indexing | `build/indexing_fimo_fused`（一次 OpenMP-batched 调用） | 扫描本身；写 `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin`（PMETBN01 二进制） |
 | 4.9 | sanity：文件数 | inline `find ... -name '*.bin' \| wc -l` | 早抓"indexing 没崩但产出 0 文件" |

@@ -70,7 +70,7 @@ class Config:
     # under data/app/ describe display labels for the submit form.
     PRECOMPUTED_INDEXING_DIR: Path = PROJECT_ROOT / "data" / "precomputed_indexes"
     PRECOMPUTED_INDEXING_METADATA: Path = PROJECT_ROOT / "data" / "app" / "indexing_metadata.json"
-    GENOME_METADATA: Path = PROJECT_ROOT / "data" / "app" / "genome_n_annotation.json"
+    GENOME_METADATA: Path = PROJECT_ROOT / "data" / "app" / "genome_annotation.json"
     # Global motif-database catalog (name -> source URL). Lifted out of
     # GENOME_METADATA because the URLs are species-agnostic and were being
     # duplicated across every species block.

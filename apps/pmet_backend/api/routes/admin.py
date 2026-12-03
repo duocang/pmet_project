@@ -116,7 +116,7 @@ def _token_matches(candidate: Optional[str]) -> bool:
 #
 # Process-local, like the throttle counters. Single-worker deploy
 # (current docker-compose) makes this sufficient; multi-worker would
-# want redis (same caveat as #19 in TODO.md system-review backlog).
+# want redis (same caveat as #19 in docs/TODO.md system-review backlog).
 _SESSION_TTL_SEC = 60 * 60 * 24 * 30  # mirrors the cookie max_age
 _sessions: dict[str, float] = {}  # session_id → created monotonic
 

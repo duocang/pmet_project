@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for the partial-result rescue path on /api/tasks/{id}.
 
-Regression cover for "Problem 4 — task.status is a liar" (TODO.md). The
+Regression cover for "Problem 4 — task.status is a liar" (docs/TODO.md). The
 PMET pipeline writes pairing/motif_output.txt before running the R
 heatmap and the zip stage. Either of those late stages can fail, which
 flips status to `failed` even though the scientific payload is on disk.

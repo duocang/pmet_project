@@ -32,7 +32,7 @@ from lib import (
 # this commit will capture the real sha and report it as a "new task,
 # please bless" WARN. Update this dict after that first run.
 TASK_ANCHORS = {
-    "gene_cortex_epidermis_pericycle":
+    "genes_cortex_epidermis_pericycle":
         "821f00782d42e230f5665df83d404ddefe50d498c6974a2667f475a9bb6c5440",
     "genes_cell_type_treatment":
         "0c9ca861133e44011153d6dd3c401040d8184b3c85d23ec965c76791acaf3200",

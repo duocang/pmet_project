@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for apps/pmet_backend/services/stage_status.py
 
-Regression cover for the long-term Problem 4 fix in TODO.md
+Regression cover for the long-term Problem 4 fix in docs/TODO.md
 ("task.status is a liar" — extending the binary status with a
 filesystem-derived per-stage view).
 

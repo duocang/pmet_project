@@ -3,7 +3,7 @@
 // These power the optional `-m` prefilter that skips motif pairs whose
 // estimated gene-set intersection is too small to ever reach
 // significance. Calibration of the prefilter is documented in
-// docs/perf/minhash_calibration.md; that calibration assumes the
+// docs/perf/minhash-calibration.md; that calibration assumes the
 // sketch is correct. This file pins that.
 //
 // What we want to know:

@@ -4,7 +4,7 @@ The pipeline has four conceptual stages: indexing → pairing → heatmap →
 zip. The `status` field on a task is binary-ish (pending/running/
 completed/failed/cancelled) and loses the information of *which*
 stage produced output and which one didn't. That mismatch is "Problem 4
-— task.status is a liar" in TODO.md.
+— task.status is a liar" in docs/TODO.md.
 
 This module derives a per-stage view by inspecting the on-disk
 artifacts under results/app/<task_id>/. Pure function with no I/O

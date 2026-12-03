@@ -9,7 +9,6 @@ data/
 results/
 
 # Legacy stack — not used by the FastAPI rewrite
-legacy/
 
 # Frontend has its own build context; exclude from backend context to keep
 # build uploads small and avoid copying host-arch node_modules.

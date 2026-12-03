@@ -140,13 +140,13 @@ echo ""
 echo "## section:backend_pytest"
 # Backend smoke needs the package on PYTHONPATH; running from apps/ gets
 # `pmet_backend` discoverable as a top-level package.
-if [ -f apps/pmet_backend/test_api.py ]; then
-  if (cd apps && python3 pmet_backend/test_api.py) >$LOG_DIR/backend_pytest.log 2>&1; then
+if [ -f tests/unit/test_api_smoke.py ]; then
+  if python3 tests/unit/test_api_smoke.py >$LOG_DIR/backend_pytest.log 2>&1; then
     echo "# PYTEST_OK"
   else
     echo "# PYTEST_FAIL exit=$?"
     tail -20 $LOG_DIR/backend_pytest.log | sed 's/^/# /'
   fi
 else
-  echo "# PYTEST_SKIP apps/pmet_backend/test_api.py not found"
+  echo "# PYTEST_SKIP tests/unit/test_api_smoke.py not found"
 fi

@@ -132,7 +132,7 @@ frontend:
 	cd ../apps/pmet_frontend && npm run dev
 
 test:
-	cd ../apps/pmet_backend && python test_api.py
+	cd .. && python tests/unit/test_api_smoke.py
 
 install-frontend:
 	cd ../apps/pmet_frontend && npm install

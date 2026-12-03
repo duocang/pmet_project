@@ -53,8 +53,8 @@ Catches cross-script invariants that pure unit tests cannot:
 
 Heavier scripts not in the smoke (they need real TAIR10 + the full motif library):
 
-- `run_pipeline02_one_combo.sh` — one full combo end-to-end
-- `run_pipeline08_ic_sweep.sh` — IC threshold sweep
+- `run_strand_one_combo.sh` — one full combo end-to-end
+- `run_ic_sweep.sh` — IC threshold sweep
 - `verify_baseline.sh` — generic file-tree differ (originally a baseline check, kept as a tool)
 
 See [tests/integration/README.md](../../tests/integration/README.md) for invocation details.
@@ -128,8 +128,8 @@ C/C++ 引擎下 ~96 个 unit case：
 
 smoke 之外的重脚本（需要真实 TAIR10 + 完整 motif 库）：
 
-- `run_pipeline02_one_combo.sh` —— 一个完整组合端到端
-- `run_pipeline08_ic_sweep.sh` —— IC 阈值 sweep
+- `run_strand_one_combo.sh` —— 一个完整组合端到端
+- `run_ic_sweep.sh` —— IC 阈值 sweep
 - `verify_baseline.sh` —— 通用文件树 differ（最初是 baseline 检查，留作工具）
 
 调用细节见 [tests/integration/README.md](../../tests/integration/README.md)。

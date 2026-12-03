@@ -69,7 +69,7 @@ A 5-stage import-and-load check that catches the obvious "did I break something"
 
 ```bash
 # Run on the host (needs `pip install -r requirements.txt` first).
-python test_api.py
+python ../../tests/unit/test_api_smoke.py
 
 # Or run inside the backend docker image (no host deps needed; image already has them).
 cd deploy && make test
@@ -121,7 +121,7 @@ A `✗` in any stage means that stage failed; the line right after it is the act
 | `PMET_RESULT_DIR_REL`     | `results/app`                     | Per-task output dir (relative to the backend's `RESULT_DIR` root) |
 | `PMET_LIVENESS_TIMEOUT_SEC` | `900`                           | watchdog kills tasks idle longer than this |
 | `PMET_WATCHDOG_POLL_SEC`  | `60`                              | watchdog scan period |
-| `PMET_MINHASH_MIN`        | unset                             | force MinHash prefilter K (opt-in; off by default — see [docs/perf/minhash_calibration.md](../../docs/perf/minhash_calibration.md)) |
+| `PMET_MINHASH_MIN`        | unset                             | force MinHash prefilter K (opt-in; off by default — see [docs/perf/minhash-calibration.md](../../docs/perf/minhash-calibration.md)) |
 | `PMET_MINHASH_THRESHOLD`  | `500`                             | motif-count threshold for auto-enabling MinHash |
 | `PMET_MINHASH_DEFAULT`    | `0`                               | K used when auto-enabled (0 disables) |
 | `PUBLIC_BASE_URL`         | unset (read from `deploy/configure/public_base_url.txt`) | bare-domain deployment URL (e.g. `https://pmet.example.org`); used to build absolute links in outbound emails (task-detail page + partial-result API). Unset → emails ship without a clickable button |
@@ -154,8 +154,7 @@ pmet_backend/
 │   └── database.py          SQLite metadata store
 ├── config.py                configuration
 ├── requirements.txt
-├── Dockerfile
-└── test_api.py              5-stage smoke (run with `python test_api.py`)
+└── Dockerfile
 ```
 
 ---
@@ -225,7 +224,7 @@ celery -A worker.celery_app worker --loglevel=info
 
 ```bash
 # host 上跑（先 `pip install -r requirements.txt`）。
-python test_api.py
+python ../../tests/unit/test_api_smoke.py
 
 # 或在后端 docker 镜像里跑（无需 host 依赖；镜像里都装了）。
 cd deploy && make test
@@ -277,7 +276,7 @@ RESULTS: 5/5 passed
 | `PMET_RESULT_DIR_REL`       | `results/app`              | 单任务输出目录（相对于后端 `RESULT_DIR` 根） |
 | `PMET_LIVENESS_TIMEOUT_SEC` | `900`                      | watchdog 杀超过此秒数无 progress 的任务 |
 | `PMET_WATCHDOG_POLL_SEC`    | `60`                       | watchdog 扫描周期 |
-| `PMET_MINHASH_MIN`          | 未设                       | 强制启用 MinHash 粗筛 K（opt-in；默认关闭，详见 [docs/perf/minhash_calibration.md](../../docs/perf/minhash_calibration.md)） |
+| `PMET_MINHASH_MIN`          | 未设                       | 强制启用 MinHash 粗筛 K（opt-in；默认关闭，详见 [docs/perf/minhash-calibration.md](../../docs/perf/minhash-calibration.md)） |
 | `PMET_MINHASH_THRESHOLD`    | `500`                      | 自动启用 MinHash 的 motif 数门槛 |
 | `PMET_MINHASH_DEFAULT`      | `0`                        | 自动启用时使用的 K（0 即不启用） |
 | `PUBLIC_BASE_URL`           | 未设（读 `deploy/configure/public_base_url.txt`） | 部署的裸域名 URL（例如 `https://pmet.example.org`）；用来在外发邮件里拼绝对链接（任务详情页 + partial-result API）。未设 → 邮件照发，但没有可点的按钮 |
@@ -310,6 +309,5 @@ pmet_backend/
 │   └── database.py          SQLite 元数据
 ├── config.py                配置
 ├── requirements.txt
-├── Dockerfile
-└── test_api.py              5 stage smoke（`python test_api.py`）
+└── Dockerfile
 ```

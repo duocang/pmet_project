@@ -160,7 +160,7 @@ For pair_only the input index is `data/demos/promoters/pairing/demo`, which inte
 
 - `scripts/workflows/cli/05_promoter_gap.sh` and the perf benchmarks (`01_perf_cpu`, `02_perf_params`) — these are research/perf scripts with one or two known callers; adding them to the audit is mechanical but low-priority.
 - `apps/cli/scripts/*` (the lower-level `run_indexing.sh` / `run_pairing.sh` etc) — already covered by `tests/baseline/` which hashes their outputs against an anchor.
-- `apps/pmet_backend/test_api.py` — a standalone 5-stage smoke (imports / TaskCreate / StorageService / PMETExecutor / app load), run with `python apps/pmet_backend/test_api.py` on the host or `cd deploy && make test` inside the backend image. Not pytest.
+- `tests/unit/test_api_smoke.py` — a standalone 5-stage smoke (imports / TaskCreate / StorageService / PMETExecutor / app load), run with `python tests/unit/test_api_smoke.py` on the host or `cd deploy && make test` inside the backend image. Not pytest.
 
 ---
 
@@ -321,4 +321,4 @@ pair_only 的输入索引是 `data/demos/promoters/pairing/demo`，故意只带 
 
 - `scripts/workflows/cli/05_promoter_gap.sh` 和 perf benchmark （`01_perf_cpu`、`02_perf_params`）—— 研究/性能脚本，已知调用方就一两个；加进 audit 是机械活，优先级低。
 - `apps/cli/scripts/*`（底层 `run_indexing.sh` / `run_pairing.sh` 等） —— 已经被 `tests/baseline/` 覆盖（对 anchor 哈希它们的输出）。
-- `apps/pmet_backend/test_api.py` —— 独立的 5 stage smoke （imports / TaskCreate / StorageService / PMETExecutor / app load）， host 跑 `python apps/pmet_backend/test_api.py`，或在后端镜像里 `cd deploy && make test`。不是 pytest。
+- `tests/unit/test_api_smoke.py` —— 独立的 5 stage smoke （imports / TaskCreate / StorageService / PMETExecutor / app load）， host 跑 `python tests/unit/test_api_smoke.py`，或在后端镜像里 `cd deploy && make test`。不是 pytest。

@@ -85,7 +85,7 @@ The fix lives at `scripts/r/heatmap.R::compute_dims` (top-level since the unit-t
 
 ### `test_stage_status.py`
 
-Covers Problem 4 long-term fix in `TODO.md` — filesystem-derived per-stage view that augments the binary `task.status`. Exercises `services/stage_status.infer_stages` across:
+Covers Problem 4 long-term fix in `docs/TODO.md` — filesystem-derived per-stage view that augments the binary `task.status`. Exercises `services/stage_status.infer_stages` across:
 
 - happy path (full Promoters): all 4 stages completed
 - `promoters_pre` mode: indexing always reported as `skipped` (uses precomputed) and does NOT generate a warning
@@ -96,7 +96,7 @@ Covers Problem 4 long-term fix in `TODO.md` — filesystem-derived per-stage vie
 
 ### `test_partial_result_link.py`
 
-Covers Problem 4 short-term fix in `TODO.md` — the partial-result rescue link. PMET writes `<task_id>/pairing/motif_output.txt` before the R heatmap and the zip stage; either of those late stages can fail and flip the task to `failed`, hiding the scientific output that's already on disk. The fix exposes a separate `/api/tasks/{id}/partial-result` link when the file exists, without changing `status` (so the failure remains visible).
+Covers Problem 4 short-term fix in `docs/TODO.md` — the partial-result rescue link. PMET writes `<task_id>/pairing/motif_output.txt` before the R heatmap and the zip stage; either of those late stages can fail and flip the task to `failed`, hiding the scientific output that's already on disk. The fix exposes a separate `/api/tasks/{id}/partial-result` link when the file exists, without changing `status` (so the failure remains visible).
 
 Tests use `fastapi.TestClient` to drive the route handler with config patched to a tmp dir:
 
@@ -117,7 +117,7 @@ Companion to `test_stage_status.py` — that one tests status derivation; this o
 
 ### `test_error_classification.py`
 
-Covers Problem 3 in `TODO.md` — `is_retryable_task_error` skips celery's default 3x60s retry when the error message matches a permanent-failure substring, so a wrong-species gene list doesn't park a worker slot for ~3 minutes.
+Covers Problem 3 in `docs/TODO.md` — `is_retryable_task_error` skips celery's default 3x60s retry when the error message matches a permanent-failure substring, so a wrong-species gene list doesn't park a worker slot for ~3 minutes.
 
 The fixture dicts (`PERMANENT_FIXTURES` / `TRANSIENT_FIXTURES`) hold real error strings lifted verbatim from their emit site (`scripts/workflows/*.sh`, `core/pairing/src/*.cpp`, `apps/pmet_backend/services/executor.py`). When you rename one of these messages, this test fails first. Cases:
 
@@ -128,7 +128,7 @@ The fixture dicts (`PERMANENT_FIXTURES` / `TRANSIENT_FIXTURES`) hold real error 
 
 ### `test_watchdog_staleness.py`
 
-Covers the liveness watchdog (problem 2 in `TODO.md`). The watchdog container scans `tasks/*.json` for `status==running` tasks whose `progress.json` mtime exceeds `LIVENESS_TIMEOUT_SEC`, marks them failed and process-tree-kills the bash subprocess.
+Covers the liveness watchdog (problem 2 in `docs/TODO.md`). The watchdog container scans `tasks/*.json` for `status==running` tasks whose `progress.json` mtime exceeds `LIVENESS_TIMEOUT_SEC`, marks them failed and process-tree-kills the bash subprocess.
 
 Tests stub out the kill function and exercise:
 
@@ -179,7 +179,7 @@ Convention:
 1. One file per bug or invariant; name it `test_<topic>.{py,R,sh,ts}`.
 2. The file must exit 0 on success, non-zero on any assertion failure.
 3. Add a line to `run.sh` to invoke it.
-4. Document the bug it covers (commit hash or `TODO.md` reference) in the file header.
+4. Document the bug it covers (commit hash or `docs/TODO.md` reference) in the file header.
 5. Self-contained: no docker, no celery, no real motif data — use `unittest.mock`, fixture files inlined or generated on the fly.
 
 ---
@@ -265,7 +265,7 @@ SKIP 是提示，不是失败 —— 常见的："`Rscript not found`"、 "`apps
 
 ### `test_stage_status.py`
 
-覆盖 `TODO.md` 里 Problem 4 的长期修复 —— 文件系统派生的 per-stage 视图，对二元 `task.status` 做增强。覆盖 `services/stage_status.infer_stages` 的多种情况：
+覆盖 `docs/TODO.md` 里 Problem 4 的长期修复 —— 文件系统派生的 per-stage 视图，对二元 `task.status` 做增强。覆盖 `services/stage_status.infer_stages` 的多种情况：
 
 - happy path（完整 Promoters）：4 个 stage 全 completed
 - `promoters_pre` 模式：indexing 永远报 `skipped`（用 precomputed），且不产生 warning
@@ -276,7 +276,7 @@ SKIP 是提示，不是失败 —— 常见的："`Rscript not found`"、 "`apps
 
 ### `test_partial_result_link.py`
 
-覆盖 `TODO.md` 里 Problem 4 的短期修复 —— partial-result rescue link。 PMET 在 R heatmap 和 zip stage 之前就写出 `<task_id>/pairing/motif_output.txt`；后两 stage 任一失败会把任务翻成 `failed`，把已经在盘上的科学产物藏起来。修复在文件存在时单独给一个 `/api/tasks/{id}/partial-result` 链接，不改 `status`（失败仍可见）。
+覆盖 `docs/TODO.md` 里 Problem 4 的短期修复 —— partial-result rescue link。 PMET 在 R heatmap 和 zip stage 之前就写出 `<task_id>/pairing/motif_output.txt`；后两 stage 任一失败会把任务翻成 `failed`，把已经在盘上的科学产物藏起来。修复在文件存在时单独给一个 `/api/tasks/{id}/partial-result` 链接，不改 `status`（失败仍可见）。
 
 测试用 `fastapi.TestClient` 驱动 route handler，把 config 打到 tmp 目录：
 
@@ -297,7 +297,7 @@ SKIP 是提示，不是失败 —— 常见的："`Rscript not found`"、 "`apps
 
 ### `test_error_classification.py`
 
-覆盖 `TODO.md` 里 Problem 3 —— `is_retryable_task_error` 在错误字符串匹配永久失败子串时跳过 celery 默认的 3×60s 重试,这样错物种的 gene list 不会霸占 worker slot ~3 分钟。
+覆盖 `docs/TODO.md` 里 Problem 3 —— `is_retryable_task_error` 在错误字符串匹配永久失败子串时跳过 celery 默认的 3×60s 重试,这样错物种的 gene list 不会霸占 worker slot ~3 分钟。
 
 fixture dict（`PERMANENT_FIXTURES` / `TRANSIENT_FIXTURES`）持有真实的错误字符串,从原 emit 处一字不差地搬过来（`scripts/workflows/*.sh`、`core/pairing/src/*.cpp`、 `apps/pmet_backend/services/executor.py`）。改名其中任何一条信息,本测试最先 fail。case：
 
@@ -308,7 +308,7 @@ fixture dict（`PERMANENT_FIXTURES` / `TRANSIENT_FIXTURES`）持有真实的错�
 
 ### `test_watchdog_staleness.py`
 
-覆盖 liveness watchdog（`TODO.md` Problem 2）。watchdog 容器扫 `tasks/*.json`,找 `status==running` 且 `progress.json` mtime 超过 `LIVENESS_TIMEOUT_SEC` 的任务,标失败、按进程树杀掉 bash 子进程。
+覆盖 liveness watchdog（`docs/TODO.md` Problem 2）。watchdog 容器扫 `tasks/*.json`,找 `status==running` 且 `progress.json` mtime 超过 `LIVENESS_TIMEOUT_SEC` 的任务,标失败、按进程树杀掉 bash 子进程。
 
 测试 stub 掉 kill 函数,演练：
 
@@ -359,5 +359,5 @@ list-tasks 端点的回归测试 —— 之前 bug 是在切页**之后**才应�
 1. 一个文件覆盖一个 bug 或不变量；命名 `test_<topic>.{py,R,sh,ts}`。
 2. 文件成功 exit 0，任何断言失败 exit 非 0。
 3. 在 `run.sh` 加一行调用它。
-4. 在文件头注释里记下覆盖的 bug（commit hash 或 `TODO.md` 引用）。
+4. 在文件头注释里记下覆盖的 bug（commit hash 或 `docs/TODO.md` 引用）。
 5. 自包含：不要 docker、不要 celery、不要真实 motif 数据 —— 用 `unittest.mock`、fixture 内联或 on-the-fly 生成。

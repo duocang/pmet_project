@@ -210,7 +210,7 @@ def main(argv: list[str]) -> int:
 
     # Parse thresholds: <motif>\t<threshold>[\t...]
     # Note on case: indexing_fimo_fused preserves MEME's original motif-id
-    # case in binomial_thresholds.txt, but calculateICfrommeme uppercases
+    # case in binomial_thresholds.txt, but calculate_ic_from_meme uppercases
     # them in IC.txt and the fimohits filenames also end up uppercase
     # (HFS+ case folding / writer behaviour). pairing_parallel and
     # check_homotypic_contract.py require all three sets to match exactly.

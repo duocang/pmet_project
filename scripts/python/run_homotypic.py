@@ -31,8 +31,8 @@ Output (canonical homotypic_dir contract — see docs/contracts/homotypic.md):
     fimohits/<motif>.txt
 
 The Python helpers used:
-    gff3_to_gene_bed.py, genome_chrom_lengths.py, build_promoters.py,
-    calculateICfrommeme_IC_to_csv.py,
+    build_gene_bed.py, calculate_chrom_lengths.py, build_promoters.py,
+    calculate_ic_from_meme.py,
     check_homotypic_contract.py.
 
 The external tools used (must be on PATH):
@@ -151,7 +151,7 @@ def main() -> int:
     step(f"2. Building gene BED (gene_features={args.gene_features})")
     feature_regex = "^gene$" if args.gene_features == "strict" else "gene$"
     run([
-        "python3", str(PY_DIR / "gff3_to_gene_bed.py"),
+        "python3", str(PY_DIR / "build_gene_bed.py"),
         "--gff3", str(sorted_gff3),
         "--out", str(gene_bed),
         "--id-key", args.gff3_id_key,
@@ -161,7 +161,7 @@ def main() -> int:
     # ---- 3. Chromosome sizes ----
     step("3. Chromosome lengths")
     run([
-        "python3", str(PY_DIR / "genome_chrom_lengths.py"),
+        "python3", str(PY_DIR / "calculate_chrom_lengths.py"),
         "--gff3", str(args.anno),
         "--genome", str(args.genome),
         "--out", str(chrom_sizes),
@@ -196,7 +196,7 @@ def main() -> int:
     # ---- 6. IC ----
     step("6. Computing IC (per-motif)")
     run([
-        "python3", str(PY_DIR / "calculateICfrommeme_IC_to_csv.py"),
+        "python3", str(PY_DIR / "calculate_ic_from_meme.py"),
         str(args.meme), str(ic_txt),
     ])
 

@@ -81,7 +81,7 @@ $homotypic_output/
   2..N. `ic_<i>` — float; information content per motif column (one value per position).
 - One line per motif; motif names unique.
 - Used by: `-c` argument to PMET pairing binaries.
-- **Row order**: stable; produced by `scripts/python/calculateICfrommeme_IC_to_csv.py` in `mode='w'` so subsequent runs do not append.
+- **Row order**: stable; produced by `scripts/python/calculate_ic_from_meme.py` in `mode='w'` so subsequent runs do not append.
 
 ### `universe.txt`
 
@@ -212,7 +212,7 @@ $homotypic_output/
   2..N. `ic_<i>` —— 浮点；motif 每一列的信息量（每位置一个值）。
 - 每 motif 一行；motif 名唯一。
 - 谁用：PMET pairing 二进制的 `-c` 参数。
-- **行序**：稳定；由 `scripts/python/calculateICfrommeme_IC_to_csv.py` 以 `mode='w'` 写出，重跑不 append。
+- **行序**：稳定；由 `scripts/python/calculate_ic_from_meme.py` 以 `mode='w'` 写出，重跑不 append。
 
 ### `universe.txt`
 

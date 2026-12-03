@@ -10,9 +10,9 @@
 
 | | |
 |---|---|
-| [1. Purpose & layout](#en-1) | [6. run_pipeline02_strand_realdata.sh](#en-6) |
-| [2. Per-script status](#en-2) | [7. run_pipeline02_one_combo.sh](#en-7) |
-| [3. Quick start](#en-3) | [8. run_pipeline08_ic_sweep.sh](#en-8) |
+| [1. Purpose & layout](#en-1) | [6. run_strand_realdata.sh](#en-6) |
+| [2. Per-script status](#en-2) | [7. run_strand_one_combo.sh](#en-7) |
+| [3. Quick start](#en-3) | [8. run_ic_sweep.sh](#en-8) |
 | [4. verify_heatmap_consistency.py](#en-4) | [9. verify_baseline.sh](#en-9) |
 | [5. run_smoke.sh](#en-5) | [10. Adding a new check](#en-10) |
 
@@ -31,9 +31,9 @@ tests/integration/
 │   ├── verify_heatmap_consistency.py     R-vs-frontend heatmap motif-selection diff (~5–10 s)
 │   └── fixtures/                         tiny FASTA / BED / heatmap fixtures
 └── scripts/                              heavy manual scripts (real-data, slow, opt-in)
-    ├── run_pipeline02_one_combo.sh       one-cell perf-params run end-to-end (~1 min, needs TAIR10)
-    ├── run_pipeline08_ic_sweep.sh        IC-threshold sweep on a built homotypic index (~30 s × N values)
-    ├── run_pipeline02_strand_realdata.sh  TAIR10 strand extraction sanity (~3 s)
+    ├── run_strand_one_combo.sh       one-cell perf-params run end-to-end (~1 min, needs TAIR10)
+    ├── run_ic_sweep.sh        IC-threshold sweep on a built homotypic index (~30 s × N values)
+    ├── run_strand_realdata.sh  TAIR10 strand extraction sanity (~3 s)
     └── verify_baseline.sh                generic <results_dir> ↔ <hashes.txt> differ
 ```
 
@@ -47,9 +47,9 @@ Every row below was actually run on this machine and the verdict reflects observ
 |---|---|---|---|
 | `run_smoke.sh` | ~3–10 s | bedtools, samtools, python3, optional Rscript & TAIR10 | ✅ all checks pass; auto-skip the R / TAIR10 sub-checks if either dep is missing |
 | `verify_heatmap_consistency.py` | ~5 s | Rscript + a `motif_output.txt` (PNG render extras: `--render-dir`) | ✅ AGREE on the bundled fixture and on real task outputs |
-| `run_pipeline02_strand_realdata.sh` | ~3 s | TAIR10 (`data/reference/TAIR10.{fasta,gff3}`) | ✅ skips cleanly without TAIR10, passes with it |
-| `run_pipeline02_one_combo.sh` | ~1 min | TAIR10, full FIMO + PMET stack | ✅ runs end-to-end (verified by source review; rerun whenever `02_perf_params.sh` grid changes) |
-| `run_pipeline08_ic_sweep.sh` | ~15 s × N IC values | a homotypic index dir | ✅ verified end-to-end against `data/demos/promoters/pairing/demo` (2 ICs, ~30 s) |
+| `run_strand_realdata.sh` | ~3 s | TAIR10 (`data/reference/TAIR10.{fasta,gff3}`) | ✅ skips cleanly without TAIR10, passes with it |
+| `run_strand_one_combo.sh` | ~1 min | TAIR10, full FIMO + PMET stack | ✅ runs end-to-end (verified by source review; rerun whenever `02_perf_params.sh` grid changes) |
+| `run_ic_sweep.sh` | ~15 s × N IC values | a homotypic index dir | ✅ verified end-to-end against `data/demos/promoters/pairing/demo` (2 ICs, ~30 s) |
 | `verify_baseline.sh` | seconds | shasum | ✅ generic differ — diff any results dir against any hashes file you generated |
 
 <a id="en-3"></a>
@@ -61,7 +61,7 @@ Every row below was actually run on this machine and the verdict reflects observ
 make test-integration
 
 # Real-data strand extraction (auto-skips if TAIR10 not yet fetched).
-bash tests/integration/scripts/run_pipeline02_strand_realdata.sh
+bash tests/integration/scripts/run_strand_realdata.sh
 
 # Heatmap consistency on your own task output.
 python3 tests/integration/smoke/verify_heatmap_consistency.py \
@@ -178,7 +178,7 @@ Sample stdout tail:
 
 <a id="en-6"></a>
 
-## 6. run_pipeline02_strand_realdata.sh — TAIR10 strand extraction
+## 6. run_strand_realdata.sh — TAIR10 strand extraction
 
 **Why it exists.** Re-checks the bedtools `-s` fix on real TAIR10 data, not just the synthetic fixture in run_smoke.sh — catches regressions where the synthetic case still passes but real promoter sequences would silently flip on `-` strand genes.
 
@@ -189,7 +189,7 @@ Sample stdout tail:
 **Command.**
 
 ```bash
-bash tests/integration/scripts/run_pipeline02_strand_realdata.sh
+bash tests/integration/scripts/run_strand_realdata.sh
 ```
 
 **Produces.**
@@ -213,7 +213,7 @@ Exits 0 on every-check pass, non-zero on any mismatch.
 
 <a id="en-7"></a>
 
-## 7. run_pipeline02_one_combo.sh — single-combo perf-params run
+## 7. run_strand_one_combo.sh — single-combo perf-params run
 
 **Why it exists.** `scripts/workflows/cli/02_perf_params.sh` sweeps a 4×7×9×1 = 252-combination grid and takes hours. This wrapper rewrites the four grid arrays to a single point so a real-data regression is achievable in ~1 minute. Useful when you've changed something in 02_perf_params.sh's pipeline body and want to confirm it still produces sane output without committing to the full sweep.
 
@@ -223,11 +223,11 @@ Exits 0 on every-check pass, non-zero on any mismatch.
 
 ```bash
 # Defaults: task=genes_cell_type_treatment plen=200 maxk=5 topn=5000.
-bash tests/integration/scripts/run_pipeline02_one_combo.sh
+bash tests/integration/scripts/run_strand_one_combo.sh
 
 # Override the combo via env vars.
 TASK=my_task PLEN=1000 MAXK=4 TOPN=3000 \
-    bash tests/integration/scripts/run_pipeline02_one_combo.sh
+    bash tests/integration/scripts/run_strand_one_combo.sh
 ```
 
 **Produces.**
@@ -241,7 +241,7 @@ Mirror the structure of a full sweep at one combo so any downstream tooling that
 
 <a id="en-8"></a>
 
-## 8. run_pipeline08_ic_sweep.sh — IC-threshold parameter sweep
+## 8. run_ic_sweep.sh — IC-threshold parameter sweep
 
 **Why it exists.** Once you have a homotypic index built, `pair_only.sh` is fast (~15 s on the demo, longer on TAIR10). This driver runs it across a configurable list of IC thresholds and records each output's SHA-256 + line count + wall time, so you can quickly see how the heterotypic motif-pair set shifts as IC tightens / relaxes — without paying for indexing on every IC.
 
@@ -251,14 +251,14 @@ Mirror the structure of a full sweep at one combo so any downstream tooling that
 
 ```bash
 # Default: IC values 2 4 6 8 against the canonical homotypic index.
-bash tests/integration/scripts/run_pipeline08_ic_sweep.sh
+bash tests/integration/scripts/run_ic_sweep.sh
 
 # Quick smoke against the bundled demo index.
 HOMOTYPIC=data/demos/promoters/pairing/demo \
 GENE_LIST=data/demos/promoters/pairing/demo/gene.txt \
 OUT_BASE=/tmp/ic_sweep \
 IC_VALUES="2 4" \
-    bash tests/integration/scripts/run_pipeline08_ic_sweep.sh
+    bash tests/integration/scripts/run_ic_sweep.sh
 ```
 
 **Produces.**
@@ -324,9 +324,9 @@ Exits 0 on match, 1 on diverge, 2 on usage errors. The default exclude pattern d
 
 | | |
 |---|---|
-| [1. 用途与目录](#cn-1) | [6. run_pipeline02_strand_realdata.sh](#cn-6) |
-| [2. 各脚本状态](#cn-2) | [7. run_pipeline02_one_combo.sh](#cn-7) |
-| [3. Quick start](#cn-3) | [8. run_pipeline08_ic_sweep.sh](#cn-8) |
+| [1. 用途与目录](#cn-1) | [6. run_strand_realdata.sh](#cn-6) |
+| [2. 各脚本状态](#cn-2) | [7. run_strand_one_combo.sh](#cn-7) |
+| [3. Quick start](#cn-3) | [8. run_ic_sweep.sh](#cn-8) |
 | [4. verify_heatmap_consistency.py](#cn-4) | [9. verify_baseline.sh](#cn-9) |
 | [5. run_smoke.sh](#cn-5) | [10. 新增 check](#cn-10) |
 
@@ -345,9 +345,9 @@ tests/integration/
 │   ├── verify_heatmap_consistency.py     R vs 前端热图 motif 选择 diff（~5–10 秒）
 │   └── fixtures/                         小 FASTA / BED / 热图 fixture
 └── scripts/                              手动跑的重脚本（真实数据、慢、opt-in）
-    ├── run_pipeline02_one_combo.sh       perf-params 一格端到端（~1 分钟，需 TAIR10）
-    ├── run_pipeline08_ic_sweep.sh        已建好同型索引上做 IC 阈值 sweep（每 IC ~30 秒）
-    ├── run_pipeline02_strand_realdata.sh  TAIR10 strand 抽取 sanity（~3 秒）
+    ├── run_strand_one_combo.sh       perf-params 一格端到端（~1 分钟，需 TAIR10）
+    ├── run_ic_sweep.sh        已建好同型索引上做 IC 阈值 sweep（每 IC ~30 秒）
+    ├── run_strand_realdata.sh  TAIR10 strand 抽取 sanity（~3 秒）
     └── verify_baseline.sh                通用 <results_dir> ↔ <hashes.txt> differ
 ```
 
@@ -361,9 +361,9 @@ tests/integration/
 |---|---|---|---|
 | `run_smoke.sh` | ~3–10 秒 | bedtools、samtools、python3，可选 Rscript 与 TAIR10 | ✅ 全过；R / TAIR10 子项缺依赖时干净跳过 |
 | `verify_heatmap_consistency.py` | ~5 秒 | Rscript + 一份 `motif_output.txt`（视觉对比需 `--render-dir`） | ✅ 在 bundled fixture 与真实任务输出上都 AGREE |
-| `run_pipeline02_strand_realdata.sh` | ~3 秒 | TAIR10（`data/reference/TAIR10.{fasta,gff3}`） | ✅ 没 TAIR10 干净跳过，有就过 |
-| `run_pipeline02_one_combo.sh` | ~1 分钟 | TAIR10、完整 FIMO + PMET 栈 | ✅ 端到端能跑（源码 review 验证；改 `02_perf_params.sh` grid 时建议复跑） |
-| `run_pipeline08_ic_sweep.sh` | ~15 秒 × N | 同型索引目录 | ✅ 已在 `data/demos/promoters/pairing/demo` 上端到端跑过（2 个 IC，~30 秒） |
+| `run_strand_realdata.sh` | ~3 秒 | TAIR10（`data/reference/TAIR10.{fasta,gff3}`） | ✅ 没 TAIR10 干净跳过，有就过 |
+| `run_strand_one_combo.sh` | ~1 分钟 | TAIR10、完整 FIMO + PMET 栈 | ✅ 端到端能跑（源码 review 验证；改 `02_perf_params.sh` grid 时建议复跑） |
+| `run_ic_sweep.sh` | ~15 秒 × N | 同型索引目录 | ✅ 已在 `data/demos/promoters/pairing/demo` 上端到端跑过（2 个 IC，~30 秒） |
 | `verify_baseline.sh` | 秒级 | shasum | ✅ 通用 differ —— diff 任意 results 目录对你自己抓的 hashes 文件 |
 
 <a id="cn-3"></a>
@@ -375,7 +375,7 @@ tests/integration/
 make test-integration
 
 # 真实数据 strand 抽取（没 TAIR10 自动跳过）。
-bash tests/integration/scripts/run_pipeline02_strand_realdata.sh
+bash tests/integration/scripts/run_strand_realdata.sh
 
 # 在自己的任务输出上跑热图一致性检查。
 python3 tests/integration/smoke/verify_heatmap_consistency.py \
@@ -492,7 +492,7 @@ stdout 尾段样例：
 
 <a id="cn-6"></a>
 
-## 6. run_pipeline02_strand_realdata.sh —— TAIR10 strand 抽取
+## 6. run_strand_realdata.sh —— TAIR10 strand 抽取
 
 **为什么有这玩意**：在真实 TAIR10 数据上重新校 bedtools `-s` 修复 —— 不光是 run_smoke.sh 里的合成 fixture。能逮到合成 case 还过、真启动子在负链基因上偷偷反了的回归。
 
@@ -503,7 +503,7 @@ stdout 尾段样例：
 **命令**：
 
 ```bash
-bash tests/integration/scripts/run_pipeline02_strand_realdata.sh
+bash tests/integration/scripts/run_strand_realdata.sh
 ```
 
 **产出**：
@@ -527,7 +527,7 @@ bash tests/integration/scripts/run_pipeline02_strand_realdata.sh
 
 <a id="cn-7"></a>
 
-## 7. run_pipeline02_one_combo.sh —— perf-params 单格运行
+## 7. run_strand_one_combo.sh —— perf-params 单格运行
 
 **为什么有这玩意**：`scripts/workflows/cli/02_perf_params.sh` 扫的是 4×7×9×1 = 252 组合，跑几小时。本 wrapper 把四个 grid 数组改成单点，~1 分钟跑完一份真实数据回归。改了 02_perf_params.sh 流水线 body 想确认还合理时用，比承诺跑全 sweep 强。
 
@@ -537,11 +537,11 @@ bash tests/integration/scripts/run_pipeline02_strand_realdata.sh
 
 ```bash
 # 默认：task=genes_cell_type_treatment plen=200 maxk=5 topn=5000。
-bash tests/integration/scripts/run_pipeline02_one_combo.sh
+bash tests/integration/scripts/run_strand_one_combo.sh
 
 # env 改组合。
 TASK=my_task PLEN=1000 MAXK=4 TOPN=3000 \
-    bash tests/integration/scripts/run_pipeline02_one_combo.sh
+    bash tests/integration/scripts/run_strand_one_combo.sh
 ```
 
 **产出**：
@@ -555,7 +555,7 @@ TASK=my_task PLEN=1000 MAXK=4 TOPN=3000 \
 
 <a id="cn-8"></a>
 
-## 8. run_pipeline08_ic_sweep.sh —— IC 阈值参数 sweep
+## 8. run_ic_sweep.sh —— IC 阈值参数 sweep
 
 **为什么有这玩意**：同型索引一旦建好，`pair_only.sh` 就快（demo 上 ~15 秒，TAIR10 上更长一点）。这个 driver 在可配置的 IC 阈值列表上跑它，记录每次输出的 SHA-256 + 行数 + wall time，让你快速看 IC 收紧 / 放松时异型 motif-pair 集合怎么动 —— 不用每次都重建索引。
 
@@ -565,14 +565,14 @@ TASK=my_task PLEN=1000 MAXK=4 TOPN=3000 \
 
 ```bash
 # 默认：IC 值 2 4 6 8 跑 canonical 同型索引。
-bash tests/integration/scripts/run_pipeline08_ic_sweep.sh
+bash tests/integration/scripts/run_ic_sweep.sh
 
 # 用 bundled demo 索引快速 smoke。
 HOMOTYPIC=data/demos/promoters/pairing/demo \
 GENE_LIST=data/demos/promoters/pairing/demo/gene.txt \
 OUT_BASE=/tmp/ic_sweep \
 IC_VALUES="2 4" \
-    bash tests/integration/scripts/run_pipeline08_ic_sweep.sh
+    bash tests/integration/scripts/run_ic_sweep.sh
 ```
 
 **产出**：

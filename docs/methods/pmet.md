@@ -46,7 +46,7 @@ The artifacts written by this stage form the **homotypic contract** — see [`ho
 Goal: for each motif pair `(A, B)` and each user-defined gene cluster, score whether `A`'s promoters and `B`'s promoters intersect more inside the cluster than chance predicts.
 
 1. **Universe filter.** Drop any motif whose information content (IC) is below the threshold `-c <X>` (default 4.0). Low-IC motifs hit too many promoters and contaminate the pair statistics.
-2. **For each unordered pair `(A, B)`:** intersect the two top-N promoter sets. If the intersection is empty, skip. Optionally a MinHash prefilter (`-m K`, default off) skips pairs whose estimated intersection is below `K`; see [`docs/perf/minhash_calibration.md`](../perf/minhash_calibration.md).
+2. **For each unordered pair `(A, B)`:** intersect the two top-N promoter sets. If the intersection is empty, skip. Optionally a MinHash prefilter (`-m K`, default off) skips pairs whose estimated intersection is below `K`; see [`docs/perf/minhash-calibration.md`](../perf/minhash-calibration.md).
 3. **Co-occurrence check.** For each promoter in the intersection, also check that the FIMO hit positions of `A` and `B` overlap (so they can plausibly co-bind). Recompute the binomial score using the overlapping hits; keep the pair only if the score is below both per-motif thresholds from step (4) of indexing.
 4. **Hypergeometric test against the user cluster.** Build the contingency table:
 
@@ -117,7 +117,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 目标：对每个 motif 对 `(A, B)` 和每个用户给的基因 cluster，判断 `A` 的启动子和 `B` 的启动子在 cluster 内的交集是否显著高于偶然。
 
 1. **Universe 过滤。** 信息量 IC 低于阈值 `-c <X>`（默认 4.0）的 motif 全部丢掉。低 IC motif 命中太多启动子，会把 pair 统计搅成噪声。
-2. **对每个无序对 `(A, B)`：** 对两个 top-N 启动子集合取交。空集就跳过。可选的 MinHash 粗筛（`-m K`，默认关）会跳过估计交集低于 `K` 的 pair；详见 [`docs/perf/minhash_calibration.md`](../perf/minhash_calibration.md)。
+2. **对每个无序对 `(A, B)`：** 对两个 top-N 启动子集合取交。空集就跳过。可选的 MinHash 粗筛（`-m K`，默认关）会跳过估计交集低于 `K` 的 pair；详见 [`docs/perf/minhash-calibration.md`](../perf/minhash-calibration.md)。
 3. **共现检查。** 对交集里每个启动子，再确认 `A` 与 `B` 的 FIMO hit 位置有重叠（这样物理上两 TF 才能共结合）。用重叠的 hit 重算 binomial 得分；只有得分同时低于 indexing 第 (4) 步算的两个 motif 各自的阈值，这个 pair 才保留。
 4. **对用户 cluster 做超几何检验。** 列联表：
 

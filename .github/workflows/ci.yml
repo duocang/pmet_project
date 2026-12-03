@@ -17,8 +17,8 @@ jobs:
           cache-dependency-path: apps/pmet_backend/requirements.txt
       - name: Install backend deps
         run: pip install -r apps/pmet_backend/requirements.txt
-      - name: Run test_api.py (5-stage smoke)
-        run: python apps/pmet_backend/test_api.py
+      - name: Run test_api_smoke.py (5-stage smoke)
+        run: python tests/unit/test_api_smoke.py
 
   frontend-typecheck:
     runs-on: ubuntu-latest

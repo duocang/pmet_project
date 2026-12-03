@@ -129,9 +129,9 @@ test: test-core test-unit test-integration
 # fastapi, in which case the script prints a clear ImportError).
 test-backend-smoke:
 	@if [ -x /tmp/pmet_test_venv/bin/python ]; then \
-		/tmp/pmet_test_venv/bin/python apps/pmet_backend/test_api.py; \
+		/tmp/pmet_test_venv/bin/python tests/unit/test_api_smoke.py; \
 	else \
-		python3 apps/pmet_backend/test_api.py; \
+		python3 tests/unit/test_api_smoke.py; \
 	fi
 
 # Full local test bundle — everything that runs without an external

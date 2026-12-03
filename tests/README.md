@@ -104,7 +104,7 @@ Compiled into `test_pairing` / `test_indexing` via [CMakeLists.txt](../core/pair
 | [`pairing/test_coloc.cpp`](../core/pairing/tests/test_coloc.cpp) | 10 | Right-tail hypergeometric coloc test — the heart of pairing; monotonicity in k, edge cases when universe / cluster is empty |
 | [`pairing/test_fair_division.cpp`](../core/pairing/tests/test_fair_division.cpp) | 9 | Greedy LPT load balancer (4/3 worst-case ratio) for splitting motifs across worker threads |
 | [`pairing/test_geometric_binomial.cpp`](../core/pairing/tests/test_geometric_binomial.cpp) | 8 | Per-promoter geometric-binomial test that filters individual kept hits before pair-level scoring |
-| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch determinism + Jaccard-tracking accuracy (powers the optional `-m` prefilter, default off; see [docs/perf/minhash_calibration.md](../docs/perf/minhash_calibration.md)) |
+| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch determinism + Jaccard-tracking accuracy (powers the optional `-m` prefilter, default off; see [docs/perf/minhash-calibration.md](../docs/perf/minhash-calibration.md)) |
 | [`pairing/test_motif_instances_overlap.cpp`](../core/pairing/tests/test_motif_instances_overlap.cpp) | 9 | Motif-pair overlap geometry — drop pairs whose IC overlap exceeds the threshold (asymmetric, position-aware) |
 | [`pairing/test_output_sort.cpp`](../core/pairing/tests/test_output_sort.cpp) | 6 | `Output::sortComparisons` lex-by-(motif1, motif2) — pins the row order that R heatmap + frontend viz both depend on |
 | [`pairing/test_sort_hits.cpp`](../core/pairing/tests/test_sort_hits.cpp) | 8 | `motif::sortHits` ascending-adjPVal order — silent-wrong-p-values regression risk if flipped |
@@ -166,9 +166,9 @@ Run by `make test-e2e`. Self-skips when `PMET_E2E_ADMIN_TOKEN` is absent.
 |---|---|---|
 | [`smoke/run.sh`](integration/smoke/run.sh) | smoke driver | 7 cross-script invariants: bedtools `-s`, `build_promoters.py` uses `-s`, chromosome-name preflight, `assess_integrity.py` non-adjacent fragments, optional TAIR10 real-data strand check, R-vs-frontend heatmap consistency |
 | [`smoke/verify_heatmap_consistency.py`](integration/smoke/verify_heatmap_consistency.py) | smoke helper | R-side `ProcessPmetResult` + frontend `lib/visualize.ts::sortAndFilter` pick the same motifs from the same `motif_output.txt` |
-| [`scripts/run_pipeline02_strand_realdata.sh`](integration/scripts/run_pipeline02_strand_realdata.sh) | heavy, opt-in | Real-data verification of the `02_benchmark_parameters` strand fix (`bedtools flank + getfasta -s` on the project's TAIR10 inputs) |
-| [`scripts/run_pipeline02_one_combo.sh`](integration/scripts/run_pipeline02_one_combo.sh) | heavy, opt-in | One-cell end-to-end of `02_perf_params.sh` for capturing a real-data regression baseline |
-| [`scripts/run_pipeline08_ic_sweep.sh`](integration/scripts/run_pipeline08_ic_sweep.sh) | heavy, opt-in | IC-threshold sweep against a pre-built homotypic index — parameter exploration on a fixed gene list |
+| [`scripts/run_strand_realdata.sh`](integration/scripts/run_strand_realdata.sh) | heavy, opt-in | Real-data verification of the `02_benchmark_parameters` strand fix (`bedtools flank + getfasta -s` on the project's TAIR10 inputs) |
+| [`scripts/run_strand_one_combo.sh`](integration/scripts/run_strand_one_combo.sh) | heavy, opt-in | One-cell end-to-end of `02_perf_params.sh` for capturing a real-data regression baseline |
+| [`scripts/run_ic_sweep.sh`](integration/scripts/run_ic_sweep.sh) | heavy, opt-in | IC-threshold sweep against a pre-built homotypic index — parameter exploration on a fixed gene list |
 | [`scripts/verify_baseline.sh`](integration/scripts/verify_baseline.sh) | generic utility | `<results_dir>` ↔ `<hashes.txt>` differ — kept after the dedicated baseline harness took over its old role |
 
 ### Baseline — `tests/baseline/`
@@ -191,7 +191,7 @@ Run by `make test-e2e`. Self-skips when `PMET_E2E_ADMIN_TOKEN` is absent.
 | [`workflows/promoter.py`](audit/workflows/promoter.py) | `scripts/workflows/promoter.sh` against TAIR10 + Franco-Zorrilla 2014 + a real heat-stress gene cluster (~2 min) | [`docs/workflows/promoter.md`](../docs/workflows/promoter.md) |
 | [`workflows/elements.py`](audit/workflows/elements.py) | `scripts/workflows/elements.sh` across all five `-e` options on TAIR10 (~5 min) | [`docs/workflows/elements.md`](../docs/workflows/elements.md) |
 
-### Backend API smoke — `apps/pmet_backend/test_api.py`
+### Backend API smoke — `tests/unit/test_api_smoke.py`
 
 5 stages: imports → TaskCreate model → StorageService instantiation → PMETExecutor instantiation → FastAPI app load. Run by `make test-backend-smoke`. Catches "I broke an import" before any of the higher-level tracks try to render anything.
 
@@ -199,10 +199,9 @@ Run by `make test-e2e`. Self-skips when `PMET_E2E_ADMIN_TOKEN` is absent.
 
 | File | Issue |
 |---|---|
-| [`apps/pmet_backend/test_task_creation_security.py`](../apps/pmet_backend/test_task_creation_security.py) | **5 real `unittest` cases, NOT wired into `make test`.** Covers the upload-session binding security fixes (#16 in TODO.md): bad-token 401, cross-session 400, wrong-slot demo path 400, duplicate task_id 409, token-not-leaking. Runs in ~0.1 s. |
-| [`apps/pmet_backend/test_upload_routes.py`](../apps/pmet_backend/test_upload_routes.py) | **25 real `unittest` cases, NOT wired into `make test`.** Covers `/api/files/upload` accepted types, gzipped fasta, oversize caps, per-type rejects, session expiry. Runs in ~0.1 s. |
-| [`tests/integration/scripts/run_pipeline02_strand_realdata.sh`](integration/scripts/run_pipeline02_strand_realdata.sh) | Filename starts with `test_*` but the script is in `scripts/` (heavy, opt-in). [naming-conventions.md](../docs/methods/naming-conventions.md) says `test_*.sh` is for one-bug-one-file unit tests — should be `run_pipeline02_strand_realdata.sh` to match the other `scripts/` peers. |
-| [`legacy/from_shiny/legacy/test_nginx.sh`](../legacy/from_shiny/legacy/test_nginx.sh) | Pre-monorepo nginx config sanity. Not wired anywhere; lives under `legacy/` where it belongs. |
+| [`tests/unit/test_task_creation_security.py`](unit/test_task_creation_security.py) | **5 real `unittest` cases, wired into `make test-unit`.** Covers the upload-session binding security fixes (#16 in docs/TODO.md): bad-token 401, cross-session 400, wrong-slot demo path 400, duplicate task_id 409, token-not-leaking. Runs in ~0.1 s. |
+| [`tests/unit/test_upload_routes.py`](unit/test_upload_routes.py) | **25 real `unittest` cases, wired into `make test-unit`.** Covers `/api/files/upload` accepted types, gzipped fasta, oversize caps, per-type rejects, session expiry. Runs in ~0.1 s. |
+| [`tests/integration/scripts/run_strand_realdata.sh`](integration/scripts/run_strand_realdata.sh) | Filename starts with `test_*` but the script is in `scripts/` (heavy, opt-in). [naming-conventions.md](../docs/methods/naming-conventions.md) says `test_*.sh` is for one-bug-one-file unit tests — should be `run_strand_realdata.sh` to match the other `scripts/` peers. |
 
 The two backend files are the real problem — they have **30 cases of unique upload / session-binding security coverage that don't run unless someone remembers to call them by hand.** Wiring them into `tests/unit/run.sh` is a one-line change.
 
@@ -317,7 +316,7 @@ results/tests/
 | [`pairing/test_coloc.cpp`](../core/pairing/tests/test_coloc.cpp) | 10 | 右尾超几何 coloc 测试 —— pairing 的心脏；k 单调、universe / cluster 空时的边界 |
 | [`pairing/test_fair_division.cpp`](../core/pairing/tests/test_fair_division.cpp) | 9 | 贪心 LPT 负载均衡（4/3 worst-case），把 motif 分给 worker 线程 |
 | [`pairing/test_geometric_binomial.cpp`](../core/pairing/tests/test_geometric_binomial.cpp) | 8 | 单 promoter 上的几何-binomial 测试，决定哪个 hit 进入 pair 级别打分 |
-| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch 的确定性 + Jaccard 估计精度（支撑可选的 `-m` 预筛；默认关，见 [docs/perf/minhash_calibration.md](../docs/perf/minhash_calibration.md)） |
+| [`pairing/test_minhash_sketch.cpp`](../core/pairing/tests/test_minhash_sketch.cpp) | 8 | MinHash sketch 的确定性 + Jaccard 估计精度（支撑可选的 `-m` 预筛；默认关，见 [docs/perf/minhash-calibration.md](../docs/perf/minhash-calibration.md)） |
 | [`pairing/test_motif_instances_overlap.cpp`](../core/pairing/tests/test_motif_instances_overlap.cpp) | 9 | Motif pair overlap 几何 —— IC overlap 超阈则丢（非对称、位置敏感） |
 | [`pairing/test_output_sort.cpp`](../core/pairing/tests/test_output_sort.cpp) | 6 | `Output::sortComparisons` 按 (motif1, motif2) 字母序 —— R 热图 + 前端可视都依赖这个行顺序 |
 | [`pairing/test_sort_hits.cpp`](../core/pairing/tests/test_sort_hits.cpp) | 8 | `motif::sortHits` 按 adjPVal 升序 —— 颠倒就是"悄悄算错 p 值"的风险 |
@@ -379,9 +378,9 @@ results/tests/
 |---|---|---|
 | [`smoke/run.sh`](integration/smoke/run.sh) | smoke 驱动 | 7 个跨脚本不变量：bedtools `-s`、`build_promoters.py` 用了 `-s`、染色体名预检、`assess_integrity.py` 非相邻 fragment、可选 TAIR10 真实数据 strand 检查、R-vs-前端热图一致性 |
 | [`smoke/verify_heatmap_consistency.py`](integration/smoke/verify_heatmap_consistency.py) | smoke helper | R 端 `ProcessPmetResult` 与前端 `lib/visualize.ts::sortAndFilter` 从同一份 `motif_output.txt` 选出同一组 motif |
-| [`scripts/run_pipeline02_strand_realdata.sh`](integration/scripts/run_pipeline02_strand_realdata.sh) | 重、opt-in | `02_benchmark_parameters` strand 修复的真实数据验证（项目 TAIR10 输入上 `bedtools flank + getfasta -s`） |
-| [`scripts/run_pipeline02_one_combo.sh`](integration/scripts/run_pipeline02_one_combo.sh) | 重、opt-in | `02_perf_params.sh` 单格端到端，用于抓真实数据回归 baseline |
-| [`scripts/run_pipeline08_ic_sweep.sh`](integration/scripts/run_pipeline08_ic_sweep.sh) | 重、opt-in | IC 阈值 sweep 跑在已建好的同型索引上 —— 固定基因列表上的参数探索 |
+| [`scripts/run_strand_realdata.sh`](integration/scripts/run_strand_realdata.sh) | 重、opt-in | `02_benchmark_parameters` strand 修复的真实数据验证（项目 TAIR10 输入上 `bedtools flank + getfasta -s`） |
+| [`scripts/run_strand_one_combo.sh`](integration/scripts/run_strand_one_combo.sh) | 重、opt-in | `02_perf_params.sh` 单格端到端，用于抓真实数据回归 baseline |
+| [`scripts/run_ic_sweep.sh`](integration/scripts/run_ic_sweep.sh) | 重、opt-in | IC 阈值 sweep 跑在已建好的同型索引上 —— 固定基因列表上的参数探索 |
 | [`scripts/verify_baseline.sh`](integration/scripts/verify_baseline.sh) | 通用工具 | `<results_dir>` ↔ `<hashes.txt>` differ —— baseline 专用工具接管它的角色后留下来 |
 
 ### Baseline —— `tests/baseline/`
@@ -404,7 +403,7 @@ results/tests/
 | [`workflows/promoter.py`](audit/workflows/promoter.py) | `scripts/workflows/promoter.sh` 跑 TAIR10 + Franco-Zorrilla 2014 + 真实热胁迫 gene cluster（~2 分钟） | [`docs/workflows/promoter.md`](../docs/workflows/promoter.md) |
 | [`workflows/elements.py`](audit/workflows/elements.py) | `scripts/workflows/elements.sh` 跑 TAIR10 上 5 个 `-e` 选项（~5 分钟） | [`docs/workflows/elements.md`](../docs/workflows/elements.md) |
 
-### 后端 API smoke —— `apps/pmet_backend/test_api.py`
+### 后端 API smoke —— `tests/unit/test_api_smoke.py`
 
 5 阶段：imports → TaskCreate model → StorageService 实例化 → PMETExecutor 实例化 → FastAPI app load。`make test-backend-smoke` 跑。任何一个 import 坏掉，在更上层测试试图渲染任何东西之前就抓到。
 
@@ -412,10 +411,9 @@ results/tests/
 
 | 文件 | 问题 |
 |---|---|
-| [`apps/pmet_backend/test_task_creation_security.py`](../apps/pmet_backend/test_task_creation_security.py) | **5 个真 `unittest` case，不在 `make test` 里**。覆盖上传 session 绑定的安全修复（TODO.md #16）：错 token 401、跨 session 400、错 slot demo 路径 400、重复 task_id 409、token 不落盘。~0.1 秒跑完。 |
-| [`apps/pmet_backend/test_upload_routes.py`](../apps/pmet_backend/test_upload_routes.py) | **25 个真 `unittest` case，不在 `make test` 里**。覆盖 `/api/files/upload` 接受的类型、gzip fasta、超大上限、per-type 拒绝、session 过期。~0.1 秒跑完。 |
-| [`tests/integration/scripts/run_pipeline02_strand_realdata.sh`](integration/scripts/run_pipeline02_strand_realdata.sh) | 文件名以 `test_*` 开头，但脚本在 `scripts/`（重、opt-in）。[naming-conventions.md](../docs/methods/naming-conventions.md) 说 `test_*.sh` 是"一 bug 一文件"的单测命名 —— 应改成 `run_pipeline02_strand_realdata.sh`，跟 `scripts/` 里其他同伴对齐。 |
-| [`legacy/from_shiny/legacy/test_nginx.sh`](../legacy/from_shiny/legacy/test_nginx.sh) | 迁 monorepo 之前的 nginx 配置 sanity。哪都没接进；住在 `legacy/` 名副其实。 |
+| [`tests/unit/test_task_creation_security.py`](unit/test_task_creation_security.py) | **5 个真 `unittest` case，已接入 `make test-unit`**。覆盖上传 session 绑定的安全修复（docs/TODO.md #16）：错 token 401、跨 session 400、错 slot demo 路径 400、重复 task_id 409、token 不落盘。~0.1 秒跑完。 |
+| [`tests/unit/test_upload_routes.py`](unit/test_upload_routes.py) | **25 个真 `unittest` case，已接入 `make test-unit`**。覆盖 `/api/files/upload` 接受的类型、gzip fasta、超大上限、per-type 拒绝、session 过期。~0.1 秒跑完。 |
+| [`tests/integration/scripts/run_strand_realdata.sh`](integration/scripts/run_strand_realdata.sh) | 文件名以 `test_*` 开头，但脚本在 `scripts/`（重、opt-in）。[naming-conventions.md](../docs/methods/naming-conventions.md) 说 `test_*.sh` 是"一 bug 一文件"的单测命名 —— 应改成 `run_strand_realdata.sh`，跟 `scripts/` 里其他同伴对齐。 |
 
 后端那两个文件是真问题 —— **30 个 case 覆盖了独有的 upload / session 绑定安全场景，但除非有人手动想起来跑它们才会跑**。挂进 `tests/unit/run.sh` 是一行的改动。
 

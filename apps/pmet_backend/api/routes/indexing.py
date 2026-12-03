@@ -44,7 +44,7 @@ def _load_metadata() -> dict:
 
 
 def _load_genome_metadata() -> dict:
-    """Load data/app/genome_n_annotation.json with the same live-reload
+    """Load data/app/genome_annotation.json with the same live-reload
     semantics as the indexing metadata loader."""
     path = config.GENOME_METADATA
     if not path.exists():
@@ -158,7 +158,7 @@ async def list_indexing():
 
 @router.get("/genomes")
 async def list_genomes():
-    """Catalog of all documented genomes from genome_n_annotation.json.
+    """Catalog of all documented genomes from genome_annotation.json.
 
     Independent of which species are actually installed under
     data/precomputed_indexes/ — this is the *catalog* the Data page

@@ -10,7 +10,7 @@
 /* Round x to `d` significant digits. Used to absorb the last-bit differences
  * between libm implementations (Linux glibc vs. macOS libm) so the test gives
  * the same chosen prefix on both platforms — see the cross-platform-precision
- * thread in TODO.md. Originally lived in pmet-index-FimoFile.c; moved here
+ * thread in docs/TODO.md. Originally lived in pmet-index-FimoFile.c; moved here
  * with its only remaining caller. */
 static double roundToSignificantDigits(double x, int d) {
   if (x > 0.0) {

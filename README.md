@@ -113,7 +113,7 @@ For the web stack ([§9](#en-9)) you also need:
 | `docker compose` | v2.x (the `docker compose` plugin, not standalone `docker-compose`) |
 | `node` + `npm` | 18.17+ (Next.js 14 requirement) — only if you iterate on the frontend outside docker |
 
-Wall-clock expectations for canonical inputs (full table at [`docs/perf/runtime_reference.md`](docs/perf/runtime_reference.md)): demo ~5 s, `make test` (core + unit + integration) ~10 s, `make baseline` ~30 s, `make test-audit` ~7 min, a TAIR10 promoter scan with CIS-BP2 on 16 cores ~30 min.
+Wall-clock expectations for canonical inputs (full table at [`docs/perf/runtime-reference.md`](docs/perf/runtime-reference.md)): demo ~5 s, `make test` (core + unit + integration) ~10 s, `make baseline` ~30 s, `make test-audit` ~7 min, a TAIR10 promoter scan with CIS-BP2 on 16 cores ~30 min.
 
 ### Real-data prerequisites
 
@@ -252,7 +252,7 @@ Each script's `-h` is the authoritative reference (with defaults). The table bel
 
 > ⚠️ The IC threshold is `-c` in `promoter.sh / intervals.sh` but `-i` in `pair_only.sh` — historical mismatch, never harmonised. In `promoter.sh`, `-i` is actually `gff3_id_key` (the GFF3 attribute key).
 
-**MinHash prefilter (opt-in).** `pairing_parallel` ships a MinHash-based prefilter (`-m <K>`) that can skip pair candidates with low estimated gene-set intersection. The default is off — calibration on CIS-BP2 (see [docs/perf/minhash_calibration.md](docs/perf/minhash_calibration.md)) did not find a setting that gave meaningful speedup without a non-trivial false-negative rate. Power users on bigger hardware can enable it with `PMET_MINHASH_MIN=N`.
+**MinHash prefilter (opt-in).** `pairing_parallel` ships a MinHash-based prefilter (`-m <K>`) that can skip pair candidates with low estimated gene-set intersection. The default is off — calibration on CIS-BP2 (see [docs/perf/minhash-calibration.md](docs/perf/minhash-calibration.md)) did not find a setting that gave meaningful speedup without a non-trivial false-negative rate. Power users on bigger hardware can enable it with `PMET_MINHASH_MIN=N`.
 
 <a id="en-6"></a>
 
@@ -300,7 +300,6 @@ tests/
   baseline/      regression fingerprints
   integration/   end-to-end tests
 docs/
-legacy/        archived historical code
 build/         compile artifacts (gitignored)
 results/       run outputs (gitignored): app/ for web tasks, cli/ for pipeline runs
 ```
@@ -320,7 +319,7 @@ Anything too detailed for this README lives under [`docs/`](docs/). One-line tou
 - [`docs/glossary.md`](docs/glossary.md) — domain terms (motif vs hit, IC threshold, raw p vs adj_p_BH, …) for first-time readers.
 - [`docs/methods/`](docs/methods/) — algorithm depth: what PMET actually computes ([`pmet.md`](docs/methods/pmet.md)), how promoters are derived from a genome + GFF3 ([`promoter-extraction.md`](docs/methods/promoter-extraction.md)), the on-disk schema indexing must produce ([`homotypic-contract.md`](docs/methods/homotypic-contract.md)), and naming rules ([`naming-conventions.md`](docs/methods/naming-conventions.md)).
 - [`docs/workflows/`](docs/workflows/) — per-workflow audit docs, one for each of the four workflows in [§4](#en-4). Auto-regenerated from real runs by `make test-audit`; the OVERALL PASS / WARN / FAIL line at the bottom is the source of truth for "does this workflow's documented behavior still match its code?"
-- [`docs/perf/`](docs/perf/) — performance investigations: why MinHash ships off ([`minhash_calibration.md`](docs/perf/minhash_calibration.md)) and wall-clock for canonical inputs ([`runtime_reference.md`](docs/perf/runtime_reference.md)).
+- [`docs/perf/`](docs/perf/) — performance investigations: why MinHash ships off ([`minhash-calibration.md`](docs/perf/minhash-calibration.md)) and wall-clock for canonical inputs ([`runtime-reference.md`](docs/perf/runtime-reference.md)).
 - [`docs/tests/coverage.md`](docs/tests/coverage.md) — per-track case enumeration for [§10](#en-10).
 - [`docs/deployment.md`](docs/deployment.md) — deep-dive web stack ops (SSL, scaling, backup, operational troubleshooting); companion to [§9](#en-9) below.
 - [`docs/email-setup.md`](docs/email-setup.md) — outbound SMTP relay (Brevo + DO VPS socat), inbound MX forwarding (ImprovMX), maintenance, and troubleshooting.
@@ -603,7 +602,7 @@ workflow 假定在 `$PATH` 上的系统工具。`00_env_check.sh` 会做同样�
 | `docker compose` | v2.x（`docker compose` 子命令，不是独立的 `docker-compose`） |
 | `node` + `npm` | 18.17+（Next.js 14 要求）—— 只在你想脱开 docker 改前端时才用 |
 
-canonical 输入的耗时预期（完整表见 [`docs/perf/runtime_reference.md`](docs/perf/runtime_reference.md)）： demo ~5 秒，`make test`（core + unit + integration）~10 秒， `make baseline` ~30 秒，`make test-audit` ~7 分钟，TAIR10 启动子扫描
+canonical 输入的耗时预期（完整表见 [`docs/perf/runtime-reference.md`](docs/perf/runtime-reference.md)）： demo ~5 秒，`make test`（core + unit + integration）~10 秒， `make baseline` ~30 秒，`make test-audit` ~7 分钟，TAIR10 启动子扫描
 + CIS-BP2 16 核 ~30 分钟。
 
 ### 跑真实数据需要什么
@@ -749,7 +748,7 @@ bash scripts/workflows/pair_only.sh \
 
 > ⚠️ IC 阈值在 `promoter.sh / intervals.sh` 是 `-c`，在 `pair_only.sh` 是 `-i` — 历史遗留，未统一。`promoter.sh` 的 `-i` 实际是 `gff3_id_key`（GFF3 attribute key）。
 
-**MinHash 粗筛（opt-in）**。`pairing_parallel` 自带 MinHash 粗筛（`-m <K>`），可跳过 gene-set 估计交集过小的候选对。**默认关闭**——CIS-BP2 校准显示没有"显著加速 + 可接受 FN 率"的安全默认值，详见 [docs/perf/minhash_calibration.md](docs/perf/minhash_calibration.md)。多核机器、可容忍少量漏检的 power user 可设 `PMET_MINHASH_MIN=N` 启用。
+**MinHash 粗筛（opt-in）**。`pairing_parallel` 自带 MinHash 粗筛（`-m <K>`），可跳过 gene-set 估计交集过小的候选对。**默认关闭**——CIS-BP2 校准显示没有"显著加速 + 可接受 FN 率"的安全默认值，详见 [docs/perf/minhash-calibration.md](docs/perf/minhash-calibration.md)。多核机器、可容忍少量漏检的 power user 可设 `PMET_MINHASH_MIN=N` 启用。
 
 <a id="cn-6"></a>
 
@@ -796,7 +795,6 @@ tests/
   baseline/      回归 fingerprint
   integration/   端到端测试
 docs/
-legacy/        归档的历史代码
 build/         编译产物（gitignored）
 results/       运行输出（gitignored）：app/ 给 web 任务，cli/ 给 pipeline 运行
 ```
@@ -816,7 +814,7 @@ results/       运行输出（gitignored）：app/ 给 web 任务，cli/ 给 pip
 - [`docs/glossary.md`](docs/glossary.md) —— 领域术语词典（motif vs hit、IC 阈值、raw p vs adj_p_BH ……），第一次读 PMET 的人先翻这个。
 - [`docs/methods/`](docs/methods/) —— 算法深度：PMET 到底算什么（[`pmet.md`](docs/methods/pmet.md)）、怎么从基因组 + GFF3 派生启动子（[`promoter-extraction.md`](docs/methods/promoter-extraction.md)）、indexing 必须产出的盘上 schema（[`homotypic-contract.md`](docs/methods/homotypic-contract.md)）、命名规范（[`naming-conventions.md`](docs/methods/naming-conventions.md)）。
 - [`docs/workflows/`](docs/workflows/) —— per-workflow 审计文档，[§4](#cn-4) 那四个 workflow 各一份。由 `make test-audit` 从真实运行自动重生成；底部 OVERALL PASS / WARN / FAIL 行是"这条 workflow 的文档行为是不是还跟代码一致"的真相来源。
-- [`docs/perf/`](docs/perf/) —— 性能调研：MinHash 为什么默认关（[`minhash_calibration.md`](docs/perf/minhash_calibration.md)）、canonical 输入的耗时参考（[`runtime_reference.md`](docs/perf/runtime_reference.md)）。
+- [`docs/perf/`](docs/perf/) —— 性能调研：MinHash 为什么默认关（[`minhash-calibration.md`](docs/perf/minhash-calibration.md)）、canonical 输入的耗时参考（[`runtime-reference.md`](docs/perf/runtime-reference.md)）。
 - [`docs/tests/coverage.md`](docs/tests/coverage.md) —— [§10](#cn-10) 七条 track 各自覆盖了什么 case 的详细枚举。
 - [`docs/deployment.md`](docs/deployment.md) —— web 栈深入运维（SSL、scaling、备份、运行期排错），是下方 [§9](#cn-9) 的伴生。
 - [`docs/email-setup.md`](docs/email-setup.md) —— 发信中继（Brevo + DO VPS socat）、收信转发（ImprovMX）、日常维护及排错。

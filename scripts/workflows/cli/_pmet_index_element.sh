@@ -331,7 +331,7 @@ fasta-get-markov "$indexingOutputDir/promoter.fa" > "$indexingOutputDir/promoter
 #    MEME-file order, motif IDs upper-cased so they line up with what
 #    indexing_fimo_fused writes into binomial_thresholds.txt at step 8).
 print_fluorescent_yellow "     7. Computing information content (IC.txt)"
-python3 "$pmetroot/python/calculateICfrommeme_IC_to_csv.py" \
+python3 "$pmetroot/python/calculate_ic_from_meme.py" \
     "$memefile" \
     "$indexingOutputDir/IC.txt"
 

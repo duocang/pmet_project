@@ -45,7 +45,7 @@ icthresh=4
 threads=8
 
 # Parameter grid
-tasks=(genes_cell_type_treatment gene_cortex_epidermis_pericycle salt_top300 heat_top300)
+tasks=(genes_cell_type_treatment genes_cortex_epidermis_pericycle salt_top300 heat_top300)
 promlength_values=(50 200 500 1000 1500 2500 5000)
 maxk_values=(1 2 3 4 5 6 7 8 9)
 topn_values=(5000)
@@ -117,12 +117,12 @@ prepare_shared() {
     # 1. Sort GFF3 so that transcripts follow their parent genes
     scripts/third_party/gff3sort/gff3sort.pl "$anno" > "$shared_dir/sorted.gff3"
 
-    # 2–4. Build gene BED via gff3_to_gene_bed.py (drops the per-step
+    # 2–4. Build gene BED via build_gene_bed.py (drops the per-step
     #      genelines.gff3 intermediate). The feature regex is selected by
     #      the `gene_features` config above.
     local feature_regex='gene$'
     [[ "$gene_features" == strict ]] && feature_regex='^gene$'
-    python3 "$PY/gff3_to_gene_bed.py" \
+    python3 "$PY/build_gene_bed.py" \
         --gff3           "$shared_dir/sorted.gff3" \
         --out            "$shared_dir/genelines.bed" \
         --id-key         "$gff3id" \
@@ -146,10 +146,10 @@ prepare_shared() {
 
     # 8. Split MEME file into per-thread batches (used by FIMO for every combo)
     mkdir -p "$shared_dir/memefiles"
-    python3 "$PY/parse_memefile_batches.py" "$meme" "$shared_dir/memefiles/" "$threads"
+    python3 "$PY/parse_meme_batches.py" "$meme" "$shared_dir/memefiles/" "$threads"
 
     # 9. Information content per motif (reads combined MEME directly)
-    python3 "$PY/calculateICfrommeme_IC_to_csv.py" "$meme" "$shared_dir/IC.txt"
+    python3 "$PY/calculate_ic_from_meme.py" "$meme" "$shared_dir/IC.txt"
 
     print_elapsed_time "$t"
 }

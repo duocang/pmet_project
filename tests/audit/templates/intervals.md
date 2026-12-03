@@ -50,7 +50,7 @@ After indexing + pairing, only the user-facing text outputs (`motif_output.txt`,
 | 2 | Interval sanitization | `sed 's/^\(>.*\):/\1__COLON__/g'` over input FASTA | See "biological setup" above — FIMO/binary safety |
 | 3 | Dedupe + lengths | `scripts/python/deduplicate.py` then `parse_promoter_lengths_from_fasta.py` | Drops duplicate sequences, writes per-interval lengths to `promoter_lengths.txt`, derives `universe.txt` from it |
 | 4 | Background model | `fasta-get-markov` over the sanitized FASTA | Zero-order Markov base composition; FIMO uses it as the null model so p-values are calibrated against the user's actual interval composition |
-| 5 | IC.txt | `scripts/python/calculateICfrommeme_IC_to_csv.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor |
+| 5 | IC.txt | `scripts/python/calculate_ic_from_meme.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor |
 | 6 | FIMO + indexing | one `indexing_fimo_fused` call (OpenMP-batched) | Replaces an older shell-level for-loop that forked one fimo per motif. Writes `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin` (PMETBN01 binary) |
 | 7 | Indexing contract validation | `scripts/python/check_homotypic_contract.py <indexing_dir>` | Asserts the schema in `docs/methods/homotypic-contract.md` holds — catches motif-id case mismatches and missing files early |
 | 8 | Gene-list filter | `sed` colon sanitize → `grep -wFf universe.txt` | Match user's `peaks.txt` against the sanitized index universe |
@@ -119,7 +119,7 @@ indexing + pairing 之后，只有用户面文本输出（`motif_output.txt`、`
 | 2 | 区间 sanitization | `sed 's/^\(>.*\):/\1__COLON__/g'` 处理输入 FASTA | 见上 "生物学背景" —— FIMO/二进制安全 |
 | 3 | 去重 + 长度 | `scripts/python/deduplicate.py` 然后 `parse_promoter_lengths_from_fasta.py` | 丢重复序列，per-interval 长度写到 `promoter_lengths.txt`，从中派生 `universe.txt` |
 | 4 | 背景模型 | `fasta-get-markov` 处理 sanitized FASTA | 零阶 Markov 碱基组成；FIMO 当零分布用，让 p 值按用户实际区间组成校准 |
-| 5 | IC.txt | `scripts/python/calculateICfrommeme_IC_to_csv.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor |
+| 5 | IC.txt | `scripts/python/calculate_ic_from_meme.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor |
 | 6 | FIMO + indexing | 一次 `indexing_fimo_fused`（OpenMP-batched） | 替代旧的 shell for 循环 fork 一个 fimo per motif。写 `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin`（PMETBN01 二进制） |
 | 7 | indexing 契约校验 | `scripts/python/check_homotypic_contract.py <indexing_dir>` | 断言 `docs/methods/homotypic-contract.md` 里的 schema 成立 —— 早抓 motif-id 大小写不一致和缺文件 |
 | 8 | 基因列表过滤 | `sed` colon sanitize → `grep -wFf universe.txt` | 把用户 `peaks.txt` 跟 sanitized 索引 universe 对上 |

@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-A practical reference for everything that can go wrong (or has gone wrong) when deriving promoter sequences from a genome FASTA + GFF3. Each topic below corresponds to a real bug fix in the pipeline. Read this if you're touching `scripts/python/build_promoters.py`, `gff3_to_gene_bed.py`, or any of the workflow scripts that consume promoter FASTA.
+A practical reference for everything that can go wrong (or has gone wrong) when deriving promoter sequences from a genome FASTA + GFF3. Each topic below corresponds to a real bug fix in the pipeline. Read this if you're touching `scripts/python/build_promoters.py`, `build_gene_bed.py`, or any of the workflow scripts that consume promoter FASTA.
 
 ---
 
@@ -28,7 +28,7 @@ GFF3 uses 1-based **closed** intervals (start and end both included). BED uses 0
 
 Example: AT1G01010 in GFF3 is `3631..5899`. In BED that becomes `3630..5899` — start dropped by 1, end unchanged. Conversion: `BED_start = GFF3_start - 1`, `BED_end = GFF3_end`.
 
-The legacy `parse_genelines.py` did *not* do this conversion and shifted every downstream coordinate by 1 bp. The replacement is [`scripts/python/gff3_to_gene_bed.py`](../../scripts/python/gff3_to_gene_bed.py); the old script is in `scripts/archive/`.
+The legacy `parse_genelines.py` did *not* do this conversion and shifted every downstream coordinate by 1 bp. The replacement is [`scripts/python/build_gene_bed.py`](../../scripts/python/build_gene_bed.py); the old script is in `scripts/archive/`.
 
 <a id="en-2"></a>
 
@@ -63,7 +63,7 @@ Column 3 of GFF3 is not just `gene`. Real annotations also use `ncRNA_gene`, `ps
 
 Concrete bite: TAIR10 has `AT1G03987` annotated as `ncRNA_gene`. Skipping it lets the inferred promoter of `AT1G01020` extend across this lncRNA — wrong by ~270 bp.
 
-[`gff3_to_gene_bed.py`](../../scripts/python/gff3_to_gene_bed.py) takes a `--feature-regex` so callers can choose:
+[`build_gene_bed.py`](../../scripts/python/build_gene_bed.py) takes a `--feature-regex` so callers can choose:
 
 - `--feature-regex 'gene$'` (default) — matches `gene`, `ncRNA_gene`, `pseudogene`, anything ending in `gene`. Used by `promoter.sh` and `cli/05_promoter_gap.sh`.
 - `--feature-regex '^gene$'` — strict; only `gene`. Used by `cli/02_perf_params.sh` to keep its narrower scope.
@@ -140,7 +140,7 @@ The promoter / elements / perf-params workflows have a preflight that compares t
 1. From GFF3 `##sequence-region` headers (preferred): `grep '^##sequence-region' anno.gff3 | awk '{print $2"\t"$4}'`.
 2. Fall back to `samtools faidx genome.fa` and use the first two columns of the resulting `.fai`.
 
-[`scripts/python/genome_chrom_lengths.py`](../../scripts/python/genome_chrom_lengths.py) wraps both.
+[`scripts/python/calculate_chrom_lengths.py`](../../scripts/python/calculate_chrom_lengths.py) wraps both.
 
 <a id="en-11"></a>
 
@@ -150,16 +150,16 @@ The `scripts/python/` helpers have grown from "patch tools" to "pipeline backbon
 
 | Script | Role |
 |---|---|
-| `gff3_to_gene_bed.py` | GFF3 → BED conversion. Handles feature-regex filter, attribute-key fallback (`gene_id=` then `ID=`), 1-based → 0-based coordinate fix, dedup, drop `start ≥ end`. |
-| `genome_chrom_lengths.py` | Chromosome length file + naming-consistency preflight. |
+| `build_gene_bed.py` | GFF3 → BED conversion. Handles feature-regex filter, attribute-key fallback (`gene_id=` then `ID=`), 1-based → 0-based coordinate fix, dedup, drop `start ≥ end`. |
+| `calculate_chrom_lengths.py` | Chromosome length file + naming-consistency preflight. |
 | `build_promoters.py` | Single CLI that does flank → subtract → assess → UTR → `getfasta -s` → bg, replacing inline shell sequences. |
 | `run_homotypic.py` | End-to-end homotypic stage; combines every helper above + `build/indexing_fimo_fused`. The promoter / promoter_gap workflows now invoke this rather than wiring the steps inline. |
 | `check_homotypic_contract.py` | Validates the 5-file schema; runs at end of every indexing pipeline. |
 | `calculate_length_to_tss.py` | TSS-to-neighbour distance per gene. Called by `run_homotypic.py`. |
 | `assess_integrity.py` | Resolves split-promoter fragments; called by `build_promoters.py`. |
 | `parse_utrs.py` | 5'UTR extension. Called by `build_promoters.py`. |
-| `calculateICfrommeme_IC_to_csv.py` | Per-motif IC; called by `run_homotypic.py`. |
-| `parse_memefile.py` / `parse_memefile_batches.py` | Split MEME into single-motif files / N batches for IC computation and parallel FIMO. |
+| `calculate_ic_from_meme.py` | Per-motif IC; called by `run_homotypic.py`. |
+| `parse_meme_file.py` / `parse_meme_batches.py` | Split MEME into single-motif files / N batches for IC computation and parallel FIMO. |
 
 Archived (under `scripts/archive/`): `parse_genelines.py`, `calculate_chromosome_length.py`, `calculateICfrommeme.py`, `parse_matrix_n*.py`, `parse_mRNAlines.py`, `parse_promoter_lengths.py`, `parse_promoters.py`, `promoter_add_gap.py`, `promoter_remove_overlap.py`, `strip_newlines.py`. Either subsumed by a new helper, or no active pipeline calls them anymore.
 
@@ -208,7 +208,7 @@ GFF3 用 1-based **闭区间**（start 和 end 都含）。BED 用 0-based **半
 
 例：AT1G01010 在 GFF3 是 `3631..5899`，转 BED 是 `3630..5899` —— start 减 1，end 不变。转换规则：`BED_start = GFF3_start - 1`，`BED_end = GFF3_end`。
 
-旧版 `parse_genelines.py` 没做这个转换，导致所有下游坐标偏 1 bp。替换者是 [`scripts/python/gff3_to_gene_bed.py`](../../scripts/python/gff3_to_gene_bed.py)；老脚本归档在 `scripts/archive/`。
+旧版 `parse_genelines.py` 没做这个转换，导致所有下游坐标偏 1 bp。替换者是 [`scripts/python/build_gene_bed.py`](../../scripts/python/build_gene_bed.py)；老脚本归档在 `scripts/archive/`。
 
 <a id="cn-2"></a>
 
@@ -243,7 +243,7 @@ GFF3 第 3 列不只有 `gene`。真实注释还会出现 `ncRNA_gene`、`pseudo
 
 具体踩坑：TAIR10 里 `AT1G03987` 注释成 `ncRNA_gene`。漏掉它，`AT1G01020` 推断的启动子会跨过这个 lncRNA —— 错 ~270 bp。
 
-[`gff3_to_gene_bed.py`](../../scripts/python/gff3_to_gene_bed.py) 用 `--feature-regex` 让调用方选：
+[`build_gene_bed.py`](../../scripts/python/build_gene_bed.py) 用 `--feature-regex` 让调用方选：
 
 - `--feature-regex 'gene$'`（默认）—— 匹配 `gene`、`ncRNA_gene`、`pseudogene` 等所有以 `gene` 结尾的。`promoter.sh` 与 `cli/05_promoter_gap.sh` 用这个。
 - `--feature-regex '^gene$'` —— 严格，只 `gene`。`cli/02_perf_params.sh` 用，保持其原本更窄的范围。
@@ -320,7 +320,7 @@ promoter / elements / perf-params 工作流都有预检：取 GFF3 第一条数�
 1. 从 GFF3 的 `##sequence-region` 头取（首选）：`grep '^##sequence-region' anno.gff3 | awk '{print $2"\t"$4}'`。
 2. 没有的话回退到 `samtools faidx genome.fa`，取生成的 `.fai` 前两列。
 
-[`scripts/python/genome_chrom_lengths.py`](../../scripts/python/genome_chrom_lengths.py) 把这两条都包了。
+[`scripts/python/calculate_chrom_lengths.py`](../../scripts/python/calculate_chrom_lengths.py) 把这两条都包了。
 
 <a id="cn-11"></a>
 
@@ -330,16 +330,16 @@ promoter / elements / perf-params 工作流都有预检：取 GFF3 第一条数�
 
 | 脚本 | 角色 |
 |---|---|
-| `gff3_to_gene_bed.py` | GFF3 → BED 转换。处理 feature-regex 过滤、属性 key fallback（先 `gene_id=` 后 `ID=`）、1-based → 0-based、去重、丢 `start ≥ end`。 |
-| `genome_chrom_lengths.py` | 染色体长度文件 + 命名一致性预检。 |
+| `build_gene_bed.py` | GFF3 → BED 转换。处理 feature-regex 过滤、属性 key fallback（先 `gene_id=` 后 `ID=`）、1-based → 0-based、去重、丢 `start ≥ end`。 |
+| `calculate_chrom_lengths.py` | 染色体长度文件 + 命名一致性预检。 |
 | `build_promoters.py` | 单 CLI 干完 flank → subtract → assess → UTR → `getfasta -s` → bg，替代原本散在 shell 里的内联序列。 |
 | `run_homotypic.py` | 端到端 homotypic stage；组合上面所有 helper + `build/indexing_fimo_fused`。promoter / promoter_gap 工作流现在调它，而不是把步骤一条条写在 shell 里。 |
 | `check_homotypic_contract.py` | 校验 5 文件 schema；每条 indexing pipeline 末尾跑一次。 |
 | `calculate_length_to_tss.py` | per-gene TSS 到邻基因距离。`run_homotypic.py` 内部调。 |
 | `assess_integrity.py` | 解决 split promoter；`build_promoters.py` 内部调。 |
 | `parse_utrs.py` | 5'UTR 延伸；`build_promoters.py` 内部调。 |
-| `calculateICfrommeme_IC_to_csv.py` | per-motif IC；`run_homotypic.py` 内部调。 |
-| `parse_memefile.py` / `parse_memefile_batches.py` | 把 MEME 切成单 motif 文件 / N 批，给 IC 计算和 FIMO 并行用。 |
+| `calculate_ic_from_meme.py` | per-motif IC；`run_homotypic.py` 内部调。 |
+| `parse_meme_file.py` / `parse_meme_batches.py` | 把 MEME 切成单 motif 文件 / N 批，给 IC 计算和 FIMO 并行用。 |
 
 归档（`scripts/archive/`）：`parse_genelines.py`、`calculate_chromosome_length.py`、`calculateICfrommeme.py`、`parse_matrix_n*.py`、`parse_mRNAlines.py`、`parse_promoter_lengths.py`、`parse_promoters.py`、`promoter_add_gap.py`、`promoter_remove_overlap.py`、`strip_newlines.py`。要么逻辑被新 helper 吸收，要么活跃 pipeline 已不调用。
 
