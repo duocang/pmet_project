@@ -291,11 +291,11 @@ curl 验证：3 MB genes/meme → 413 "2 MB size cap"；5 MB FASTA → 200（共
 
 ### Liveness watchdog：长阶段内更频繁 emit progress
 
-watchdog 容器已落地（杀僵任务），但阈值偏保守（900 s），原因是 `scripts/lib/progress.sh` 只在阶段边界（`indexing → heterotypic → heatmaps`）打点。CIS-BP2 大库一次 pairing 在两个 emit 之间就要 ~10 分钟。
+watchdog 容器已落地（杀僵任务），但阈值偏保守（900 s），原因是 `scripts/workflows/common.sh` 只在阶段边界（`indexing → heterotypic → heatmaps`）打点。CIS-BP2 大库一次 pairing 在两个 emit 之间就要 ~10 分钟。
 
 **接下来**：让内层循环（每 N 个 motif、每 N% pair test、每张 heatmap 前）push 心跳。完成后阈值可降到 300 s 不会误杀。
 
-触点：`core/indexing/fused_fimo/src/main.cpp`、`core/pairing/parallel/src/...`、`scripts/plotting/heatmaps.py`、`scripts/lib/progress.sh`（加 `bump_progress` helper 仅更 `updated_at`）。
+触点：`core/indexing/fused_fimo/src/main.cpp`、`core/pairing/parallel/src/...`、`scripts/plotting/heatmaps.py`、`scripts/workflows/common.sh`（加 `bump_progress` helper 仅更 `updated_at`）。
 
 ### Worker concurrency 弹性化
 
@@ -311,4 +311,4 @@ worker_concurrency = max(1, multiprocessing.cpu_count() // 2)
 
 - ~~`data/configure/` 语义上属于部署期配置 → 该挪到 `deploy/configure/`（实际引用 ~30 处：backend/frontend/README/docs），等当前手头工作收尾后做~~ ✓ 已挪。`config.py` 通过 `CONFIGURE_DIR` 字段读取（host 默认 `deploy/configure/`，container 走 `PMET_CONFIGURE_DIR=/app/deploy/configure` env override + 单独 mount）。docstring/comment/translations 一并改
 - ~~`core/indexing/{c,cpp}/scripts/{run,run_interval,debug_run}.sh` 写到 `$PROJECT_DIR/result/`（引擎本地），未集成到 monorepo `results/` —— 要么集成、要么文档说明这些是 throwaway dev-only~~ ✓ 已搬到 `core/legacy/indexing_{c,cpp}/scripts/`，按 legacy 命名空间约定即 throwaway dev-only
-- ~~`scripts/setup/fetch_data.sh` 和 `scripts/setup/fetch_reference.sh` 在 TAIR10 拉取部分有重复。今天可接受（不同调用语境），但 `fetch_data.sh` 可以调用 `fetch_reference.sh` 处理 TAIR10 部分~~ ✓ `fetch_data.sh` TAIR10 部分已委托给 `fetch_reference.sh`（[scripts/setup/fetch_data.sh:30-31](../scripts/setup/fetch_data.sh#L30-L31)）
+- ~~`scripts/fetch_data.sh` 和 `scripts/fetch_data.sh --reference` 在 TAIR10 拉取部分有重复。今天可接受（不同调用语境），但 `fetch_data.sh` 可以调用 `fetch_reference.sh` 处理 TAIR10 部分~~ ✓ `fetch_data.sh` TAIR10 部分已委托给 `fetch_reference.sh`（[scripts/fetch_data.sh:30-31](../scripts/fetch_data.sh#L30-L31)）

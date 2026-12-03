@@ -51,7 +51,7 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | # | Stage | What runs | Why |
 |---|---|---|---|
 | 1 | Argument + binary preflight | locate `build/{indexing_fimo_fused, pairing_parallel}` | Single failure point if either binary is missing |
-| 2 | TAIR10 fetch (if absent) | `bash scripts/setup/fetch_reference.sh` | One-shot ~220 MB download; subsequent runs find the file and skip |
+| 2 | TAIR10 fetch (if absent) | `bash scripts/fetch_data.sh --reference` | One-shot ~220 MB download; subsequent runs find the file and skip |
 | 3 | Chromosome-name preflight | compare GFF3 first chrom vs FASTA first header | Catches the `'1'` vs `'Chr1'` mismatch that silently produces empty BED downstream — quick fail beats a 2-minute "everything succeeded but indexed nothing" run |
 | 4 | Homotypic indexing | `scripts/indexing/run_homotypic.py` — delegates the 10-step chain below | The expensive scan; produces the universe + per-motif binary fimohits + per-motif binomial thresholds |
 | 4.1 | Sort GFF3 | `scripts/indexing/sort_gff3.py` | Some downstream tools assume sorted GFF3; this normalises arbitrary input |
@@ -63,7 +63,7 @@ The deeper biology and stage-by-stage construction of the promoter set is docume
 | 4.7 | MEME header upper-casing | inline (`meme_upper.meme`) | Same case as `IC.txt` → matches `indexing_fimo_fused`'s binary fimohits and `binomial_thresholds.txt`; `pairing_parallel` does case-sensitive lookups |
 | 4.8 | FIMO + indexing | `build/indexing_fimo_fused` (one OpenMP-batched call) | The scan itself; writes `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin` (PMETBN01 binary) |
 | 4.9 | Sanity: file count | inline `find ... -name '*.bin' \| wc -l` | Catches "indexing didn't crash but produced 0 files" early |
-| 4.10 | Contract validation | `scripts/checks/check_homotypic_contract.py` | Asserts the schema in `docs/methods/homotypic-contract.md` (motif sets across binomial / IC / fimohits, type checks) |
+| 4.10 | Contract validation | `scripts/indexing/check_homotypic_contract.py` | Asserts the schema in `docs/methods/homotypic-contract.md` (motif sets across binomial / IC / fimohits, type checks) |
 | 5 | Heterotypic gene filter | `grep -wFf universe.txt <gene_list>` | Drop user-list genes that aren't in the indexed universe (no promoter passed extraction) |
 | 6 | Pair test | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shards | Per-cluster hypergeometric pair enrichment, gated by the per-motif binomial pre-filter in `binomial_thresholds.txt` |
 | 7 | Shard aggregation | `cat temp*.txt > motif_output.txt` then `rm temp*.txt` | `pairing_parallel` doesn't unify shards itself |
@@ -86,7 +86,7 @@ python3 tests/audit/generate.py promoter
 
 **Produces** — overwrites `docs/workflows/promoter.md` (this file). Working files land under `results/tests/audit/runs/promoter/` (gitignored).
 
-**How to read it** — see the OVERALL line in [§Verification](#verification) below; PASS means anchors and contract invariants all match. The `motif_output.txt` SHA anchor `4b24906a...` was independently verified against the recorded baseline (cf. commit `d2663c0`'s message). `pair_only.sh` against this same homotypic index produces the same SHA — that's the cross-validation that ties the `pair_only` audit to this `promoter` audit.
+**How to read it** — see the OVERALL line in [§Verification](#verification) below; PASS means anchors and contract invariants all match. The `motif_output.txt` SHA anchor `4b24906a...` was independently verified against the recorded baseline (cf. commit `d2663c0`'s message). `pair.sh` against this same homotypic index produces the same SHA — that's the cross-validation that ties the `pair_only` audit to this `promoter` audit.
 
 ---
 
@@ -132,7 +132,7 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | # | 阶段 | 跑什么 | 为什么 |
 |---|---|---|---|
 | 1 | 参数 + 二进制预检 | 找 `build/{indexing_fimo_fused, pairing_parallel}` | 二进制缺一个就早退 |
-| 2 | TAIR10 拉取（缺则补） | `bash scripts/setup/fetch_reference.sh` | 一次性 ~220 MB；后续运行发现已存在就跳 |
+| 2 | TAIR10 拉取（缺则补） | `bash scripts/fetch_data.sh --reference` | 一次性 ~220 MB；后续运行发现已存在就跳 |
 | 3 | 染色体名预检 | GFF3 第一个 chrom 比 FASTA 第一个 header | 抓 `'1'` vs `'Chr1'` 不匹配，那种会让下游 BED 静默空的 case —— 早 fail 比跑 2 分钟"全 OK 但啥都没索引"强 |
 | 4 | 同型 indexing | `scripts/indexing/run_homotypic.py` —— 委托下面 10 步链 | 重头戏；产出 universe + per-motif 二进制 fimohits + per-motif 二项阈值 |
 | 4.1 | 排 GFF3 | `scripts/indexing/sort_gff3.py` | 部分下游工具假定 sorted GFF3；这步把任意输入 normalize |
@@ -144,7 +144,7 @@ PMET 的经典 pipeline。给一份基因组 FASTA、GFF3 注释、MEME motif �
 | 4.7 | MEME header 大写化 | inline（`meme_upper.meme`） | 与 `IC.txt` 同 case → 匹配 `indexing_fimo_fused` 的二进制 fimohits 和 `binomial_thresholds.txt`；`pairing_parallel` 是大小写敏感查找 |
 | 4.8 | FIMO + indexing | `build/indexing_fimo_fused`（一次 OpenMP-batched 调用） | 扫描本身；写 `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin`（PMETBN01 二进制） |
 | 4.9 | sanity：文件数 | inline `find ... -name '*.bin' \| wc -l` | 早抓"indexing 没崩但产出 0 文件" |
-| 4.10 | 契约校验 | `scripts/checks/check_homotypic_contract.py` | 断言 `docs/methods/homotypic-contract.md` 里的 schema（motif 集合在 binomial / IC / fimohits 间一致、类型检查） |
+| 4.10 | 契约校验 | `scripts/indexing/check_homotypic_contract.py` | 断言 `docs/methods/homotypic-contract.md` 里的 schema（motif 集合在 binomial / IC / fimohits 间一致、类型检查） |
 | 5 | 异型 gene 过滤 | `grep -wFf universe.txt <gene_list>` | 丢掉用户列表里不在索引 universe 的（没有启动子通过抽取） |
 | 6 | pair 检验 | `build/pairing_parallel -d <homotypic> -g <kept> ...` → temp shard | per-cluster 超几何 pair 富集，由 `binomial_thresholds.txt` 里的 per-motif 二项预筛门控 |
 | 7 | shard 聚合 | `cat temp*.txt > motif_output.txt` 再 `rm temp*.txt` | `pairing_parallel` 自己不合并 shard |
@@ -167,7 +167,7 @@ python3 tests/audit/generate.py promoter
 
 **产出** —— 覆盖写 `docs/workflows/promoter.md`（本文件）。工作文件落在 `results/tests/audit/runs/promoter/`（gitignored）。
 
-**怎么解读** —— 看下方 [§Verification](#verification) 里的 OVERALL 行；PASS 表示 anchor 和契约不变量都对得上。`motif_output.txt` 的 SHA anchor `4b24906a...` 独立验证过对得上录制 baseline（参 commit `d2663c0` 的 message）。`pair_only.sh` 跑同一份同型索引产出相同 SHA —— 这就是把 `pair_only` 审计跟本 `promoter` 审计绑在一起的交叉验证。
+**怎么解读** —— 看下方 [§Verification](#verification) 里的 OVERALL 行；PASS 表示 anchor 和契约不变量都对得上。`motif_output.txt` 的 SHA anchor `4b24906a...` 独立验证过对得上录制 baseline（参 commit `d2663c0` 的 message）。`pair.sh` 跑同一份同型索引产出相同 SHA —— 这就是把 `pair_only` 审计跟本 `promoter` 审计绑在一起的交叉验证。
 
 ---
 
@@ -178,10 +178,10 @@ python3 tests/audit/generate.py promoter
 This audit just ran:
 
 ```
-bash scripts/workflows/promoter.sh -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/01_homotypic -x /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/02_heterotypic -y /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/03_plot -t 4
+bash scripts/workflows/promoter.sh -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/indexing -x /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/pairing -y /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/03_plot -t 4
 ```
 
-Indexing landed at `results/tests/audit/runs/promoter/01_homotypic/`, pairing at `results/tests/audit/runs/promoter/02_heterotypic/`, plots at `results/tests/audit/runs/promoter/03_plot/`.
+Indexing landed at `results/tests/audit/runs/promoter/indexing/`, pairing at `results/tests/audit/runs/promoter/pairing/`, plots at `results/tests/audit/runs/promoter/03_plot/`.
 
 ### Indexing-stage outputs · 同型阶段产出
 

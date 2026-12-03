@@ -13,8 +13,8 @@ from lib import (
 
 
 def run(repo_root: Path, runs_dir: Path) -> dict:
-    out_idx = reset_dir(runs_dir / "01_indexing")
-    out_pair = reset_dir(runs_dir / "02_pairing")
+    out_idx = reset_dir(runs_dir / "indexing")
+    out_pair = reset_dir(runs_dir / "pairing")
     log_path = runs_dir / "run.log"
     cmd = [
         "bash", "scripts/workflows/intervals.sh",
@@ -58,7 +58,7 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
         "motif_output_sha": sha256(motif_output),
         "motif_output_head": head_lines(motif_output, 3),
         "plot_pngs": count_dir_files(plot_dir, "*.png"),
-        "command_displayed": " ".join(cmd),
+        "command_displayed": " ".join(cmd).replace(f"{repo_root}/", ""),
         "worked_example": worked,
         "_index_dir": out_idx,
         "_plot_dir": plot_dir,

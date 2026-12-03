@@ -862,7 +862,7 @@ export interface paths {
         /**
          * Get Task Progress
          * @description Return the live progress.json the worker writes via
-         *     scripts/lib/progress.sh. Returns {"running": false} when the file is
+         *     scripts/workflows/common.sh. Returns {"running": false} when the file is
          *     absent (task not started yet, already finished, or never instrumented).
          *
          *     Defensive: if the task JSON says completed/failed/cancelled we return

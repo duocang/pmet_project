@@ -1,0 +1,92 @@
+#!/usr/bin/env python3
+"""The workflow scripts' contract: backend flags, gene filtering, run.json."""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "apps"))
+sys.path.insert(0, str(REPO / "scripts" / "workflows"))
+
+from pmet_backend.services.executor import PMETExecutor  # noqa: E402
+from run_record import record  # noqa: E402
+
+META = {"task_id": "pmet_x", "email": "a@example.com", "genes_file": "g", "fasta_file": "f",
+        "gff3_file": "a", "meme_file": "m", "premade_index": "i", "result_link": "l"}
+
+
+class BackendCommandTests(unittest.TestCase):
+    def test_every_flag_the_backend_passes_is_accepted(self):
+        executor = PMETExecutor()
+        for mode, script_name in executor.SCRIPT_MAP.items():
+            with self.subTest(mode):
+                script = REPO / script_name
+                spec = re.search(r"getopts '([^']+)'", script.read_text()).group(1)
+                builder = getattr(executor, f"_build_{mode}_cmd")
+                command = builder({**META, "mode": mode}, script)[1:]
+                # strictly flag/value pairs: no positional arguments
+                self.assertEqual(len(command) % 2, 0, command)
+                for flag in command[::2]:
+                    self.assertRegex(flag, r"^-[A-Za-z]$")
+                    self.assertIn(flag[1] + ":", spec, f"{script_name} rejects {flag}")
+
+    def test_help_works_and_unknown_options_fail(self):
+        for script in sorted((REPO / "scripts" / "workflows").glob("*.sh")):
+            if script.name == "common.sh":
+                continue
+            with self.subTest(script.name):
+                ok = subprocess.run(["bash", str(script), "-h"], capture_output=True, text=True)
+                self.assertEqual(ok.returncode, 0, ok.stderr)
+                self.assertIn("Usage:", ok.stdout)
+                bad = subprocess.run(["bash", str(script), "-Z"], capture_output=True)
+                self.assertNotEqual(bad.returncode, 0)
+
+
+class GeneFilterTests(unittest.TestCase):
+    def test_exact_ids_in_any_column_and_crlf(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "universe").write_text("AT1\t100\nAT2\n")
+        (tmp / "genes").write_text("c1\tAT1\r\nAT2\nc1\tAT10\nc2\tAT1.1\n\n")
+        subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                        f"filter_genes {tmp}/genes {tmp}/universe {tmp}/used {tmp}/missing"],
+                       cwd=REPO, check=True)
+        self.assertEqual((tmp / "used").read_text(), "c1\tAT1\nAT2\n")
+        self.assertEqual((tmp / "missing").read_text(), "c1\tAT10\nc2\tAT1.1\n")
+
+
+    def test_crlf_list_still_counts_as_having_indexed_genes(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "universe").write_text("AT1\n")
+        (tmp / "yes").write_bytes(b"c1\tAT1\r\n")
+        (tmp / "no").write_bytes(b"c1\tAT2\r\n")
+        for name, expected in (("yes", 0), ("no", 1)):
+            done = subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                                   f"has_indexed_gene {tmp}/{name} {tmp}/universe"], cwd=REPO)
+            self.assertEqual(done.returncode, expected, name)
+
+
+class RunRecordTests(unittest.TestCase):
+    def test_counts_parameters_and_checksums(self):
+        tmp = Path(tempfile.mkdtemp())
+        header = "Cluster\tMotif 1\tAdjusted p-value (Bonf)\n"
+        (tmp / "motif_output.txt").write_text(header + "c\tm\t0.01\n" + header + "c\tn\t1\n")
+        (tmp / "IC.txt").write_text("m 1\nn 1\n")
+        (tmp / "genes_used_PMET.txt").write_text("c\tg\n")
+        data = record("pair", tmp, tmp, ["ic_threshold=4", f"input:genes={tmp}/genes_used_PMET.txt"])
+        self.assertEqual(data["counts"]["tests"], 2)
+        self.assertEqual(data["counts"]["significant"], 1)
+        self.assertEqual(data["counts"]["motifs"], 2)
+        self.assertEqual(data["parameters"], {"ic_threshold": "4"})
+        self.assertEqual(len(data["inputs"]["genes"]["sha256"]), 64)
+        json.dumps(data)
+
+
+if __name__ == "__main__":
+    unittest.main()

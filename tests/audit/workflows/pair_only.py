@@ -1,4 +1,4 @@
-"""Audit spec for scripts/workflows/pair_only.sh.
+"""Audit spec for scripts/workflows/pair.sh.
 
 Runs against the bundled data/demos/promoters/pairing/demo fixture (a partial Arabidopsis
 index with 6 fimohits files matching the AHL12/AHL20 motif family). This
@@ -18,11 +18,11 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
     out_dir = reset_dir(runs_dir / "out")
     log_path = runs_dir / "run.log"
     cmd = [
-        "bash", "scripts/workflows/pair_only.sh",
+        "bash", "scripts/workflows/pair.sh",
         "-d", "data/demos/promoters/pairing/demo",
         "-g", "data/demos/promoters/pairing/demo/gene.txt",
         "-o", str(out_dir),
-        "-i", "4",
+        "-c", "4",
         "-t", "4",
     ]
     rc = run_workflow(cmd, repo_root, log_path)
@@ -55,7 +55,7 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
         "motif_output_head": head_lines(motif_output, 3),
         "genes_used_lines": linecount(genes_used),
         "pmet_log_lines": linecount(pmet_log),
-        "command_displayed": " ".join(cmd),
+        "command_displayed": " ".join(cmd).replace(f"{repo_root}/", ""),
         "worked_example": worked,
         # held for the contract invariant check (uses the INPUT index dir,
         # not the output, since pair_only doesn't write a homotypic dir)

@@ -45,7 +45,7 @@ The fastest way to convince yourself PMET works on your machine — and to see w
 make build
 
 # 2. Run pairing on the bundled demo's pre-built homotypic index  (~5 s).
-bash scripts/workflows/pair_only.sh \
+bash scripts/workflows/pair.sh \
     -d data/demos/promoters/pairing/demo \
     -g data/demos/promoters/pairing/demo/gene.txt \
     -o results/cli/demo/pairing
@@ -74,8 +74,8 @@ bash scripts/workflows/promoter.sh \
     -a my_annot.gff3 \
     -m my_motifs.meme \
     -g my_clusters.txt \
-    -o results/cli/myrun/01_homotypic \
-    -x results/cli/myrun/02_heterotypic
+    -o results/cli/myrun/indexing \
+    -x results/cli/myrun/pairing
 
 # Or — same call wired to the real inputs already in this repo
 # (TAIR10 reference + Franco-Zorrilla 2014 motif library + a real heat-stress gene cluster). Copy-paste runnable as-is.
@@ -84,15 +84,15 @@ bash scripts/workflows/promoter.sh \
     -a data/reference/TAIR10.gff3 \
     -m data/motifs/Franco-Zorrilla_et_al_2014.meme \
     -g data/genes/heat_top300.txt \
-    -o results/cli/heat_top300/01_homotypic \
-    -x results/cli/heat_top300/02_heterotypic
+    -o results/cli/heat_top300/indexing \
+    -x results/cli/heat_top300/pairing
 ```
 
 `-g` is a TSV of `<cluster_label> <gene_id>` per line; the other three are standard FASTA / GFF3 / MEME files. Outputs land under `results/cli/<workflow>/` by default; [§6](#en-6) explains how to read `motif_output.txt`.
 
 ### What you need installed
 
-System tools the workflows assume on `$PATH`. `00_env_check.sh` sanity-checks the same list:
+System tools the workflows assume on `$PATH`. `scripts/fetch_data.sh --reference` fetches the TAIR10 inputs:
 
 | Tool | Min version | Used by | Notes |
 |---|---|---|---|
@@ -118,8 +118,8 @@ Wall-clock expectations for canonical inputs (full table at [`docs/reference/run
 
 The bundled demo needs nothing extra. For real runs:
 
-- **TAIR10 reference (~250 MB)** — needed by `promoter.sh` / `elements.sh`. Run `bash scripts/setup/00_env_check.sh` (also checks `$PATH` tool versions).
-- **21-species pre-computed indexes (~16 GB)** — needed by `pair_only.sh` against canonical species and by the web app's `promoters_pre` mode. Run `make fetch-data` **once**.
+- **TAIR10 reference (~250 MB)** — needed by `promoter.sh` / `elements.sh`. Run `bash scripts/fetch_data.sh --reference` (also checks `$PATH` tool versions).
+- **21-species pre-computed indexes (~16 GB)** — needed by `pair.sh` against canonical species and by the web app's `promoters_pre` mode. Run `make fetch-data` **once**.
 
 Heatmaps are drawn with matplotlib (installed from `apps/pmet_backend/requirements.txt`); without it `motif_output.txt` is still produced.
 
@@ -141,7 +141,7 @@ If you're new, [§11 Troubleshooting](#en-11) lists the six things that trip up 
 
 ## 4. The four workflows
 
-The four main scripts live under [`scripts/workflows/`](scripts/workflows/). Three of them produce a homotypic index, the fourth (`pair_only.sh`) re-uses one. Each has a corresponding audit + reference doc under [`docs/workflows/`](docs/workflows/) (step-by-step, biological intent, regression SHA anchors).
+The four main scripts live under [`scripts/workflows/`](scripts/workflows/). Three of them produce a homotypic index, the fourth (`pair.sh`) re-uses one. Each has a corresponding audit + reference doc under [`docs/workflows/`](docs/workflows/) (step-by-step, biological intent, regression SHA anchors).
 
 ![PMET workflow overview](docs/figures/workflow-overview-en.svg)
 
@@ -186,36 +186,36 @@ The `mRNA` feature in GFF3 is the **primary transcript** — the full span from 
 
 A gene may have multiple isoforms — two aggregation strategies:
 
-| `-s`      | Meaning                                                                         |
+| `-S`      | Meaning                                                                         |
 | --------- | ------------------------------------------------------------------------------- |
 | `longest` | per gene, pick the isoform with the largest total length for the chosen element |
 | `merged`  | take the genomic union across all isoforms as one span                          |
 
-For `-e mRNA` an additional `-m Yes\|No` controls UTR inclusion:
+For `-e mRNA`, `-U` keeps the UTRs:
 
 | Command              | Resulting region                                                  |
 | -------------------- | ----------------------------------------------------------------- |
-| `-e mRNA -m Yes`     | full mRNA (5'UTR + CDS + 3'UTR), one span per gene                |
-| `-e mRNA -m No`      | mRNA minus UTRs (CDS span), one span per gene                     |
+| `-e mRNA -U`         | full mRNA (5'UTR + CDS + 3'UTR), one span per gene                |
+| `-e mRNA`            | mRNA minus UTRs (CDS span), one span per gene                     |
 | `-e CDS` / `-e exon` | each CDS fragment / exon as its own span (no isoform aggregation) |
 
-`-m` is only meaningful with `-s longest -e mRNA`; in any other combination it is ignored with a warning.
+`-U` applies only to `-S longest -e mRNA`.
 
 ```bash
 # Index the 5'UTRs of each gene's longest isoform (8 threads).
-bash scripts/workflows/elements.sh -s longest -e 5UTR -t 8
+bash scripts/workflows/elements.sh -e 5UTR -t 8
 
 # Same but for the full mRNA span (UTRs + CDS, one interval per gene).
-bash scripts/workflows/elements.sh -s longest -e mRNA -m Yes -t 8
+bash scripts/workflows/elements.sh -e mRNA -U -t 8
 ```
 
-### 4.4 Re-pair an existing index — `pair_only.sh` &nbsp;[details](docs/workflows/pair_only.md)
+### 4.4 Re-pair an existing index — `pair.sh` &nbsp;[details](docs/workflows/pair_only.md)
 
 Skip the expensive indexing stage; against an existing index, swap in a new gene list and rerun pairing only. The web app's `promoters_pre` mode is backed by this same script.
 
 ```bash
-bash scripts/workflows/pair_only.sh \
-    -d results/cli/promoter/01_homotypic \
+bash scripts/workflows/pair.sh \
+    -d results/cli/promoter/indexing \
     -g data/genes/my_new_clusters.txt \
     -o results/cli/repaired
 ```
@@ -224,34 +224,26 @@ bash scripts/workflows/pair_only.sh \
 
 ## 5. Key parameters
 
-Each script's `-h` is the authoritative reference (with defaults). The table below only highlights the **easy-to-trip-on** ones — short-option letters **differ across scripts**, so memorise per-script.
+Each script's `-h` is the authoritative reference (with defaults). A letter means the same thing in every workflow:
 
-### Indexing stage
+| Parameter | Option | promoter | intervals | elements | pair |
+| --- | --- | --- | --- | --- | --- |
+| genome / sequence FASTA | `-s` | ✓ | ✓ | ✓ | — |
+| GFF3 annotation | `-a` | ✓ | — | ✓ | — |
+| MEME motif library | `-m` | ✓ | ✓ | ✓ | — |
+| gene list | `-g` | ✓ | ✓ | repeatable; default `data/genes/*.txt` | required |
+| max hits per sequence (5) | `-k` | ✓ | ✓ | ✓ | — |
+| sequences kept per motif (5000) | `-n` | ✓ | ✓ | ✓ | — |
+| FIMO p-value threshold (0.05) | `-f` | ✓ | ✓ | ✓ | — |
+| information content threshold (4) | `-c` | ✓ | ✓ | ✓ | ✓ |
+| threads (4) | `-t` | ✓ | ✓ | ✓ | ✓ |
+| output | `-o` / `-x` | index / pairing | index / pairing | `-o` root | `-o` |
 
-| Parameter                                         | promoter | intervals | elements        |
-| ------------------------------------------------- | -------- | --------- | --------------- |
-| topn / per-motif top n genome-wide (default 5000) | `-n`     | `-n`      | (fixed)         |
-| maxk / per-gene max k hits (default 5)            | `-k`     | `-k`      | (fixed)         |
-| FIMO p-value threshold (default 0.05)             | `-f`     | `-f`      | (fixed)         |
-| promoter length, bp (default 1000)                | `-p`     | —         | —               |
-| include 5'UTR (default Yes)                       | `-u`     | —         | —               |
-| promoter overlap (default NoOverlap)              | `-v`     | —         | —               |
-| element type                                      | —        | —         | `-e` (required) |
-| isoform strategy (`longest`)                      | —        | —         | `-s`            |
+`promoter.sh` also has `-p` promoter length, `-G` gap to the TSS, `-v` overlap handling, `-u` include the 5' UTR, `-i` GFF3 gene id attribute, `-F` gene rows, `-P` Poisson thresholds and `-I` index only. `elements.sh` also has `-e` element type, `-S` isoform strategy and `-U` keep UTRs in mRNA.
 
-`elements.sh` deliberately exposes only `-s -e -m -t -d`; everything else uses `_pmet_index_element.sh` defaults — call that lower-level script directly if you need finer knobs.
+Every pairing writes `run.json` next to its results: parameters, input files with SHA-256, and counts of motifs, genes, tests and significant results.
 
-### Pairing stage
-
-| Parameter                                                | promoter        | intervals       | elements                        | pair_only       |
-| -------------------------------------------------------- | --------------- | --------------- | ------------------------------- | --------------- |
-| IC threshold (filters low-information motifs, default 4) | **`-c`**        | **`-c`**        | (fixed)                         | **`-i`**        |
-| gene list                                                | `-g` (required) | `-g` (required) | (loops over `data/genes/*.txt`) | `-g` (required) |
-| threads (default 4; pair_only check `-h`)                | `-t`            | `-t`            | `-t`                            | `-t`            |
-
-> ⚠️ The IC threshold is `-c` in `promoter.sh / intervals.sh` but `-i` in `pair_only.sh` — historical mismatch, never harmonised. In `promoter.sh`, `-i` is actually `gff3_id_key` (the GFF3 attribute key).
-
-**MinHash prefilter (opt-in).** `pairing_parallel` ships a MinHash-based prefilter (`-m <K>`) that can skip pair candidates with low estimated gene-set intersection. The default is off — calibration on CIS-BP2 (see [docs/reference/minhash-calibration.md](docs/reference/minhash-calibration.md)) did not find a setting that gave meaningful speedup without a non-trivial false-negative rate. Power users on bigger hardware can enable it with `PMET_MINHASH_MIN=N`.
+**MinHash prefilter (opt-in).** Off by default, see [docs/reference/minhash-calibration.md](docs/reference/minhash-calibration.md); enable with `PMET_MINHASH_MIN=N`.
 
 <a id="en-6"></a>
 
@@ -303,9 +295,7 @@ build/         compile artifacts (gitignored)
 results/       run outputs (gitignored): app/ for web tasks, cli/ for pipeline runs
 ```
 
-Auxiliary scripts under [`scripts/bench/`](scripts/bench/): `00_env_check.sh` (dependency check + TAIR10 download), `01_perf_cpu.sh` / `02_perf_params.sh` (perf benchmarks), `05_promoter_gap.sh` (promoter gap analysis — see figure below), `_pmet_index_element.sh` (the indexing sub-pipeline library sourced by `elements.sh` — not invoked directly).
-
-`05_promoter_gap.sh` lets you exclude a window adjacent to the TSS from motif scanning, so that ubiquitous core-promoter elements (TATA box, Inr) don't drown out the signal from cell-type-specific TF sites further upstream:
+Other scripts: [`scripts/fetch_data.sh`](scripts/fetch_data.sh) downloads the reference genome and pre-computed indexes, and `scripts/workflows/sweep.sh` runs parameter sweeps. `promoter.sh -G <bp>` leaves a window next to the TSS out of the scan, so core-promoter elements do not drown out cell-type specific sites further upstream:
 
 ![Promoter scan with vs without gap](docs/figures/promoter-gap-comparison-en.svg)
 
@@ -534,7 +524,7 @@ PMET 回答一个问题：
 make build
 
 # 2. 在 demo 自带的 homotypic 索引上跑 pairing（~5 秒）。
-bash scripts/workflows/pair_only.sh \
+bash scripts/workflows/pair.sh \
     -d data/demos/promoters/pairing/demo \
     -g data/demos/promoters/pairing/demo/gene.txt \
     -o results/cli/demo/pairing
@@ -562,8 +552,8 @@ bash scripts/workflows/promoter.sh \
     -a my_annot.gff3 \
     -m my_motifs.meme \
     -g my_clusters.txt \
-    -o results/cli/myrun/01_homotypic \
-    -x results/cli/myrun/02_heterotypic
+    -o results/cli/myrun/indexing \
+    -x results/cli/myrun/pairing
 
 # 或者 —— 同一条命令换成仓库里已有的真实数据
 # （TAIR10 参考 + Franco-Zorrilla 2014 motif 库 + 一份真实热胁迫基因 cluster）。拷过去就能直接跑。
@@ -572,15 +562,15 @@ bash scripts/workflows/promoter.sh \
     -a data/reference/TAIR10.gff3 \
     -m data/motifs/Franco-Zorrilla_et_al_2014.meme \
     -g data/genes/heat_top300.txt \
-    -o results/cli/heat_top300/01_homotypic \
-    -x results/cli/heat_top300/02_heterotypic
+    -o results/cli/heat_top300/indexing \
+    -x results/cli/heat_top300/pairing
 ```
 
 `-g` 是每行 `<cluster_label> <gene_id>` 的 TSV，其余三项就是标准 FASTA / GFF3 / MEME。输出默认落到 `results/cli/<workflow>/`；`motif_output.txt` 怎么读见 [§6](#cn-6)。
 
 ### 需要装的工具
 
-workflow 假定在 `$PATH` 上的系统工具。`00_env_check.sh` 会做同样一份 sanity check：
+workflow 假定在 `$PATH` 上的系统工具（TAIR10 输入用 `scripts/fetch_data.sh --reference` 下载）：
 
 | 工具 | 最低版本 | 谁用 | 说明 |
 |---|---|---|---|
@@ -607,8 +597,8 @@ canonical 输入的耗时预期（完整表见 [`docs/reference/runtime-referenc
 
 demo 不需要额外数据。真实数据：
 
-- **TAIR10 参考（~250 MB）** —— `promoter.sh` / `elements.sh` 要用。跑 `bash scripts/setup/00_env_check.sh`（顺带检查 `$PATH` 上的工具版本）。
-- **21 物种预计算索引（~16 GB）** —— `pair_only.sh` 跑 canonical 物种、web app 的 `promoters_pre` 模式都要用。`make fetch-data` 跑**一次**。
+- **TAIR10 参考（~250 MB）** —— `promoter.sh` / `elements.sh` 要用。跑 `bash scripts/fetch_data.sh --reference`（顺带检查 `$PATH` 上的工具版本）。
+- **21 物种预计算索引（~16 GB）** —— `pair.sh` 跑 canonical 物种、web app 的 `promoters_pre` 模式都要用。`make fetch-data` 跑**一次**。
 
 热图用 matplotlib 绘制（随 `apps/pmet_backend/requirements.txt` 安装）；缺它时 `motif_output.txt` 照常产出。
 
@@ -630,7 +620,7 @@ demo 不需要额外数据。真实数据：
 
 ## 4. 四种工作流
 
-四个主脚本都在 [`scripts/workflows/`](scripts/workflows/)。其中三个产生 homotypic 索引，第四个 `pair_only.sh` 复用已有索引。每个都对应 [`docs/workflows/`](docs/workflows/) 下一份审计 + 说明文档（含 step-by-step、生物学意图、回归 SHA 锚）。
+四个主脚本都在 [`scripts/workflows/`](scripts/workflows/)。其中三个产生 homotypic 索引，第四个 `pair.sh` 复用已有索引。每个都对应 [`docs/workflows/`](docs/workflows/) 下一份审计 + 说明文档（含 step-by-step、生物学意图、回归 SHA 锚）。
 
 ![PMET 工作流总览](docs/figures/workflow-overview-cn.svg)
 
@@ -675,22 +665,22 @@ GFF3 中 `mRNA` feature 是 **primary transcript**（初始转录本），即 TS
 
 一个基因可能多 isoform，提供两种聚合策略：
 
-| `-s`      | 含义                                    |
+| `-S`      | 含义                                    |
 | --------- | --------------------------------------- |
 | `longest` | 每基因选指定 element 总长最大的 isoform |
 | `merged`  | 把所有 isoform 在基因组上的并集作为一段 |
 
 ![Isoform 聚合策略对比](docs/figures/element-structure-strategies.svg)
 
-`-e mRNA` 时还有 `-m Yes\|No` 控制 UTR：
+`-e mRNA` 时用 `-U` 保留 UTR：
 
 | 命令                 | 得到的区域                                        |
 | -------------------- | ------------------------------------------------- |
-| `-e mRNA -m Yes`     | 完整 mRNA（5'UTR + CDS + 3'UTR），每基因一段      |
-| `-e mRNA -m No`      | mRNA 减去 UTR（CDS span，每基因一段）             |
+| `-e mRNA -U`         | 完整 mRNA（5'UTR + CDS + 3'UTR），每基因一段      |
+| `-e mRNA`            | mRNA 减去 UTR（CDS span，每基因一段）             |
 | `-e CDS` / `-e exon` | 每个 CDS 片段 / 外显子单独成段（无 isoform 聚合） |
 
-`-m` 仅在 `-s longest -e mRNA` 时有效，其他组合下被忽略并提示。
+`-U` 只适用于 `-S longest -e mRNA`。
 
 多 fragment 元件（`-e CDS / exon` 等）会在内部用 `__GENE__N` 后缀给每个 fragment 打标，让 FIMO 把它们当独立序列扫描，最后再合并回基因层级：
 
@@ -698,19 +688,19 @@ GFF3 中 `mRNA` feature 是 **primary transcript**（初始转录本），即 TS
 
 ```bash
 # 索引每基因最长 isoform 的 5'UTR（8 线程）。
-bash scripts/workflows/elements.sh -s longest -e 5UTR -t 8
+bash scripts/workflows/elements.sh -e 5UTR -t 8
 
 # 同样但索引完整 mRNA 跨度（UTR + CDS，每基因一个区间）。
-bash scripts/workflows/elements.sh -s longest -e mRNA -m Yes -t 8
+bash scripts/workflows/elements.sh -e mRNA -U -t 8
 ```
 
-### 4.4 复用已有索引 — `pair_only.sh` &nbsp;[详细](docs/workflows/pair_only.md)
+### 4.4 复用已有索引 — `pair.sh` &nbsp;[详细](docs/workflows/pair_only.md)
 
 跳过昂贵的 indexing，对已有索引换基因列表重跑 pairing。Web 的 `promoters_pre` 模式背后也是这个脚本。
 
 ```bash
-bash scripts/workflows/pair_only.sh \
-    -d results/cli/promoter/01_homotypic \
+bash scripts/workflows/pair.sh \
+    -d results/cli/promoter/indexing \
     -g data/genes/my_new_clusters.txt \
     -o results/cli/repaired
 ```
@@ -719,34 +709,26 @@ bash scripts/workflows/pair_only.sh \
 
 ## 5. 关键参数
 
-每个脚本都有 `-h`，里面是权威清单（含默认值）。下表只列**容易踩坑的**几个 — 不同脚本中**短选项字母不一致**，照着记。
+每个脚本的 `-h` 是权威说明（含默认值）。同一个字母在所有流程里含义一致：
 
-### 同型阶段 (indexing)
+| 参数 | 选项 | promoter | intervals | elements | pair |
+| --- | --- | --- | --- | --- | --- |
+| 基因组 / 序列 FASTA | `-s` | ✓ | ✓ | ✓ | — |
+| GFF3 注释 | `-a` | ✓ | — | ✓ | — |
+| MEME motif 库 | `-m` | ✓ | ✓ | ✓ | — |
+| 基因列表 | `-g` | ✓ | ✓ | 可重复；默认 `data/genes/*.txt` | ✓ 必填 |
+| 每条序列最多 hit 数（5） | `-k` | ✓ | ✓ | ✓ | — |
+| 每个 motif 保留序列数（5000） | `-n` | ✓ | ✓ | ✓ | — |
+| FIMO p 值阈值（0.05） | `-f` | ✓ | ✓ | ✓ | — |
+| IC 阈值（4） | `-c` | ✓ | ✓ | ✓ | ✓ |
+| 线程数（4） | `-t` | ✓ | ✓ | ✓ | ✓ |
+| 输出目录 | `-o` / `-x` | 索引 / 配对 | 索引 / 配对 | `-o` 根目录 | `-o` |
 
-| 参数                                          | promoter | intervals | elements    |
-| --------------------------------------------- | -------- | --------- | ----------- |
-| topn / 每 motif 全基因组保留前 n（默认 5000） | `-n`     | `-n`      | (固定)      |
-| maxk / 每基因保留至多 k 个 hit（默认 5）      | `-k`     | `-k`      | (固定)      |
-| FIMO p-value 阈值（默认 0.05）                | `-f`     | `-f`      | (固定)      |
-| 启动子长度 (bp，默认 1000)                    | `-p`     | —         | —           |
-| 是否含 5'UTR（默认 Yes）                      | `-u`     | —         | —           |
-| 启动子重叠（默认 NoOverlap）                  | `-v`     | —         | —           |
-| 元素类型                                      | —        | —         | `-e` (必填) |
-| isoform 策略（默认 `longest`）                | —        | —         | `-s`        |
+`promoter.sh` 另有 `-p` 启动子长度、`-G` 与 TSS 的间隔、`-v` 重叠处理、`-u` 是否含 5' UTR、`-i` GFF3 基因 ID 属性、`-F` 基因行范围、`-P` Poisson 阈值、`-I` 只建索引。`elements.sh` 另有 `-e` 元件类型、`-S` isoform 策略、`-U` mRNA 保留 UTR。
 
-`elements.sh` 故意只暴露 `-s -e -m -t -d` 五个核心 flag，其它沿用 `_pmet_index_element.sh` 的默认值；要细调请直接调那个底层脚本。
+每次配对在输出目录写 `run.json`：参数、输入文件及其 SHA-256、motif / 基因 / 检验数和显著结果数。
 
-### 异型阶段 (pairing)
-
-| 参数                                  | promoter    | intervals   | elements                  | pair_only   |
-| ------------------------------------- | ----------- | ----------- | ------------------------- | ----------- |
-| IC 阈值（过滤低信息量 motif，默认 4） | **`-c`**    | **`-c`**    | (固定)                    | **`-i`**    |
-| 基因列表                              | `-g` (必填) | `-g` (必填) | (`data/genes/*.txt` 全跑) | `-g` (必填) |
-| 线程数（默认 4，pair_only 见 `-h`）   | `-t`        | `-t`        | `-t`                      | `-t`        |
-
-> ⚠️ IC 阈值在 `promoter.sh / intervals.sh` 是 `-c`，在 `pair_only.sh` 是 `-i` — 历史遗留，未统一。`promoter.sh` 的 `-i` 实际是 `gff3_id_key`（GFF3 attribute key）。
-
-**MinHash 粗筛（opt-in）**。`pairing_parallel` 自带 MinHash 粗筛（`-m <K>`），可跳过 gene-set 估计交集过小的候选对。**默认关闭**——CIS-BP2 校准显示没有"显著加速 + 可接受 FN 率"的安全默认值，详见 [docs/reference/minhash-calibration.md](docs/reference/minhash-calibration.md)。多核机器、可容忍少量漏检的 power user 可设 `PMET_MINHASH_MIN=N` 启用。
+**MinHash 粗筛（opt-in）**：默认关闭，见 [docs/reference/minhash-calibration.md](docs/reference/minhash-calibration.md)；用 `PMET_MINHASH_MIN=N` 启用。
 
 <a id="cn-6"></a>
 
@@ -797,11 +779,9 @@ build/         编译产物（gitignored）
 results/       运行输出（gitignored）：app/ 给 web 任务，cli/ 给 pipeline 运行
 ```
 
-辅助脚本在 [`scripts/bench/`](scripts/bench/)：`00_env_check.sh`（依赖检查 + 下载 TAIR10）、`01_perf_cpu.sh` / `02_perf_params.sh`（perf benchmark）、`05_promoter_gap.sh`（启动子 gap 分析，见下图）、`_pmet_index_element.sh`（被 `elements.sh` source 的 indexing 子流程库，不直接调用）。
+其他脚本：[`scripts/fetch_data.sh`](scripts/fetch_data.sh) 下载参考基因组和预计算索引，`scripts/workflows/sweep.sh` 做参数扫描。`promoter.sh -G <bp>` 让 TSS 附近的一段不参与扫描，避免核心启动子元件盖过上游的细胞类型特异信号：
 
-`05_promoter_gap.sh` 允许在 TSS 紧邻区域排除一段长度（gap），把扫描限定在更上游的调控区，避开 TATA box / Inr 这类几乎所有基因共用的核心启动子元件：
-
-![启动子扫描有无 gap 对比](docs/figures/promoter-gap-comparison-cn.svg)
+![带与不带间隔的启动子扫描](docs/figures/promoter-gap-comparison-cn.svg)
 
 <a id="cn-8"></a>
 

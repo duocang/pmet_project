@@ -41,7 +41,7 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     "Required PMET binary is missing",
     "targets Linux/",
     # User input has no overlap with the index — covers all three
-    # workflow variants: pair_only.sh, promoter.sh, intervals.sh.
+    # workflow variants: pair.sh, promoter.sh, intervals.sh.
     "the input list match",
     # File presence checks (gene file, fimohits dir, etc.). Also covers
     # promoters_pre's "Index dir not found" and missing precomputed files.

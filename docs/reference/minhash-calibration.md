@@ -140,7 +140,7 @@ The data does not justify any auto-enabled positive default on CIS-BP2:
 
 The flag, sketch, and dummy-output bookkeeping stay (cost is negligible at load time) so power users who tolerate FN can flip `PMET_MINHASH_MIN=N` on their own hardware. Smaller libraries (< 500 motifs) ship with `m = 0` for a different reason: even at full N²/2 they run in seconds, so the marginal FN risk is also not worth taking.
 
-The workflows source [`scripts/lib/minhash.sh`](../../scripts/lib/minhash.sh). Three env vars (highest priority first):
+The workflows source [`scripts/workflows/common.sh`](../../scripts/workflows/common.sh). Three env vars (highest priority first):
 
 | Variable | Default | Effect |
 |---|---|---|
@@ -316,7 +316,7 @@ BH 漂移是对的、不是 bug：BH 把所有 p 降序排名，dummy 行（`pva
 
 flag、sketch、dummy 输出簿记都保留（加载时开销可忽略），让能容忍 FN 的 power user 自己在自己硬件上拨 `PMET_MINHASH_MIN=N`。小库（< 500 motif）默认 `m = 0` 是另一个理由：满 N²/2 都是秒级跑完，FN 风险也没必要冒。
 
-workflow 通过 [`scripts/lib/minhash.sh`](../../scripts/lib/minhash.sh) 解析。三个 env var（优先级从高到低）：
+workflow 通过 [`scripts/workflows/common.sh`](../../scripts/workflows/common.sh) 解析。三个 env var（优先级从高到低）：
 
 | 变量 | 默认 | 效果 |
 |---|---|---|

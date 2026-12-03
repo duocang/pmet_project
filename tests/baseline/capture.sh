@@ -83,7 +83,7 @@ done
 # `value[0] != '0'` (see core/pairing/src/main.cpp:184), so `-x 0`
 # selects binomial and any other value flips Poisson on. The retired
 # apps/cli wrapper passed `-x "true"` (Poisson), but every production
-# code path — workflows/pair_only.sh, promoter.sh, intervals.sh, plus
+# code path — workflows/pair.sh, promoter.sh, intervals.sh, plus
 # the modern tests/audit/ harness — runs binomial by default. Pinning
 # baseline to binomial too makes this anchor representative of what
 # the pipeline actually computes. The audit anchor 0af5b936... is the
@@ -123,18 +123,6 @@ fi
 rm -rf "$out_dir"
 echo ""
 
-echo "## section:analysis_smoke"
-if [ -f scripts/setup/00_env_check.sh ]; then
-  if bash scripts/setup/00_env_check.sh >$LOG_DIR/env_check.log 2>&1; then
-    echo "# SMOKE_OK"
-    tail -5 $LOG_DIR/env_check.log | sed 's/^/# /'
-  else
-    echo "# SMOKE_FAIL exit=$?"
-    tail -20 $LOG_DIR/env_check.log | sed 's/^/# /'
-  fi
-else
-  echo "# SMOKE_SKIP scripts/setup/00_env_check.sh not found"
-fi
 echo ""
 
 echo "## section:backend_pytest"

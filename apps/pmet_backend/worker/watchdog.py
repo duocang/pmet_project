@@ -1,7 +1,7 @@
 """Liveness watchdog for PMET tasks.
 
 A task is "alive" while its progress.json is being touched. The PMET
-workflow scripts call emit_progress (scripts/lib/progress.sh) at every
+workflow scripts call emit_progress (scripts/workflows/common.sh) at every
 stage boundary; a task that hasn't emitted progress for
 LIVENESS_TIMEOUT_SEC seconds is treated as stuck — the bash subprocess
 is process-tree-killed and the task is marked failed.
@@ -23,7 +23,7 @@ Tunables (env, with defaults from config.py):
 
 Per-stage granularity: stage boundaries get an `emit_progress` from each
 workflow script. Inside the homotypic FIMO stage,
-`scripts/lib/fimo_monitor.sh` runs a per-motif poller that refreshes
+`scripts/workflows/common.sh` runs a per-motif poller that refreshes
 progress.json each time the fimohits/ file count grows — only on real
 progress, never as a blind heartbeat, so a wedged FIMO still trips this
 watchdog. The pair-test loop is not yet polled at the inner level; on

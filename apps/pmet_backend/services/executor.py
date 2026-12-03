@@ -17,7 +17,7 @@ class PMETExecutor:
     # Paths are relative to PROJECT_ROOT. All three modes run merged
     # audience-agnostic workflows at scripts/workflows/.
     SCRIPT_MAP = {
-        "promoters_pre": "scripts/workflows/pair_only.sh",
+        "promoters_pre": "scripts/workflows/pair.sh",
         "promoters": "scripts/workflows/promoter.sh",
         "intervals": "scripts/workflows/intervals.sh",
     }
@@ -145,7 +145,7 @@ class PMETExecutor:
             pid_file.parent.mkdir(parents=True, exist_ok=True)
 
         # Tell the workflow scripts where to drop progress.json. They source
-        # scripts/lib/progress.sh which reads PROGRESS_FILE; if unset, the
+        # scripts/workflows/common.sh which reads PROGRESS_FILE; if unset, the
         # emit_progress calls are no-ops (CLI runs).
         env = os.environ.copy()
         if task_id:
@@ -153,7 +153,7 @@ class PMETExecutor:
 
         # Admin-configurable MinHash threshold (see deploy/configure/
         # admin_settings.json). When set, this overrides the container
-        # env / hardcoded default that scripts/lib/minhash.sh would
+        # env / hardcoded default that scripts/workflows/common.sh would
         # otherwise see. Unset / None falls back to the env value, so
         # docker-compose remains the source of truth in default deploys.
         if config.MINHASH_THRESHOLD is not None and config.MINHASH_THRESHOLD > 0:
@@ -236,8 +236,6 @@ class PMETExecutor:
         """Build command for promoters_pre mode (pre-computed index)"""
         index_dir = meta.get("premade_index", "")
         genes_file = meta.get("genes_file", "")
-        email = meta["email"]
-        result_link = meta.get("result_link", "")
         task_id = meta["task_id"]
         _, pair_dir = self._task_dirs(task_id)
 
@@ -245,11 +243,9 @@ class PMETExecutor:
             str(script_path),
             "-d", str(index_dir),
             "-g", str(genes_file),
-            "-i", str(meta.get("ic_threshold", 24)),
+            "-c", str(meta.get("ic_threshold", 24)),
             "-t", str(config.NCPU),
             "-o", str(pair_dir),
-            "-e", email,
-            "-l", result_link,
         ]
 
     def _build_promoters_cmd(self, meta: dict, script_path: Path) -> list:
@@ -265,7 +261,6 @@ class PMETExecutor:
 
         return [
             str(script_path),
-            "-r", str(config.PMET_SCRIPTS_DIR),
             "-i", "gene_id=",
             "-o", str(index_dir),
             "-n", str(meta.get("promoter_num", 5000)),
@@ -278,11 +273,9 @@ class PMETExecutor:
             "-c", str(meta.get("ic_threshold", 24)),
             "-x", str(pair_dir),
             "-g", str(genes_file),
-            "-e", meta["email"],
-            "-l", meta.get("result_link", ""),
-            str(fasta_file),
-            str(gff3_file),
-            str(meme_file),
+            "-s", str(fasta_file),
+            "-a", str(gff3_file),
+            "-m", str(meme_file),
         ]
 
     def _build_intervals_cmd(self, meta: dict, script_path: Path) -> list:
@@ -296,7 +289,6 @@ class PMETExecutor:
 
         return [
             str(script_path),
-            "-r", str(config.PMET_SCRIPTS_DIR),
             "-o", str(index_dir),
             "-n", str(meta.get("promoter_num", 5000)),
             "-k", str(meta.get("max_match", 5)),
@@ -305,8 +297,6 @@ class PMETExecutor:
             "-x", str(pair_dir),
             "-g", str(genes_file),
             "-c", str(meta.get("ic_threshold", 24)),
-            "-e", meta["email"],
-            "-l", meta.get("result_link", ""),
-            str(fasta_file),
-            str(meme_file),
+            "-s", str(fasta_file),
+            "-m", str(meme_file),
         ]

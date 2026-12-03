@@ -56,7 +56,7 @@ docs/
 │   ├── promoter.md                scripts/workflows/promoter.sh
 │   ├── intervals.md               scripts/workflows/intervals.sh
 │   ├── elements.md                scripts/workflows/elements.sh
-│   └── pair_only.md               scripts/workflows/pair_only.sh
+│   └── pair_only.md               scripts/workflows/pair.sh
 ├── reference/                  performance studies and test coverage
 │   ├── minhash-calibration.md
 │   ├── runtime-reference.md
@@ -166,7 +166,7 @@ docs/
 │   ├── promoter.md                scripts/workflows/promoter.sh
 │   ├── intervals.md               scripts/workflows/intervals.sh
 │   ├── elements.md                scripts/workflows/elements.sh
-│   └── pair_only.md               scripts/workflows/pair_only.sh
+│   └── pair_only.md               scripts/workflows/pair.sh
 ├── reference/                  性能调研与测试覆盖
 │   ├── minhash-calibration.md
 │   ├── runtime-reference.md

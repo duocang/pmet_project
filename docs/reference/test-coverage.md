@@ -35,7 +35,7 @@ One test file per fixed bug, locking the fix in. Current cases:
 - Watchdog staleness rule (15 min no `progress.json` update → mark failed)
 - `list_tasks` pagination (page boundaries, total count, sort order)
 - Heatmap dimension cap (R refuses huge matrices; cap before passing in)
-- MinHash workflow resolver (`PMET_MINHASH_MIN` / `PMET_MINHASH_THRESHOLD` / `PMET_MINHASH_DEFAULT` precedence — see [scripts/lib/minhash.sh](../../scripts/lib/minhash.sh))
+- MinHash workflow resolver (`PMET_MINHASH_MIN` / `PMET_MINHASH_THRESHOLD` / `PMET_MINHASH_DEFAULT` precedence — see [scripts/workflows/common.sh](../../scripts/workflows/common.sh))
 - Frontend store-action invariants (no double-submit, locale persistence, task-list shape)
 
 Frontend tsx test auto-skips if `apps/pmet_frontend/node_modules` is absent (don't fail CI on missing JS deps when only Python/bash changed).
@@ -110,7 +110,7 @@ C/C++ 引擎下 ~96 个 unit case：
 - Watchdog staleness 规则（`progress.json` 15 分钟没更新 → 标 failed）
 - `list_tasks` 分页（页边界、总数、排序）
 - Heatmap 尺寸 cap（R 不接巨型矩阵；传进去之前限大小）
-- MinHash workflow 解析器（`PMET_MINHASH_MIN` / `PMET_MINHASH_THRESHOLD` / `PMET_MINHASH_DEFAULT` 优先级，见 [scripts/lib/minhash.sh](../../scripts/lib/minhash.sh)）
+- MinHash workflow 解析器（`PMET_MINHASH_MIN` / `PMET_MINHASH_THRESHOLD` / `PMET_MINHASH_DEFAULT` 优先级，见 [scripts/workflows/common.sh](../../scripts/workflows/common.sh)）
 - 前端 store 动作不变量（防双提交、locale 持久化、任务列表 shape）
 
 前端 tsx 测试在缺 `apps/pmet_frontend/node_modules` 时自动跳过（只改 Python/bash 时别让 CI 因为 JS 依赖没装而红）。

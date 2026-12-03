@@ -137,7 +137,7 @@ The anchors currently committed:
 
 ## 6. Cross-file invariants (independent of the script's own validator)
 
-Three of the four workflows (promoter, intervals, elements) call `scripts/checks/check_homotypic_contract.py` themselves at the end of indexing. The audit ALSO runs an in-process equivalent — see `lib.contract_invariant_checks(index_dir)` — so a future change that skips or weakens the script-side validator still surfaces as audit FAIL rows. The three checks emitted:
+Three of the four workflows (promoter, intervals, elements) call `scripts/indexing/check_homotypic_contract.py` themselves at the end of indexing. The audit ALSO runs an in-process equivalent — see `lib.contract_invariant_checks(index_dir)` — so a future change that skips or weakens the script-side validator still surfaces as audit FAIL rows. The three checks emitted:
 
   - binomial_thresholds.txt motifs == IC.txt motifs
   - binomial_thresholds.txt motifs == fimohits/ basenames
@@ -158,7 +158,6 @@ For pair_only the input index is `data/demos/promoters/pairing/demo`, which inte
 
 ## 8. What's NOT audited here
 
-- `scripts/bench/05_promoter_gap.sh` and the perf benchmarks (`01_perf_cpu`, `02_perf_params`) — these are research/perf scripts with one or two known callers; adding them to the audit is mechanical but low-priority.
 - `apps/cli/scripts/*` (the lower-level `run_indexing.sh` / `run_pairing.sh` etc) — already covered by `tests/baseline/` which hashes their outputs against an anchor.
 - `tests/unit/test_api_smoke.py` — a standalone 5-stage smoke (imports / TaskCreate / StorageService / PMETExecutor / app load), run with `python tests/unit/test_api_smoke.py` on the host or `cd deploy && make test` inside the backend image. Not pytest.
 
@@ -298,7 +297,7 @@ audit 的目的是**给人看的、可 review 的叙事**——讲每个 workflo
 
 ## 6. 跨文件不变量（独立于脚本自带的 validator）
 
-四个 workflow 中三个（promoter、intervals、elements）在 indexing 末尾自己调 `scripts/checks/check_homotypic_contract.py`。audit **也**在自己进程里跑等价检查 —— 见 `lib.contract_invariant_checks(index_dir)` —— 这样未来谁削弱或跳过脚本侧 validator，audit FAIL 行依然会暴露出来。 emit 的三条 check：
+四个 workflow 中三个（promoter、intervals、elements）在 indexing 末尾自己调 `scripts/indexing/check_homotypic_contract.py`。audit **也**在自己进程里跑等价检查 —— 见 `lib.contract_invariant_checks(index_dir)` —— 这样未来谁削弱或跳过脚本侧 validator，audit FAIL 行依然会暴露出来。 emit 的三条 check：
 
   - binomial_thresholds.txt 的 motif == IC.txt 的 motif
   - binomial_thresholds.txt 的 motif == fimohits/ 的 basename
@@ -319,6 +318,5 @@ pair_only 的输入索引是 `data/demos/promoters/pairing/demo`，故意只带 
 
 ## 8. 这里不审计什么
 
-- `scripts/bench/05_promoter_gap.sh` 和 perf benchmark （`01_perf_cpu`、`02_perf_params`）—— 研究/性能脚本，已知调用方就一两个；加进 audit 是机械活，优先级低。
 - `apps/cli/scripts/*`（底层 `run_indexing.sh` / `run_pairing.sh` 等） —— 已经被 `tests/baseline/` 覆盖（对 anchor 哈希它们的输出）。
 - `tests/unit/test_api_smoke.py` —— 独立的 5 stage smoke （imports / TaskCreate / StorageService / PMETExecutor / app load）， host 跑 `python tests/unit/test_api_smoke.py`，或在后端镜像里 `cd deploy && make test`。不是 pytest。

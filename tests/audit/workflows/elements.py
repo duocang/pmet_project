@@ -48,9 +48,7 @@ TASK_ANCHORS = {
 
 
 def run(repo_root: Path, runs_dir: Path) -> dict:
-    # elements.sh embeds strategy + element in its OWN output path
-    # (results/cli/elements_<strategy>_<element>/) so we can't redirect it
-    # via -o; just delete + let the script create.
+    # The script's default output path; removed first so nothing stale counts.
     canonical_dir = repo_root / "results" / "cli" / "elements_longest_five_prime_UTR"
     if canonical_dir.exists():
         import shutil
@@ -59,13 +57,13 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
     log_path = runs_dir / "run.log"
     cmd = [
         "bash", "scripts/workflows/elements.sh",
-        "-s", "longest",
+        "-S", "longest",
         "-e", "5UTR",
         "-t", "4",
     ]
     rc = run_workflow(cmd, repo_root, log_path)
 
-    homo = canonical_dir / "01_homotypic"
+    homo = canonical_dir / "indexing"
     fimohits = homo / "fimohits"
     binomial = homo / "binomial_thresholds.txt"
     ic = homo / "IC.txt"
@@ -73,13 +71,13 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
     promoter_lengths = homo / "promoter_lengths.txt"
 
     # gather per-task heterotypic outputs
-    het_dirs = sorted([p for p in canonical_dir.glob("02_heterotypic_*") if p.is_dir()])
+    het_dirs = sorted([p for p in (canonical_dir / "pairing").glob("*") if p.is_dir()])
 
     task_results = {}  # task name -> (lines, sha)
     motif_outputs_present = 0
     total_het_lines = 0
     for d in het_dirs:
-        task = d.name.removeprefix("02_heterotypic_")
+        task = d.name
         mo = d / "motif_output.txt"
         if mo.exists():
             n = linecount(mo)
@@ -120,7 +118,7 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
                 motif_output=mo,
                 universe=universe,
                 binomial_thresholds=binomial,
-                workflow_label=f"the elements audit (task `{d.name.removeprefix('02_heterotypic_')}`)",
+                workflow_label=f"the elements audit (task `{d.name}`)",
             )
             break
 
@@ -139,7 +137,7 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
         "motif_outputs_present": motif_outputs_present,
         "total_het_lines": total_het_lines,
         "task_table": task_table,
-        "command_displayed": " ".join(cmd),
+        "command_displayed": " ".join(cmd).replace(f"{repo_root}/", ""),
         "worked_example": worked,
         "_index_dir": homo,
         "_task_results": task_results,
@@ -228,13 +226,13 @@ def checks(data: dict) -> list[Check]:
                 f"per-task anchor: {task}", anchor[:16] + "…", sha[:16] + "…"))
 
     # Tasks that were anchored but disappeared from the output entirely
-    # (no 02_heterotypic_<task> dir) — surface as a separate FAIL.
+    # (no pairing/<task> dir) — surface as a separate FAIL.
     missing_anchored = [t for t in TASK_ANCHORS
                         if t not in data["_task_results"]]
     for task in missing_anchored:
         base.append(Check.failing(
             f"per-task anchor: {task}", "task ran",
-            "no 02_heterotypic dir",
+            "no pairing dir",
             note="anchored task didn't even start — gene list missing or "
                  "early script failure"))
 

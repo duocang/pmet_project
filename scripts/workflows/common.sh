@@ -1,0 +1,160 @@
+# shellcheck shell=bash
+# Shared by the workflows in this directory. Source it from the repo root.
+
+log()       { printf '%s\n' "$*"; }
+die()       { printf 'error: %s\n' "$*" >&2; exit 1; }
+need_file() { [[ -s $1 ]] || die "${2:-file} missing or empty: $1"; }
+need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || die "required tool not found: $c"; done; }
+need_bin()  { local b; for b in "$@"; do [[ -x build/$b ]] || die "build/$b not found — run 'make build'"; done; }
+
+# "Yes" or "No" from the usual spellings; anything else is an error.
+yes_no() {
+    case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
+        yes|y|true) printf 'Yes' ;;
+        no|n|false) printf 'No' ;;
+        *) die "expected Yes or No, got '$1'" ;;
+    esac
+}
+
+# A GFF3 that says "1" against a FASTA that says "Chr1" would index nothing
+# while every later step appears to succeed.
+check_chromosomes() {  # <genome.fa> <annotation.gff3>
+    local gff fasta
+    gff=$(awk -F'\t' '!/^#/ && NF>=9 {print $1; exit}' "$2")
+    fasta=$(awk '/^>/ {sub(/^>/, ""); print $1; exit}' "$1")
+    [[ "$gff" == "$fasta" ]] || die "chromosome name mismatch: GFF3 uses '$gff', FASTA uses '$fasta'"
+}
+
+# ---- progress -----------------------------------------------------------------
+# The web worker sets PROGRESS_FILE; the page polls it and the liveness
+# watchdog treats a file that stops changing as a stuck task. No-op in the CLI.
+
+emit_progress() {  # <stage> <index> <total> <label>
+    [[ -z "${PROGRESS_FILE:-}" ]] && return 0
+    local tmp="${PROGRESS_FILE}.tmp.$$"
+    printf '{\n  "stage": "%s",\n  "stage_index": %s,\n  "total_stages": %s,\n  "label": "%s",\n  "updated_at": "%s"\n}\n' \
+        "$1" "$2" "$3" "$4" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$tmp" && mv -f "$tmp" "$PROGRESS_FILE"
+}
+
+clear_progress() {
+    [[ -z "${PROGRESS_FILE:-}" ]] || rm -f "${PROGRESS_FILE:?}"
+}
+
+stage() {  # <stage> <index> <total> <label>
+    log "[$2/$3] $4"
+    emit_progress "$@"
+}
+
+# While FIMO scans, report one step per finished motif. The file is only
+# rewritten when the count grows, so a wedged scan still trips the watchdog.
+start_fimo_monitor() {  # <fimohits_dir> <motifs> <stage> <index> <total> <label>
+    local dir=$1 motifs=$2 parent=$$
+    if [[ -z "${PROGRESS_FILE:-}" ]] || (( motifs <= 0 )); then echo 0; return 0; fi
+    # Redirect before backgrounding, or $(start_fimo_monitor ...) never returns.
+    (
+        last=-1
+        while sleep "${PMET_FIMO_MONITOR_POLL_SEC:-30}"; do
+            kill -0 "$parent" 2>/dev/null || exit 0
+            n=0
+            [[ -d $dir ]] && n=$(find "$dir" -maxdepth 1 -type f 2>/dev/null | wc -l | tr -d ' ')
+            if [[ $n != "$last" ]]; then
+                emit_progress "$3" "$4" "$5" "$6 — $n/$motifs motifs"
+                last=$n
+            fi
+        done
+    ) </dev/null >/dev/null 2>&1 &
+    echo $!
+}
+
+stop_fimo_monitor() {  # <pid>; 0 or empty is a no-op
+    [[ -z "${1:-}" || $1 == 0 ]] && return 0
+    kill "$1" 2>/dev/null || true
+    wait "$1" 2>/dev/null || true
+}
+
+count_motifs() {  # <meme_file>
+    if [[ -f $1 ]]; then grep -c '^MOTIF' "$1" || true; else echo 0; fi
+}
+
+# ---- pairing ------------------------------------------------------------------
+
+# MinHash prefilter value for pairing_parallel -m. Off unless asked for: see
+# docs/reference/minhash-calibration.md.
+#   PMET_MINHASH_MIN=N        use N
+#   PMET_MINHASH_DEFAULT=N    use N once the library reaches
+#   PMET_MINHASH_THRESHOLD=N  motifs (default 500)
+resolve_minhash_min() {  # <fimohits_dir>
+    if [[ -n "${PMET_MINHASH_MIN:-}" ]]; then printf '%s' "$PMET_MINHASH_MIN"; return; fi
+    local n=0
+    [[ -d $1 ]] && n=$(find "$1" -maxdepth 1 -type f | wc -l | tr -d ' ')
+    if (( n > 0 && n >= ${PMET_MINHASH_THRESHOLD:-500} )); then
+        printf '%s' "${PMET_MINHASH_DEFAULT:-0}"
+    else
+        printf '0'
+    fi
+}
+
+# Split a gene list into rows naming an indexed gene (any column, exact match)
+# and the rest. Accepts "gene" and "cluster<TAB>gene" lists.
+filter_genes() {  # <genes> <universe> <used_out> <missing_out>
+    : > "$3"; : > "$4"
+    awk -v used="$3" -v missing="$4" '
+        { sub(/\r$/, "") }
+        NR == FNR { known[$1] = 1; next }
+        NF { for (i = 1; i <= NF; i++) if ($i in known) { print > used; next }
+             print > missing }
+    ' "$2" "$1"
+}
+
+has_indexed_gene() {  # <genes> <universe>
+    awk '{ sub(/\r$/, "") }
+         NR == FNR { known[$1] = 1; next }
+         { for (i = 1; i <= NF; i++) if ($i in known) found = 1 }
+         END { exit !found }' "$2" "$1"
+}
+
+# Pair a gene list against a homotypic index: writes motif_output.txt,
+# genes_used_PMET.txt, genes_not_found.txt and pmet.log.
+run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
+    local index=$1 genes=$2 out=$3 f
+    for f in universe.txt promoter_lengths.txt binomial_thresholds.txt IC.txt; do
+        need_file "$index/$f" "index file"
+    done
+    [[ -d $index/fimohits ]] || die "index has no fimohits/: $index"
+    need_file "$genes" "gene list"
+    need_bin pairing_parallel
+    mkdir -p "${out:?}"
+    rm -f "${out:?}"/temp*.txt
+    filter_genes "$genes" "$index/universe.txt" "$out/genes_used_PMET.txt" "$out/genes_not_found.txt"
+    [[ -s $out/genes_used_PMET.txt ]] || die "no gene in $genes is in the index universe"
+
+    build/pairing_parallel \
+        -d "$index" -g "$out/genes_used_PMET.txt" -i "$4" \
+        -p promoter_lengths.txt -b binomial_thresholds.txt -c IC.txt -f fimohits \
+        -o "$out" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log"
+
+    local shards=("$out"/temp*.txt)
+    [[ -f ${shards[0]} ]] || die "pairing_parallel wrote no results (see $out/pmet.log)"
+    cat "${shards[@]}" > "$out/motif_output.txt"
+    rm -f "${out:?}"/temp*.txt
+}
+
+# ---- results ------------------------------------------------------------------
+
+# Plots are derived: a failure here never fails the run.
+draw_heatmaps() {  # <motif_output.txt> <plot_dir>
+    if ! python3 -c "import matplotlib, pandas" >/dev/null 2>&1; then
+        log "matplotlib / pandas not installed: no heatmaps"
+    elif ! python3 scripts/plotting/heatmaps.py "$1" "$2"; then
+        log "heatmap rendering failed; motif_output.txt is unaffected"
+    fi
+}
+
+# Plots, then run.json: what was run, on which inputs, and what came out.
+# The last line printed is the result summary.
+finish_pairing() {  # <workflow> <index_dir> <pairing_dir> [key=value | input:key=path ...]
+    local workflow=$1 index=$2 out=$3
+    shift 3
+    draw_heatmaps "$out/motif_output.txt" "$out/plot"
+    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" "$@"
+}

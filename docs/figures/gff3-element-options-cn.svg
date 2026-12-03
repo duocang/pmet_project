@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 490" role="img" aria-labelledby="gff3cn-title gff3cn-desc" lang="zh-CN" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif">
   <title id="gff3cn-title">elements.sh -e 选项与索引到的基因区段对照</title>
-  <desc id="gff3cn-desc">以单个基因为参照（启动子、5'UTR、CDS×3 外显子、3'UTR、TSS、TTS），逐行列出 -e 5UTR / 3UTR / CDS / exon / mRNA 五种选项各自索引到的区间：5UTR 仅五端 UTR，3UTR 仅三端 UTR，CDS 每个编码外显子一段，exon 含 UTR 部分的整外显子，mRNA 以 -m Yes 或 -m No 决定是否含内含子。底部注：启动子区域由 promoter.sh 推断而非 elements.sh；-s longest / -s merged 决定多 isoform 处理策略。</desc>
+  <desc id="gff3cn-desc">以单个基因为参照（启动子、5'UTR、CDS×3 外显子、3'UTR、TSS、TTS），逐行列出 -e 5UTR / 3UTR / CDS / exon / mRNA 五种选项各自索引到的区间：5UTR 仅五端 UTR，3UTR 仅三端 UTR，CDS 每个编码外显子一段，exon 含 UTR 部分的整外显子，mRNA 以 -m Yes 或 -m No 决定是否含内含子。底部注：启动子区域由 promoter.sh 推断而非 elements.sh；-S longest / -S merged 决定多 isoform 处理策略。</desc>
   <defs>
     <pattern id="hatch-cn" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="6" stroke="#b7791f" stroke-width="1.5"/>
@@ -142,6 +142,6 @@
     <tspan font-weight="700" fill="#0f172a">注：</tspan>启动子区域不属于 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">elements.sh</tspan> — 由 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">promoter.sh</tspan> 在 TSS 上游推断（GFF3 无原生类型）。
   </text>
   <text x="40" y="471" font-size="10" fill="#475569">
-    <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-s longest</tspan> 先按基因压成单 isoform；<tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-s merged</tspan> 把所有 isoform 的 fragment 取并集。
+    <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-S longest</tspan> 先按基因压成单 isoform；<tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-S merged</tspan> 把所有 isoform 的 fragment 取并集。
   </text>
 </svg>

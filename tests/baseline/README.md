@@ -88,7 +88,6 @@ Safe to re-run any time. Each section is wrapped in a fallback block, so a missi
 | `core_demo_indexing_existing_outputs` | `results/cli/demo/fimo_official/*` if present | leftover from a previous demo run, optional |
 | `core_demo_run_indexing_fused` | output of `apps/cli/scripts/run_indexing.sh -v fused` against `data/demos/promoters/indexing/demo` | runs the script |
 | `core_demo_run_pairing` | output of `apps/cli/scripts/run_pairing.sh` against `data/demos/promoters/pairing/demo` | runs the script |
-| `analysis_smoke` | tail of `scripts/setup/00_env_check.sh` (with fallback to legacy `pmet_analysis_pipeline/scripts/00_requirements.sh`) | tool-presence check |
 | `backend_pytest` | exit status of `python tests/unit/test_api_smoke.py` (with fallback to legacy `pmet_shiny_app/pmet_backend/test_api_smoke.py`) | 5-stage smoke |
 
 The `*_existing_outputs` and the two `legacy/*` fallback paths are holdovers from the pre-monorepo layout; they're guarded with `[ -f ... ]` checks and silently skipped on a fresh clone.
@@ -196,7 +195,6 @@ b5a8ee82b9078787…  ./fused/fimohits/CCA1.bin
 | `core_demo_indexing_existing_outputs` | `results/cli/demo/fimo_official/*`（若存在） | 上次 demo 跑剩的，可选 |
 | `core_demo_run_indexing_fused` | `apps/cli/scripts/run_indexing.sh -v fused` 跑 `data/demos/promoters/indexing/demo` 的输出 | 当场跑脚本 |
 | `core_demo_run_pairing` | `apps/cli/scripts/run_pairing.sh` 跑 `data/demos/promoters/pairing/demo` 的输出 | 当场跑脚本 |
-| `analysis_smoke` | `scripts/setup/00_env_check.sh` 的尾部输出（fallback 到老路径 `pmet_analysis_pipeline/scripts/00_requirements.sh`） | 工具存在性检查 |
 | `backend_pytest` | `python tests/unit/test_api_smoke.py` 的退出状态（fallback 到老 `pmet_shiny_app/pmet_backend/test_api_smoke.py`） | 5 stage smoke |
 
 `*_existing_outputs` 与两个 `legacy/*` fallback 路径都是 monorepo 之前的遗留；都用 `[ -f ... ]` 包了，全新 clone 上会静默跳过。

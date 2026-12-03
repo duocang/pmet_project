@@ -8,7 +8,7 @@
 # Usage:
 #   bash tests/integration/scripts/run_ic_sweep.sh
 #   IC_VALUES="2 4 6 8 10" bash tests/integration/scripts/run_ic_sweep.sh
-#   HOMOTYPIC=results/cli/promoter/01_homotypic \
+#   HOMOTYPIC=results/cli/promoter/indexing \
 #       GENE_LIST=data/genes/my_other_list.txt \
 #       OUT_BASE=results/cli/pair_only/exp_2026q2 \
 #       JOBS=2 \
@@ -16,7 +16,7 @@
 #
 # Environment variables (all optional):
 #   IC_VALUES   space-separated list of IC thresholds (default: "2 4 6 8")
-#   HOMOTYPIC   homotypic index dir (default: results/cli/promoter/01_homotypic)
+#   HOMOTYPIC   homotypic index dir (default: results/cli/promoter/indexing)
 #   GENE_LIST   gene list (default: data/genes/genes_cell_type_treatment.txt)
 #   OUT_BASE    base output dir (default: results/cli/pair_only/sweep_$(date +%Y%m%d_%H%M%S))
 #   THREADS     pairing_parallel threads per run (default: 4)
@@ -42,7 +42,7 @@ repo_root=$(cd -- "$(dirname "$0")/../../.." && pwd)
 cd "$repo_root"
 
 ic_values=${IC_VALUES:-"2 4 6 8"}
-homotypic=${HOMOTYPIC:-results/cli/promoter/01_homotypic}
+homotypic=${HOMOTYPIC:-results/cli/promoter/indexing}
 gene_list=${GENE_LIST:-data/genes/genes_cell_type_treatment.txt}
 out_base=${OUT_BASE:-results/cli/pair_only/sweep_$(date +%Y%m%d_%H%M%S)}
 threads=${THREADS:-4}
@@ -80,11 +80,11 @@ run_one_ic() {
     local t0=$SECONDS
     local rc=0
     rm -rf "$out_dir"
-    bash scripts/workflows/pair_only.sh \
+    bash scripts/workflows/pair.sh \
         -d "$homotypic" \
         -g "$gene_list" \
         -o "$out_dir" \
-        -i "$ic" \
+        -c "$ic" \
         -t "$threads" \
         > "$stdout" 2> "$stderr" || rc=$?
     local elapsed=$((SECONDS - t0))

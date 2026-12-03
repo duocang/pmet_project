@@ -708,8 +708,8 @@ function SubmitPageContent() {
     -a my_annot.gff3 \\
     -m my_motifs.meme \\
     -g my_clusters.txt \\
-    -o results/cli/myrun/01_homotypic \\
-    -x results/cli/myrun/02_heterotypic`}</code>
+    -o results/cli/myrun/indexing \\
+    -x results/cli/myrun/pairing`}</code>
                 </pre>
               </div>
               <div>
@@ -719,8 +719,8 @@ function SubmitPageContent() {
     -s my_intervals.fa \\
     -m my_motifs.meme \\
     -g my_peaks.txt \\
-    -o results/cli/myrun/01_indexing \\
-    -x results/cli/myrun/02_pairing`}</code>
+    -o results/cli/myrun/indexing \\
+    -x results/cli/myrun/pairing`}</code>
                 </pre>
               </div>
             </div>

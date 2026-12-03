@@ -137,8 +137,8 @@ Same `make test-unit` track; different runtimes.
 
 | File | Pins |
 |---|---|
-| [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/lib/fimo_monitor.sh` per-motif progress poller — emits heartbeat lines, handles missing files cleanly |
-| [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/lib/minhash.sh::resolve_minhash_min` — the policy that picks the `-m` flag value (env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + motif-count threshold > off); **9 cases** |
+| [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/workflows/common.sh` per-motif progress poller — emits heartbeat lines, handles missing files cleanly |
+| [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/workflows/common.sh::resolve_minhash_min` — the policy that picks the `-m` flag value (env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + motif-count threshold > off); **9 cases** |
 | [`test_heatmap.py`](unit/test_heatmap.py) | `scripts/plotting/` — selection matches recorded references; figure size capped; views render |
 
 ### Frontend unit — `apps/pmet_frontend/tests/test_*.ts`
@@ -187,7 +187,7 @@ Run by `make test-e2e`. Self-skips when `PMET_E2E_ADMIN_TOKEN` is absent.
 
 | Workflow module | Replays | Resulting doc |
 |---|---|---|
-| [`workflows/pair_only.py`](audit/workflows/pair_only.py) | `scripts/workflows/pair_only.sh` against the bundled demo index (~15 s) | [`docs/workflows/pair_only.md`](../docs/workflows/pair_only.md) |
+| [`workflows/pair_only.py`](audit/workflows/pair_only.py) | `scripts/workflows/pair.sh` against the bundled demo index (~15 s) | [`docs/workflows/pair_only.md`](../docs/workflows/pair_only.md) |
 | [`workflows/intervals.py`](audit/workflows/intervals.py) | `scripts/workflows/intervals.sh` against the bundled demo intervals fixture (~16 s) | [`docs/workflows/intervals.md`](../docs/workflows/intervals.md) |
 | [`workflows/promoter.py`](audit/workflows/promoter.py) | `scripts/workflows/promoter.sh` against TAIR10 + Franco-Zorrilla 2014 + a real heat-stress gene cluster (~2 min) | [`docs/workflows/promoter.md`](../docs/workflows/promoter.md) |
 | [`workflows/elements.py`](audit/workflows/elements.py) | `scripts/workflows/elements.sh` across all five `-e` options on TAIR10 (~5 min) | [`docs/workflows/elements.md`](../docs/workflows/elements.md) |
@@ -350,8 +350,8 @@ results/tests/
 
 | 文件 | 钉住什么 |
 |---|---|
-| [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/lib/fimo_monitor.sh` 的 per-motif 进度 poller —— 打 heartbeat、缺文件不崩 |
-| [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/lib/minhash.sh::resolve_minhash_min` —— 决定 `-m` flag 值的策略（env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + 阈值 > off）；**9 case** |
+| [`test_fimo_monitor.sh`](unit/test_fimo_monitor.sh) | `scripts/workflows/common.sh` 的 per-motif 进度 poller —— 打 heartbeat、缺文件不崩 |
+| [`test_minhash_resolver.sh`](unit/test_minhash_resolver.sh) | `scripts/workflows/common.sh::resolve_minhash_min` —— 决定 `-m` flag 值的策略（env `PMET_MINHASH_MIN` > `PMET_MINHASH_DEFAULT` + 阈值 > off）；**9 case** |
 | [`test_heatmap.py`](unit/test_heatmap.py) | `scripts/plotting/` —— motif 选择对照参考结果、画布尺寸上限、各视图能生成 |
 
 ### 前端单测 —— `apps/pmet_frontend/tests/test_*.ts`
@@ -400,7 +400,7 @@ results/tests/
 
 | Workflow 模块 | replay 什么 | 渲染到 |
 |---|---|---|
-| [`workflows/pair_only.py`](audit/workflows/pair_only.py) | `scripts/workflows/pair_only.sh` 跑自带 demo 索引（~15 秒） | [`docs/workflows/pair_only.md`](../docs/workflows/pair_only.md) |
+| [`workflows/pair_only.py`](audit/workflows/pair_only.py) | `scripts/workflows/pair.sh` 跑自带 demo 索引（~15 秒） | [`docs/workflows/pair_only.md`](../docs/workflows/pair_only.md) |
 | [`workflows/intervals.py`](audit/workflows/intervals.py) | `scripts/workflows/intervals.sh` 跑自带 demo intervals fixture（~16 秒） | [`docs/workflows/intervals.md`](../docs/workflows/intervals.md) |
 | [`workflows/promoter.py`](audit/workflows/promoter.py) | `scripts/workflows/promoter.sh` 跑 TAIR10 + Franco-Zorrilla 2014 + 真实热胁迫 gene cluster（~2 分钟） | [`docs/workflows/promoter.md`](../docs/workflows/promoter.md) |
 | [`workflows/elements.py`](audit/workflows/elements.py) | `scripts/workflows/elements.sh` 跑 TAIR10 上 5 个 `-e` 选项（~5 分钟） | [`docs/workflows/elements.md`](../docs/workflows/elements.md) |

@@ -4,7 +4,7 @@
 
 <<RUN_HEADER>>
 
-**Source:** [`scripts/workflows/pair_only.sh`](../../scripts/workflows/pair_only.sh)
+**Source:** [`scripts/workflows/pair.sh`](../../scripts/workflows/pair.sh)
 &nbsp;&nbsp;**Used by:** CLI re-runs · web `promoters_pre` mode (`apps/pmet_backend/services/executor.py` SCRIPT_MAP)
 
 ---
@@ -27,7 +27,7 @@ Skip the expensive **homotypic indexing** stage and run only the **heterotypic**
 
 1. **Re-pair the same index against a different gene list / IC threshold.** Indexing TAIR10 with the Franco-Zorrilla 113-motif set takes ~2 minutes wall and dominates the cost; `pairing_parallel` against an already-indexed universe finishes in seconds. Iterating on the gene list (e.g. trying different cluster definitions) means re-pairing only.
 
-2. **Web "Pre-computed Promoters" mode.** The species/motif-database indexes are built offline once (16 GB on disk for `data/precomputed_indexes/`) and shipped to the server; user submissions only carry a gene list plus parameters. The backend dispatches that submission to this same `pair_only.sh` (see `apps/pmet_backend/services/executor.py`).
+2. **Web "Pre-computed Promoters" mode.** The species/motif-database indexes are built offline once (16 GB on disk for `data/precomputed_indexes/`) and shipped to the server; user submissions only carry a gene list plus parameters. The backend dispatches that submission to this same `pair.sh` (see `apps/pmet_backend/services/executor.py`).
 
 <a id="en-2"></a>
 
@@ -103,7 +103,7 @@ python3 tests/audit/generate.py pair_only
 
 1. **同一份索引换基因列表 / IC 阈值重新配对。** TAIR10 + Franco-Zorrilla 113 motif 集 indexing wall ~2 分钟，是 cost 主导；对已索引的 universe 跑 `pairing_parallel` 是秒级。迭代基因列表（如试不同 cluster 定义）只意味着重新 pairing。
 
-2. **Web "预计算启动子" 模式。** species / motif-database 索引离线一次性建好（`data/precomputed_indexes/` ~16 GB 上盘）发到服务器；用户提交只带一份基因列表加参数。后端把这些提交派给同一份 `pair_only.sh`（见 `apps/pmet_backend/services/executor.py`）。
+2. **Web "预计算启动子" 模式。** species / motif-database 索引离线一次性建好（`data/precomputed_indexes/` ~16 GB 上盘）发到服务器；用户提交只带一份基因列表加参数。后端把这些提交派给同一份 `pair.sh`（见 `apps/pmet_backend/services/executor.py`）。
 
 <a id="cn-2"></a>
 

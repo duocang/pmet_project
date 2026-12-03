@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-The exact files indexing must produce so pairing can consume them. This is the source-of-truth schema; [`scripts/checks/check_homotypic_contract.py`](../../scripts/checks/check_homotypic_contract.py) enforces it. Any refactor that touches the indexing stage must keep this contract intact.
+The exact files indexing must produce so pairing can consume them. This is the source-of-truth schema; [`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) enforces it. Any refactor that touches the indexing stage must keep this contract intact.
 
 ---
 
@@ -33,7 +33,7 @@ The pairing binary (`build/pairing_parallel`) assumes a fixed shape: five files 
 Codifying the contract here gives three concrete things:
 
 1. **A target** for any new indexer (`indexing_fimo_fused`, `index_fimo_batched`, anything someone writes next year) to satisfy. As long as the new indexer produces this shape, any existing pairing binary can consume its output.
-2. **A fail-fast validator**: [`scripts/checks/check_homotypic_contract.py`](../../scripts/checks/check_homotypic_contract.py) runs at the end of every indexing pipeline and crashes immediately if the shape is wrong — rather than passing a bad index downstream and waiting for pairing to misbehave.
+2. **A fail-fast validator**: [`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) runs at the end of every indexing pipeline and crashes immediately if the shape is wrong — rather than passing a bad index downstream and waiting for pairing to misbehave.
 3. **A reference** for downstream consumers (the Python audit code, anyone reading an index manually with `head` / `awk`).
 
 The contract is **flat**: only the five top-level files + `fimohits/` are part of it. Pipelines may write other intermediate files (`memefiles/`, `genome_stripped.fa`, etc.) but **nothing outside the producing pipeline may rely on them** — they're scratch and could disappear in a refactor without warning.
@@ -112,7 +112,7 @@ These hold across the contract and are checked by the Python validator:
 To run the validator manually on any homotypic directory:
 
 ```bash
-python3 scripts/checks/check_homotypic_contract.py path/to/homotypic_output/
+python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 ```
 
 **Needs** — `python3` only (standard library). The directory should already exist with the five files + `fimohits/`.
@@ -164,7 +164,7 @@ pairing 二进制（`build/pairing_parallel`）假定一个固定形态：顶层
 把契约写在这里能给三样具体东西：
 
 1. **一个目标**：任何新写的 indexer（`indexing_fimo_fused`、`index_fimo_batched`、明年某人新写的）都按这份形态产出，现有任何 pairing 二进制都能消费。
-2. **一份 fail-fast validator**：[`scripts/checks/check_homotypic_contract.py`](../../scripts/checks/check_homotypic_contract.py) 在每条 indexing pipeline 末尾跑一次，形态不对立刻挂 —— 而不是把坏索引传到下游、等 pairing 出怪事。
+2. **一份 fail-fast validator**：[`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) 在每条 indexing pipeline 末尾跑一次，形态不对立刻挂 —— 而不是把坏索引传到下游、等 pairing 出怪事。
 3. **一份参考**：给下游消费者（Python 审计代码、用 `head` / `awk` 手翻索引的人）。
 
 契约是**扁平**的：只有那 5 个顶层文件 + `fimohits/` 算契约的一部分。Pipeline 写其它中间文件（`memefiles/`、`genome_stripped.fa` 等）随意，但**写它们的那条 pipeline 之外，谁都不能依赖** —— 那些是 scratch，下次重构可能不打招呼就消失。
@@ -243,7 +243,7 @@ $homotypic_output/
 手动对任意 homotypic 目录跑 validator：
 
 ```bash
-python3 scripts/checks/check_homotypic_contract.py path/to/homotypic_output/
+python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 ```
 
 **需要** —— 仅 `python3`（标准库）。目录里必须已经有那 5 个文件和 `fimohits/`。

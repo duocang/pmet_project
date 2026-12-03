@@ -1,294 +1,329 @@
-#!/bin/bash
-# ==============================================================================
-# elements — PMET on a chosen genomic element (UTR / CDS / mRNA / exon)
-# ==============================================================================
-# Per-element homotypic indexing (delegated to cli/_pmet_index_element.sh)
-# followed by heterotypic motif-pair enrichment + heatmaps for every gene
-# task under data/genes/.
+#!/usr/bin/env bash
+# Motif-pair enrichment on a genomic element (mRNA, exon, CDS or UTR).
 #
-# Two isoform-aggregation strategies (-s):
-#   longest : per gene, pick the single isoform whose total element length
-#             is greatest and keep every fragment of that isoform.
-#             For -e mRNA the chosen isoform's UTRs are subtracted to leave
-#             CDS-spanning fragments (controlled inside _pmet_index_element).
-#   merged  : per gene, take the union of all isoforms' element intervals
-#             (overlapping intervals merged into a single non-redundant set).
-#             No isoform specificity, no UTR subtraction.
-#
-# Merged from cli/06_elements_longest.sh + 07_elements_merged.sh + the
-# previous _common.sh (which only those two wrappers source'd).
-# ==============================================================================
-
+# Isoforms of a gene are combined by one of two strategies:
+#   longest  the isoform with the greatest total element length, all fragments
+#   merged   the union of every isoform's intervals
 set -euo pipefail
-
-script_dir=$(cd -- "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
-cd "$script_dir"
-
-source scripts/lib/print_colors.sh
-source scripts/lib/timer.sh
-
-# ==================== Helpers / defaults ====================
+cd "$(dirname "${BASH_SOURCE[0]}")/../.."
+source scripts/workflows/common.sh
 
 usage() {
-    cat >&2 <<'EOF'
-USAGE: elements.sh [-s longest|merged] [-e <element>] [options]
+    cat <<'EOF'
+Usage: elements.sh [options]
 
-Strategy + element (interactive prompt if either is omitted):
-  -s <strategy>  isoform aggregation: longest | merged
-  -e <element>   one of: 3UTR | 5UTR | mRNA | CDS | exon
-                 (also accepts the GFF3 names: three_prime_UTR, five_prime_UTR)
-
-Optional:
-  -m <Yes|No>    only meaningful with `-s longest -e mRNA` — keep the full
-                 mRNA span (Yes) or subtract that isoform's UTRs to leave
-                 CDS-spanning fragments (No, default). Three biologically
-                 distinct mRNA modes from -e mRNA + this flag:
-                   -e mRNA -m Yes  : full mRNA (UTRs + CDS, single span)
-                   -e mRNA -m No   : mRNA minus UTRs (CDS, but as one span
-                                     per isoform — different from -e CDS,
-                                     which gives per-CDS-fragment intervals)
-                   -e CDS / exon   : per-fragment intervals (no aggregation)
-                 Ignored for any other -e or -s merged.
-  -t <threads>   threads (default: 8)
-  -d <yes|no>    delete intermediate files in the homotypic stage
-                 (default: longest=no, merged=yes — historical baselines)
-  -h             show this help
-
-Output:
-  results/cli/elements_<strategy>_<element>/
-    01_homotypic/                pmet index for the element
-    02_heterotypic_<task>/       per-task pairing_parallel output
-    03_plot_<task>/              per-task heatmaps
-
-Gene tasks are looped over all data/genes/*.txt files.
+  -e <elem>   mRNA | exon | CDS | 3UTR | 5UTR          [mRNA]
+  -S <name>   isoform strategy: longest | merged       [longest]
+  -U          longest + mRNA only: keep the UTRs (default subtracts them)
+  -s <file>   genome FASTA              [data/reference/TAIR10.fasta]
+  -a <file>   GFF3 annotation           [data/reference/TAIR10.gff3]
+  -m <file>   MEME motif library        [data/motifs/Franco-Zorrilla_et_al_2014.meme]
+  -g <file>   gene list; repeatable     [every data/genes/*.txt]
+  -k <int>    max hits per sequence     [5]
+  -n <int>    sequences kept per motif  [5000]
+  -f <num>    FIMO p-value threshold    [0.05]
+  -c <int>    information content threshold  [4]
+  -t <int>    threads                   [4]
+  -o <dir>    output root               [results/cli/elements_<strategy>_<element>]
+  -K          keep intermediate files
+  -h          help
 EOF
 }
 
-strategy=
-genomic_element=
-mrna_full=
-threads=8
-delete_temp=
-
-while getopts ":s:e:m:t:d:h" opt; do
-    case $opt in
-        s) strategy=$OPTARG ;;
-        e) genomic_element=$OPTARG ;;
-        m) mrna_full=$OPTARG ;;
-        t) threads=$OPTARG ;;
-        d) delete_temp=$OPTARG ;;
-        h) usage; exit 0 ;;
-        \?) echo "Invalid option: -$OPTARG" >&2; usage; exit 1 ;;
-        :)  echo "Option -$OPTARG requires an argument." >&2; usage; exit 1 ;;
-    esac
-done
-
-# Interactive fallback for missing -s.
-if [[ -z $strategy ]]; then
-    echo -e "Select isoform-aggregation strategy:\n    1. longest (per gene, longest isoform)\n    2. merged  (per gene, union across isoforms)"
-    read -p "Enter your choice (1/2): " strat_choice
-    case $strat_choice in
-        1) strategy=longest ;;
-        2) strategy=merged ;;
-        *) echo "Invalid choice." >&2; exit 1 ;;
-    esac
-fi
-
-case $strategy in
-    longest|merged) ;;
-    *) echo "Invalid -s '$strategy' (must be longest|merged)" >&2; exit 1 ;;
-esac
-
-# Map element shorthand + apply the GFF3-id-key convention each one uses.
-# (mRNA uses ID=transcript:; everything else uses Parent=transcript:.)
-declare gff3id=
-case $genomic_element in
-    "")  ;;  # unset, prompt below
-    3UTR|three_prime_UTR) genomic_element=three_prime_UTR; gff3id='Parent=transcript:' ;;
-    5UTR|five_prime_UTR)  genomic_element=five_prime_UTR;  gff3id='Parent=transcript:' ;;
-    mRNA)                 gff3id='ID=transcript:' ;;
-    CDS)                  gff3id='Parent=transcript:' ;;
-    exon)                 gff3id='Parent=transcript:' ;;
-    *) echo "Invalid -e '$genomic_element' (must be 3UTR|5UTR|mRNA|CDS|exon)" >&2; exit 1 ;;
-esac
-
-if [[ -z $genomic_element ]]; then
-    echo -e "Select the genomic element:\n    1. 3' UTR\n    2. 5' UTR\n    3. mRNA\n    4. CDS\n    5. Exon"
-    read -p "Enter your choice (1/2/3/4/5): " elem_choice
-    case $elem_choice in
-        1) genomic_element=three_prime_UTR; gff3id='Parent=transcript:' ;;
-        2) genomic_element=five_prime_UTR;  gff3id='Parent=transcript:' ;;
-        3) genomic_element=mRNA;            gff3id='ID=transcript:' ;;
-        4) genomic_element=CDS;             gff3id='Parent=transcript:' ;;
-        5) genomic_element=exon;            gff3id='Parent=transcript:' ;;
-        *) echo "Invalid choice." >&2; exit 1 ;;
-    esac
-fi
-
-# -m / mrna_full handling.
-#   - Default No (the pre-merge 06_elements_longest.sh historical default).
-#   - Validate Yes/No.
-#   - Warn if the user passed -m with a strategy/element where it has no
-#     effect — silently accepting it would mask a real misuse.
-if [[ -z $mrna_full ]]; then
-    mrna_full=No
-fi
-case $mrna_full in
-    Yes|yes|Y|y|true)  mrna_full=Yes ;;
-    No|no|N|n|false)   mrna_full=No  ;;
-    *) echo "Invalid -m '$mrna_full' (must be Yes|No)" >&2; exit 1 ;;
-esac
-if [[ "$strategy" != "longest" || "$genomic_element" != "mRNA" ]] \
-   && [[ "$mrna_full" == "Yes" ]]; then
-    echo "Warning: -m only takes effect with -s longest -e mRNA; ignoring." >&2
-    mrna_full=No
-fi
-
-# Default delete-intermediates differs between strategies (historical
-# baselines from when 06/07 were separate wrappers — preserved here).
-if [[ -z $delete_temp ]]; then
-    case $strategy in
-        longest) delete_temp=no ;;
-        merged)  delete_temp=yes ;;
-    esac
-fi
-
-print_fluorescent_yellow "Strategy:        $strategy"
-print_fluorescent_yellow "Genomic element: $genomic_element ($gff3id)"
-if [[ "$strategy" == "longest" && "$genomic_element" == "mRNA" ]]; then
-    print_fluorescent_yellow "mRNA full span:  $mrna_full"
-fi
-print_fluorescent_yellow "Threads:         $threads"
-print_fluorescent_yellow "Delete temps:    $delete_temp"
-
-# ==================== Pin the canonical Franco-Zorrilla / TAIR10 inputs ====================
-
+element=mRNA strategy=longest mrnaFull=No
 genome=data/reference/TAIR10.fasta
 anno=data/reference/TAIR10.gff3
 meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
-fetch_script=scripts/setup/fetch_reference.sh
+gene_lists=() maxk=5 topn=5000 fimo=0.05 ic=4 threads=4 root= keep=
 
-if [[ ! -s "$genome" || ! -s "$anno" ]]; then
-    print_fluorescent_yellow "Downloading genome and annotation...\n"
-    bash "$fetch_script"
-else
-    print_green "Genome and annotation are ready!"
+while getopts ':e:S:Us:a:m:g:k:n:f:c:t:o:Kh' opt; do
+    case $opt in
+        e) element=$OPTARG ;; S) strategy=$OPTARG ;; U) mrnaFull=Yes ;;
+        s) genome=$OPTARG ;; a) anno=$OPTARG ;; m) meme=$OPTARG ;; g) gene_lists+=("$OPTARG") ;;
+        k) maxk=$OPTARG ;; n) topn=$OPTARG ;; f) fimo=$OPTARG ;; c) ic=$OPTARG ;;
+        t) threads=$OPTARG ;; o) root=$OPTARG ;; K) keep=1 ;;
+        h) usage; exit 0 ;;
+        *) usage >&2; die "bad option -$OPTARG" ;;
+    esac
+done
+shift $((OPTIND - 1))
+(( $# == 0 )) || die "unexpected argument: $1"
+
+case $strategy in longest|merged) ;; *) die "-S must be longest or merged" ;; esac
+gff3id='Parent=transcript:'
+case $element in
+    mRNA) gff3id='ID=transcript:' ;;
+    exon|CDS|three_prime_UTR|five_prime_UTR) ;;
+    3UTR) element=three_prime_UTR ;;
+    5UTR) element=five_prime_UTR ;;
+    *) die "-e must be mRNA, exon, CDS, 3UTR or 5UTR" ;;
+esac
+[[ $mrnaFull == No || ( $strategy == longest && $element == mRNA ) ]] || die "-U needs -S longest -e mRNA"
+(( ${#gene_lists[@]} )) || gene_lists=(data/genes/*.txt)
+
+if [[ ! -s $genome || ! -s $anno ]] && [[ $genome == data/reference/TAIR10.fasta ]]; then
+    bash scripts/fetch_data.sh --reference
+fi
+need_file "$genome" genome
+need_file "$anno" annotation
+need_file "$meme" "motif library"
+for f in "${gene_lists[@]}"; do need_file "$f" "gene list"; done
+need_cmd bedtools fasta-get-markov python3
+need_bin indexing_fimo_fused pairing_parallel
+check_chromosomes "$genome" "$anno"
+
+root=${root:-results/cli/elements_${strategy}_${element}}
+index=${root:?}/indexing
+rm -rf "${root:?}"
+mkdir -p "$index"
+universefile=$index/universe.txt
+bedfile=$index/${element}.bed
+
+stage homotypic 1 2 "Homotypic indexing ($strategy $element)"
+
+# -------------------------------------------------------------------------------------------
+# 1. Parse GFF3 into a BED table in a single pass (common).
+#    Output columns: chrom, start(0-based), end, transcript_id, 1, strand.
+#    GFF3 is 1-based closed; BED is 0-based half-open: BED_start = GFF3_start - 1.
+#    Filters: feature type == $element, start < end, attribute key present.
+awk -F'\t' -v OFS='\t' -v elem="$element" -v key="$gff3id" '
+    /^#/ { next }
+    $3 == elem && $4 < $5 {
+        n = split($9, attrs, ";")
+        for (i = 1; i <= n; i++) {
+            if (substr(attrs[i], 1, length(key)) == key) {
+                print $1, $4-1, $5, substr(attrs[i], length(key)+1), 1, $7
+                next
+            }
+        }
+    }
+' "$anno" > "$bedfile"
+
+if [ ! -s "$bedfile" ]; then
+    die "no ${element} rows with attribute '${gff3id}' in $anno"
 fi
 
-# Chromosome naming preflight (saves 30+ minutes of "succeeded but empty"
-# downstream work when GFF3 uses '1' against a FASTA using 'Chr1').
-gff3_chr=$(awk -F'\t' '!/^#/ && NF>=9 {print $1; exit}' "$anno")
-fasta_chr=$(grep '^>' "$genome" | head -1 | sed 's/^>//' | awk '{print $1}')
-if [[ "$gff3_chr" != "$fasta_chr" ]]; then
-    print_red "Chromosome name mismatch: GFF3='$gff3_chr' but FASTA='$fasta_chr'."
-    exit 1
-fi
 
-# ==================== Output layout ====================
+# -------------------------------------------------------------------------------------------
+# 2. Isoform-aggregation strategy. Both branches leave $bedfile holding
+#    gene-id-labelled rows (column 4), possibly multiple per gene.
+if [ "$strategy" = "longest" ]; then
 
-res_dir=results/cli/elements_${strategy}_${genomic_element}
-homotypic_output=$res_dir/01_homotypic
-het_output_base=$res_dir/02_heterotypic
-plot_output_base=$res_dir/03_plot
+    # 2a. Per gene, pick the transcript with the greatest total element length.
+    #     For multi-fragment elements (exon/CDS/UTR) we must sum per transcript
+    #     BEFORE comparing across isoforms, otherwise we would keep only the
+    #     single longest fragment.
+    awk -F'\t' '
+    {
+        tid = $4
+        gid = tid; sub(/\..*/, "", gid)
+        sum[tid] += $3 - $2
+        gene[tid] = gid
+    }
+    END {
+        for (t in sum) {
+            g = gene[t]
+            if (!(g in bestSum) || sum[t] > bestSum[g]) {
+                bestSum[g] = sum[t]; bestTid[g] = t
+            }
+        }
+        for (g in bestTid) print bestTid[g]
+    }' "$bedfile" > "$index/chosen_transcripts.txt"
 
-mkdir -p "$homotypic_output"
+    # 2b. Keep every row of a chosen transcript, relabel column 4 with the gene
+    #     id. For mRNA this is one row per gene; for sub-elements it is all
+    #     fragments of the chosen isoform.
+    awk -F'\t' -v OFS='\t' '
+        NR==FNR { chosen[$1] = 1; next }
+        ($4 in chosen) {
+            gid = $4; sub(/\..*/, "", gid); $4 = gid
+            print
+        }
+    ' "$index/chosen_transcripts.txt" "$bedfile" \
+        | sort -k4,4 -k2,2n > "$bedfile.tmp"
+    mv "$bedfile.tmp" "$bedfile"
 
-# ==================== Indexing parameters (canonical defaults) ====================
+    # 2c. (mRNA + mrnaFull=No only) Subtract the SAME chosen transcripts'
+    #     UTRs from the mRNA intervals — using chosen_transcripts.txt
+    #     guarantees we only remove UTRs belonging to the kept isoform.
+    if [ "$element" = "mRNA" ] && [ "$mrnaFull" = "No" ]; then
+        for item in three_prime_UTR five_prime_UTR; do
+            awk -F'\t' -v OFS='\t' -v elem="$item" -v key="Parent=transcript:" '
+                /^#/ { next }
+                $3 == elem && $4 < $5 {
+                    n = split($9, attrs, ";")
+                    for (i = 1; i <= n; i++) {
+                        if (substr(attrs[i], 1, length(key)) == key) {
+                            print $1, $4-1, $5, substr(attrs[i], length(key)+1), 1, $7
+                            next
+                        }
+                    }
+                }
+            ' "$anno" \
+            | awk -F'\t' -v OFS='\t' '
+                NR==FNR { chosen[$1] = 1; next }
+                ($4 in chosen) { gid = $4; sub(/\..*/, "", gid); $4 = gid; print }
+            ' "$index/chosen_transcripts.txt" - \
+            > "$index/${item}.bed"
+        done
 
-toolDir=scripts
-HOMOTYPIC=$toolDir/indexing/_pmet_index_element.sh
-HETEROTYPIC=build/pairing_parallel
-
-overlap=NoOverlap
-utr=Yes
-topn=5000
-maxk=5
-length=1000
-fimothresh=0.05
-icthresh=4
-
-# Fresh checkouts have these as 0644; pmet_index_element.sh aborts with
-# Permission denied without an explicit +x.
-chmod a+x "$HOMOTYPIC" "$HETEROTYPIC"
-
-# ==================== [1/2] Homotypic indexing ====================
-
-print_green "\n[1/2] Homotypic indexing..."
-start_time=$SECONDS
-
-$HOMOTYPIC                  \
-    -r "$toolDir"           \
-    -o "$homotypic_output"  \
-    -s "$strategy"          \
-    -e "$genomic_element"   \
-    -m "$mrna_full"         \
-    -i "$gff3id"            \
-    -k "$maxk"              \
-    -n "$topn"              \
-    -p "$length"            \
-    -v "$overlap"           \
-    -u "$utr"               \
-    -f "$fimothresh"        \
-    -t "$threads"           \
-    -d "$delete_temp"       \
-    "$genome" "$anno" "$meme"
-
-# ==================== [2/2] Heterotypic + heatmaps, per gene task ====================
-
-print_green "\n[2/2] Heterotypic search per gene task in data/genes/"
-shopt -s nullglob
-gene_files=(data/genes/*.txt)
-shopt -u nullglob
-if (( ${#gene_files[@]} == 0 )); then
-    print_red "No gene lists found under data/genes/*.txt — nothing to pair."
-    exit 1
-fi
-
-for gene_input_file in "${gene_files[@]}"; do
-    task=$(basename "$gene_input_file" .txt)
-    heterotypic_output=${het_output_base}_${task}
-    plot_output=${plot_output_base}_${task}
-    mkdir -p "$heterotypic_output" "$plot_output"
-
-    print_green "\n  ── task: $task"
-
-    # Filter genes to those in the homotypic universe (pairing_parallel rejects unknowns).
-    grep -Ff "$homotypic_output/universe.txt" "$gene_input_file" \
-        > "$heterotypic_output/new_genes_temp.txt" || true
-
-    if [[ ! -s "$heterotypic_output/new_genes_temp.txt" ]]; then
-        print_orange "    skipping — no genes from $task overlap the $genomic_element universe"
-        rm -f "$heterotypic_output/new_genes_temp.txt"
-        continue
+        cp "$bedfile" "$index/with_overlapping.bed"
+        bedtools subtract -a "$bedfile"                   -b "$index/three_prime_UTR.bed" > "$index/tmp.bed"
+        bedtools subtract -a "$index/tmp.bed" -b "$index/five_prime_UTR.bed"  > "$bedfile.tmp"
+        rm -f "$index/tmp.bed"
+        mv "$bedfile.tmp" "$bedfile"
     fi
 
-    "$HETEROTYPIC" \
-        -d .                                              \
-        -g "$heterotypic_output/new_genes_temp.txt"       \
-        -i "$icthresh"                                    \
-        -p "$homotypic_output/promoter_lengths.txt"       \
-        -b "$homotypic_output/binomial_thresholds.txt"    \
-        -c "$homotypic_output/IC.txt"                     \
-        -f "$homotypic_output/fimohits"                   \
-        -o "$heterotypic_output"                          \
-        -t "$threads" > "$heterotypic_output/pmet.log"
+    rm -f "$index/chosen_transcripts.txt"
 
-    rm -f "$heterotypic_output/new_genes_temp.txt"
-    # Aggregate idempotently: stage to a tmp, drop any pairing_parallel temp*.txt
-    # shards, then move into place. A naive cat over *.txt would fold an old
-    # motif_output.txt back in on a re-run.
-    rm -f "$heterotypic_output/motif_output.txt"
-    concat_tmp=$(mktemp)
-    cat "$heterotypic_output"/*.txt > "$concat_tmp"
-    rm -f "$heterotypic_output"/temp*.txt
-    mv "$concat_tmp" "$heterotypic_output/motif_output.txt"
+else
+    # Strategy: merged. Drop the .N transcript suffix so all isoforms of a gene
+    # share a key, sort by gene + chrom + start, then sweep once emitting one
+    # row per maximal contiguous run. Book-ended intervals (end == next.start)
+    # are merged — they describe the same continuous stretch of physical DNA
+    # split into two annotation rows by alternative splicing or annotation
+    # convention; a TF binding site that spans the boundary should still be
+    # detected. Matches `bedtools merge` default semantics.
+    awk -F'\t' -v OFS='\t' '{ sub(/\..*/, "", $4); print }' "$bedfile" \
+        | sort -k4,4 -k1,1 -k2,2n \
+        | awk -F'\t' -v OFS='\t' '
+            function flush() { if (g != "") print chrom, s, e, g, ".", strand }
+            {
+                if ($4 != g || $1 != chrom || $2 > e) {
+                    flush()
+                    chrom = $1; s = $2; e = $3; g = $4; strand = $6
+                } else if ($3 > e) {
+                    e = $3
+                }
+            }
+            END { flush() }
+        ' > "$bedfile.tmp"
+    mv "$bedfile.tmp" "$bedfile"
+fi
 
-    print_elapsed_time $start_time
-    print_green "    done: $task"
 
-    source scripts/lib/heatmaps.sh
-    draw_heatmaps "$heterotypic_output/motif_output.txt" "$plot_output"
+# -------------------------------------------------------------------------------------------
+# 3. Tag multi-interval genes with __GENE__N so FIMO treats each interval as
+#    a distinct sequence; drop intervals <30bp (below typical TF motif widths
+#    and too short to stabilise a local background). Idempotent when every
+#    gene has a single row.
+awk -F'\t' -v OFS='\t' '
+    { n = ++seen[$4]; if (n > 1) $4 = "__" $4 "__" n; print }
+' "$bedfile" \
+    | awk -F'\t' '$3 - $2 >= 30' \
+    | sort -k4,4 > "$bedfile.tmp"
+mv "$bedfile.tmp" "$bedfile"
+
+
+# -------------------------------------------------------------------------------------------
+# 4. universe.txt — unique gene ids (strip the __N fragment suffix).
+#    promoter_lengths.txt — length keyed by the FIMO sequence id (per interval),
+#    because FIMO's --topn is a per-sequence budget.
+awk -F'\t' '{ id = $4; sub(/^__/, "", id); sub(/__[0-9]+$/, "", id); print id }' \
+    "$bedfile" | sort -u > "$universefile"
+awk -F'\t' -v OFS='\t' '{ print $4, $3 - $2 }' "$bedfile" > "$index/promoter_lengths.txt"
+
+
+# -------------------------------------------------------------------------------------------
+# 5. Unwrap multi-line FASTA, then extract sequences with strand awareness.
+#    bedtools -s reverse-complements negative-strand intervals.
+#    bedtools -name + -s appends "(+)" or "(-)" and "::chrom:start-end" to the
+#    header; strip both for clean FIMO input.
+awk '/^>/ { if (NR != 1) print ""; print; next } { printf "%s", $0 } END { print "" }' \
+    "$genome" > "$index/genome_stripped.fa"
+
+bedtools getfasta \
+    -fi  "$index/genome_stripped.fa" \
+    -bed "$bedfile" \
+    -name \
+    -s \
+    | sed -e 's/([+-])::.*//' -e 's/::.*//' > "$index/promoter.fa"
+
+dup_ids=$(grep '^>' "$index/promoter.fa" | sort | uniq -d)
+if [ -n "$dup_ids" ]; then
+    die "duplicate FASTA ids after fragment tagging: $(head -3 <<<"$dup_ids" | tr '\n' ' ')"
+fi
+
+
+# -------------------------------------------------------------------------------------------
+# 6. Zero-order Markov background from the promoter set itself, so FIMO
+#    P-values are calibrated against the local composition of the scanned
+#    sequences.
+fasta-get-markov "$index/promoter.fa" > "$index/promoter.bg"
+
+
+# -------------------------------------------------------------------------------------------
+# 7. IC per motif (reads combined MEME directly; rows in deterministic
+#    MEME-file order, motif IDs upper-cased so they line up with what
+#    indexing_fimo_fused writes into binomial_thresholds.txt at step 8).
+python3 "scripts/indexing/calculate_ic_from_meme.py" \
+    "$meme" \
+    "$index/IC.txt"
+
+
+# -------------------------------------------------------------------------------------------
+# 8. Run FIMO + PMET indexing as a single fused step.
+#    Replaces the previous two-step flow (split MEME into batches ->
+#    GNU parallel + per-batch fimo --topn/--topk -> separate pmet indexer)
+#    that depended on PMET-patched fimo flags absent from upstream MEME.
+#    indexing_fimo_fused has internal OpenMP motif batching + writes
+#    binomial_thresholds.txt at $index and per-motif binary
+#    fimohits/*.bin (PMETBN01 format). Same call shape as
+#    scripts/workflows/{intervals,promoter}.sh.
+nummotifs=$(count_motifs "$meme")
+mkdir -p "$index/fimohits"
+OMP_NUM_THREADS=$threads build/indexing_fimo_fused \
+    --no-qvalue --text --verbosity 1 --thresh "$fimo" --topn "$topn" --topk "$maxk" \
+    --bgfile "$index/promoter.bg" --oc "$index" \
+    "$meme" "$index/promoter.fa" "$index/promoter_lengths.txt"
+
+
+# -------------------------------------------------------------------------------------------
+# 9. Collapse per-interval results back to gene level:
+#    - promoter_lengths: sum interval lengths per gene (text, awk).
+#    - fimohits/*.bin: strip __GENE__N -> GENE in the sequence name pool,
+#      group by gene, keep top $maxk hits per gene by ascending p-value,
+#      filter against the motif's binomial threshold. Done in Python because
+#      indexing_fimo_fused emits PMETBN01 binary that needs proper parsing
+#      (length-prefixed records, name-pool offsets) — sed/awk on bytes
+#      would corrupt the file.
+#    Idempotent when each gene has a single interval.
+awk -F'\t' '{
+    sub(/^__/, "", $1); sub(/__[0-9]+$/, "", $1)
+    sum[$1] += $2
+}
+END { for (g in sum) print g "\t" sum[g] }' \
+    "$index/promoter_lengths.txt" \
+    > "$index/promoter_lengths.tmp"
+mv "$index/promoter_lengths.tmp" "$index/promoter_lengths.txt"
+
+python3 "scripts/indexing/collapse_element_fimohits.py" \
+    "$index" "$maxk"
+
+
+if [[ -z $keep ]]; then
+    rm -f "${bedfile:?}" "${index:?}/five_prime_UTR.bed" "${index:?}/three_prime_UTR.bed" \
+        "${index:?}/with_overlapping.bed" "${index:?}/genome_stripped.fa" \
+        "${index:?}/genome_stripped.fa.fai" "${index:?}/promoter.bg" "${index:?}/promoter.fa"
+fi
+found=$(find "$index/fimohits" -maxdepth 1 -type f -name '*.bin' | wc -l | tr -d ' ')
+(( found == nummotifs )) || die "$found fimohits files for $nummotifs motifs (a motif may have no hit at -f $fimo)"
+python3 scripts/indexing/check_homotypic_contract.py "$index" || die "index failed validation"
+
+stage heterotypic 2 2 "Heterotypic pairing, ${#gene_lists[@]} gene list(s)"
+for genes in "${gene_lists[@]}"; do
+    task=$(basename "$genes" .txt)
+    out=$root/pairing/$task
+    # A list with no gene carrying this element is skipped, not an error.
+    if ! has_indexed_gene "$genes" "$universefile"; then
+        log "$task: no gene in the $element index, skipped"
+        continue
+    fi
+    run_pairing "$index" "$genes" "$out" "$ic" "$threads"
+    summary=$(finish_pairing elements "$index" "$out" \
+        element="$element" strategy="$strategy" mrna_keep_utr="$mrnaFull" max_match="$maxk" \
+        sequence_num="$topn" fimo_threshold="$fimo" ic_threshold="$ic" \
+        input:genome="$genome" input:annotation="$anno" input:motifs="$meme" input:genes="$genes")
+    log "$task: $(tail -n 1 <<<"$summary")"
 done
-
-print_green "\nAll tasks done."
-print_elapsed_time $start_time
+clear_progress

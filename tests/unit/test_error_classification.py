@@ -32,7 +32,7 @@ from pmet_backend.worker.tasks.pmet import (  # noqa: E402
 # Real error messages, lifted verbatim from the source files they emit
 # from. If you rename one, this fixture is the canary.
 PERMANENT_FIXTURES = {
-    # scripts/workflows/pair_only.sh:185
+    # scripts/workflows/pair.sh:185
     "no_genes_match_pair_only":
         "ERROR: No genes from the input list match the index universe "
         "(/data/precomputed_indexes/Athaliana/universe.txt)",
@@ -46,10 +46,10 @@ PERMANENT_FIXTURES = {
     # scripts/workflows/*:check_file (gene file, fimohits dir, etc.)
     "missing_or_empty_gene_file":
         "ERROR: gene_file missing or empty",
-    # scripts/workflows/pair_only.sh:142
+    # scripts/workflows/pair.sh:142
     "missing_index_dir":
         "ERROR: Index dir not found: /data/precomputed_indexes/UnknownSpecies",
-    # scripts/workflows/pair_only.sh:149
+    # scripts/workflows/pair.sh:149
     "missing_fimohits_dir":
         "ERROR: Index fimohits/ directory missing: /data/.../UnknownSpecies/fimohits",
     # scripts/workflows/promoter.sh:213

@@ -139,9 +139,9 @@ Exits 0 on every-check pass, non-zero on any mismatch.
 
 ## 8. run_ic_sweep.sh — IC-threshold parameter sweep
 
-**Why it exists.** Once you have a homotypic index built, `pair_only.sh` is fast (~15 s on the demo, longer on TAIR10). This driver runs it across a configurable list of IC thresholds and records each output's SHA-256 + line count + wall time, so you can quickly see how the heterotypic motif-pair set shifts as IC tightens / relaxes — without paying for indexing on every IC.
+**Why it exists.** Once you have a homotypic index built, `pair.sh` is fast (~15 s on the demo, longer on TAIR10). This driver runs it across a configurable list of IC thresholds and records each output's SHA-256 + line count + wall time, so you can quickly see how the heterotypic motif-pair set shifts as IC tightens / relaxes — without paying for indexing on every IC.
 
-**Needs.** A pre-built homotypic index. The default is `results/cli/promoter/01_homotypic` (run `bash scripts/workflows/promoter.sh` first, or run `bash scripts/workflows/indexing_only.sh` to build only the indexing half), but any homotypic dir works — including `data/demos/promoters/pairing/demo` for a quick smoke.
+**Needs.** A pre-built homotypic index. The default is `results/cli/promoter/indexing` (run `bash scripts/workflows/promoter.sh` first, or run `bash scripts/workflows/promoter.sh -I` to build only the indexing half), but any homotypic dir works — including `data/demos/promoters/pairing/demo` for a quick smoke.
 
 **Commands.**
 
@@ -349,9 +349,9 @@ bash tests/integration/scripts/run_strand_realdata.sh
 
 ## 8. run_ic_sweep.sh —— IC 阈值参数 sweep
 
-**为什么有这玩意**：同型索引一旦建好，`pair_only.sh` 就快（demo 上 ~15 秒，TAIR10 上更长一点）。这个 driver 在可配置的 IC 阈值列表上跑它，记录每次输出的 SHA-256 + 行数 + wall time，让你快速看 IC 收紧 / 放松时异型 motif-pair 集合怎么动 —— 不用每次都重建索引。
+**为什么有这玩意**：同型索引一旦建好，`pair.sh` 就快（demo 上 ~15 秒，TAIR10 上更长一点）。这个 driver 在可配置的 IC 阈值列表上跑它，记录每次输出的 SHA-256 + 行数 + wall time，让你快速看 IC 收紧 / 放松时异型 motif-pair 集合怎么动 —— 不用每次都重建索引。
 
-**需要**：一份事先建好的同型索引。默认指向 `results/cli/promoter/01_homotypic`（先 `bash scripts/workflows/promoter.sh`，或 `bash scripts/workflows/indexing_only.sh` 只跑 indexing 半），但任何同型索引目录都行 —— 包括 `data/demos/promoters/pairing/demo` 用作 smoke。
+**需要**：一份事先建好的同型索引。默认指向 `results/cli/promoter/indexing`（先 `bash scripts/workflows/promoter.sh`，或 `bash scripts/workflows/promoter.sh -I` 只跑 indexing 半），但任何同型索引目录都行 —— 包括 `data/demos/promoters/pairing/demo` 用作 smoke。
 
 **命令**：
 

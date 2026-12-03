@@ -1,5 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 950" role="img" aria-labelledby="pipefc-title pipefc-desc" lang="zh-CN" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif">
-  <title id="pipefc-title">_pmet_index_element.sh — 基因组元件 Homotypic 索引流程</title>
+  <title id="pipefc-title">elements.sh — 基因组元件 Homotypic 索引流程</title>
   <desc id="pipefc-desc">从输入（genome.fa、annot.gff3、motifs.meme + -e/-s/-i/-n/-k/-f/-t 参数）开始，依次走 10 步：Step 0 染色体命名一致性检查（FAIL FAST）；Step 1 GFF3→BED 坐标提取（1-based → 0-based）；Step 2 Isoform 聚合（longest 按总元件长度选最长 isoform，或 merged 用 bedtools merge 取并集）；Step 3 fragment 标记 + 过滤 &lt;30bp 区间；Step 4 universe.txt + promoter_lengths.txt；Step 5 bedtools getfasta -s 提取序列；Step 6 fasta-get-markov 背景模型；Step 7 calculate_ic → IC.txt；Step 8 index_fimo_fused 核心步骤（OpenMP 并行扫描全部 motif → 二项阈值 → PMETBN01 binary）；Step 9 collapse 回基因级别（去 __N，p 值升序，top-k）。最终输出：universe.txt、promoter_lengths.txt、IC.txt、binomial_thresholds.txt、fimohits/*.bin，供 pair_parallel 使用。</desc>
   <defs>
     <marker id="arrSlate" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
@@ -15,7 +15,7 @@
 
   <rect x="0" y="0" width="1100" height="950" rx="14" fill="#ffffff"/>
 
-  <text x="550" y="32" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">_pmet_index_element.sh — 基因组元件 Homotypic 索引流程</text>
+  <text x="550" y="32" text-anchor="middle" font-size="20" font-weight="700" fill="#0f172a">elements.sh — 基因组元件 Homotypic 索引流程</text>
 
   <!-- Inputs (azure / mode-intervals) -->
   <g>
@@ -30,7 +30,7 @@
   <!-- Params (slate) -->
   <rect x="790" y="55" width="260" height="40" rx="6" fill="#f1f5f9" stroke="#dbe5e8" stroke-width="1"/>
   <g font-size="9" fill="#475569">
-    <text x="920" y="72" text-anchor="middle">-e element  -s longest|merged  -i gff3id</text>
+    <text x="920" y="72" text-anchor="middle">-e element  -S longest|merged  -i gff3id</text>
     <text x="920" y="86" text-anchor="middle">-n topn  -k maxk  -f thresh  -t threads</text>
   </g>
 

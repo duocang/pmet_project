@@ -103,7 +103,7 @@ test-core: test-pairing test-indexing
 # Regenerate the frontend's view of the API from the backend models.
 api-types:
 	@if [ -x /tmp/pmet_test_venv/bin/python ]; then PY=/tmp/pmet_test_venv/bin/python; else PY=python3; fi; \
-		$$PY scripts/checks/export_openapi.py
+		$$PY scripts/dev/export_openapi.py
 	@cd apps/pmet_frontend && npm run -s gen:api
 
 # CI guard: fails when the committed contract no longer matches the code.
@@ -177,7 +177,7 @@ baseline-update:
 baseline: baseline-check
 
 fetch-data:
-	@bash scripts/setup/fetch_data.sh
+	@bash scripts/fetch_data.sh
 
 clean:
 	@rm -rf $(BUILD)

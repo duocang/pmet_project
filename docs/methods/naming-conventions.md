@@ -16,7 +16,6 @@ Goals: **predictable** (a name should hint at what the file does), **mechanicall
 |---|---|
 | [1. Top-level layout](#en-1) | [6. deploy/configure/ (deploy-time files)](#en-6) |
 | [2. scripts/workflows/](#en-2) | [7. results/](#en-7) |
-| [3. scripts/indexing/, scripts/plotting/, scripts/lib/](#en-3) | [8. docs/](#en-8) |
 | [4. apps/cli/scripts/](#en-4) | [9. Commits](#en-9) |
 | [5. tests/](#en-5) | [10. Grandfathered violations](#en-10) |
 
@@ -50,7 +49,7 @@ scripts/workflows/
 ├── promoter.sh            classic 1 kb upstream of TSS
 ├── intervals.sh           arbitrary FASTA intervals (ATAC peaks etc.)
 ├── elements.sh            5'UTR / 3'UTR / CDS / mRNA / exon
-├── pair_only.sh           re-pair an existing homotypic index
+├── pair.sh           re-pair an existing homotypic index
 └── cli/                   CLI-only / dev / perf scripts (see §4)
 ```
 
@@ -60,7 +59,6 @@ The leading `0X_` numbering used pre-monorepo (`03_promoter.sh`, `06_elements_lo
 
 <a id="en-3"></a>
 
-## 3. scripts/indexing/, scripts/plotting/, scripts/lib/
 
 `scripts/indexing/<verb>_<object>.py` where `<verb>` is one of:
 
@@ -77,7 +75,6 @@ When a script is retired, move it to `scripts/archive/` rather than deleting.
 
 `scripts/plotting/<noun>.py`, e.g. `heatmaps.py`, `selection.py`.
 
-`scripts/lib/<topic>.sh` — small bash helpers sourced by other scripts. `print_colors.sh`, `progress.sh`, `timer.sh`, `minhash.sh`.
 
 No vendored third-party scripts are kept.
 
@@ -100,22 +97,18 @@ apps/cli/
     └── bench/
         ├── calibrate_minhash.sh        MinHash perf sweep
         ├── analyze_minhash_calibration.py
-        ├── pair_only.sh
+        ├── pair.sh
         └── run_bench.sh
 ```
 
-`scripts/bench/` (note the *parallel* path) holds workflow-adjacent scripts that aren't user-facing workflows in their own right:
 
 ```
-scripts/bench/
-├── 00_env_check.sh                 dependency check + TAIR10 download
 ├── 01_perf_cpu.sh                  CPU benchmark (single vs parallel)
 ├── 02_perf_params.sh               sweep promoter length / maxk / topn
 ├── 05_promoter_gap.sh              promoter scan with TSS-proximal gap
-└── _pmet_index_element.sh          private helper sourced by elements.sh
+└── elements.sh          private helper sourced by elements.sh
 ```
 
-The numbering inside `scripts/bench/` matches the historical pipeline numbers (`01–08` were the original monolithic scripts; `01`, `02`, `05` survived as standalone perf/research scripts; `03`/`04`/`06`/`07`/`08` got consolidated into `scripts/workflows/{promoter,intervals,elements,pair_only}.sh`).
 
 <a id="en-5"></a>
 
@@ -214,7 +207,6 @@ These exist in the repo and predate this document. They're not failures; they ge
 |---|---|
 | [1. 顶层目录](#cn-1) | [6. deploy/configure/（部署期文件）](#cn-6) |
 | [2. scripts/workflows/](#cn-2) | [7. results/](#cn-7) |
-| [3. scripts/indexing/、scripts/plotting/、scripts/lib/](#cn-3) | [8. docs/](#cn-8) |
 | [4. apps/cli/scripts/](#cn-4) | [9. Commit](#cn-9) |
 | [5. tests/](#cn-5) | [10. 历史遗留违规](#cn-10) |
 
@@ -248,7 +240,7 @@ scripts/workflows/
 ├── promoter.sh            经典：TSS 上游 1 kb
 ├── intervals.sh           任意 FASTA 区间（ATAC peak 等）
 ├── elements.sh            5'UTR / 3'UTR / CDS / mRNA / exon
-├── pair_only.sh           对已有同型索引重新配对
+├── pair.sh           对已有同型索引重新配对
 └── cli/                   仅 CLI / dev / perf 脚本（见 §4）
 ```
 
@@ -258,7 +250,6 @@ scripts/workflows/
 
 <a id="cn-3"></a>
 
-## 3. scripts/indexing/、scripts/plotting/、scripts/lib/
 
 `scripts/indexing/<verb>_<object>.py`，`<verb>` 是下面之一：
 
@@ -275,7 +266,6 @@ scripts/workflows/
 
 `scripts/plotting/<noun>.py`，如 `heatmaps.py`、`selection.py`。
 
-`scripts/lib/<topic>.sh` —— 被其它脚本 source 的 bash 小工具。`print_colors.sh`、`progress.sh`、`timer.sh`、`minhash.sh`。
 
 仓库不保留第三方厂商脚本。
 
@@ -298,22 +288,18 @@ apps/cli/
     └── bench/
         ├── calibrate_minhash.sh        MinHash perf sweep
         ├── analyze_minhash_calibration.py
-        ├── pair_only.sh
+        ├── pair.sh
         └── run_bench.sh
 ```
 
-`scripts/bench/`（注意是平行路径）放跟 workflow 相邻、但本身不是用户面 workflow 的脚本：
 
 ```
-scripts/bench/
-├── 00_env_check.sh                 依赖检查 + 下载 TAIR10
 ├── 01_perf_cpu.sh                  CPU benchmark（单线程 vs 并行）
 ├── 02_perf_params.sh               sweep 启动子长度 / maxk / topn
 ├── 05_promoter_gap.sh              带 TSS 邻区 gap 的启动子扫描
-└── _pmet_index_element.sh          被 elements.sh source 的私有 helper
+└── elements.sh          被 elements.sh source 的私有 helper
 ```
 
-`scripts/bench/` 里编号沿用历史 pipeline 号（`01–08` 是原本的单体脚本；`01`、`02`、`05` 作为独立 perf/research 留下；`03/04/06/07/08` 合并成了 `scripts/workflows/{promoter,intervals,elements,pair_only}.sh`）。
 
 <a id="cn-5"></a>
 

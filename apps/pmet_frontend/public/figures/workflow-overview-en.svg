@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 770" role="img" aria-labelledby="wfen-title wfen-desc" lang="en" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
   <title id="wfen-title">PMET — four workflows, one shared index schema</title>
-  <desc id="wfen-desc">Top row, four entry points: promoter.sh (promoter mode, web /promoters), intervals.sh (peaks / intervals, web /intervals), elements.sh (GFF3 elements, CLI only), and pair_only.sh (dashed, skips indexing, web /promoters_pre). The first three converge on the central homotypic index — a shared on-disk schema with fimohits/*.bin, binomial_thresholds.txt, IC.txt, universe.txt, promoter_lengths.txt — verified by check_homotypic_contract.py; pair_only.sh reads an existing index from disk. The index plus a user gene list feed the heterotypic pair test (build/pair_parallel, hypergeometric + BH/Bonferroni), producing motif_output.txt (11 columns, sorted by adj_p_BH; plus optional R heatmaps). Footer: the web backend SCRIPT_MAP dispatches submissions to the corresponding .sh.</desc>
+  <desc id="wfen-desc">Top row, four entry points: promoter.sh (promoter mode, web /promoters), intervals.sh (peaks / intervals, web /intervals), elements.sh (GFF3 elements, CLI only), and pair.sh (dashed, skips indexing, web /promoters_pre). The first three converge on the central homotypic index — a shared on-disk schema with fimohits/*.bin, binomial_thresholds.txt, IC.txt, universe.txt, promoter_lengths.txt — verified by check_homotypic_contract.py; pair.sh reads an existing index from disk. The index plus a user gene list feed the heterotypic pair test (build/pair_parallel, hypergeometric + BH/Bonferroni), producing motif_output.txt (11 columns, sorted by adj_p_BH; plus optional R heatmaps). Footer: the web backend SCRIPT_MAP dispatches submissions to the corresponding .sh.</desc>
   <defs>
     <marker id="arrSlate" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
       <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
@@ -88,12 +88,12 @@
     <text x="626" y="245" text-anchor="middle" font-size="9" fill="#8a4cbe">CLI only</text>
   </g>
 
-  <!-- pair_only.sh (mode-pair, dashed = skip-indexing semantic) -->
-  <g aria-label="Entry point 4: pair_only.sh — re-uses an existing index from disk (web /promoters_pre)">
+  <!-- pair.sh (mode-pair, dashed = skip-indexing semantic) -->
+  <g aria-label="Entry point 4: pair.sh — re-uses an existing index from disk (web /promoters_pre)">
     <rect x="819" y="70" width="248" height="190" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1" stroke-dasharray="6,3"/>
     <rect x="819" y="70" width="248" height="32" rx="8" fill="#e2e8f0"/>
     <rect x="819" y="98" width="248" height="2" fill="#64748b"/>
-    <text x="943" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#334155" font-family="ui-monospace, SF Mono, Menlo, monospace">pair_only.sh</text>
+    <text x="943" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#334155" font-family="ui-monospace, SF Mono, Menlo, monospace">pair.sh</text>
     <text x="839" y="120" font-size="10" font-weight="700" fill="#64748b">inputs</text>
     <g font-size="9" fill="#334155">
       <text x="839" y="135">· existing homotypic index</text>

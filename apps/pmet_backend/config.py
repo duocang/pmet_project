@@ -64,9 +64,9 @@ class Config:
         / os.environ.get("PMET_RESULT_DIR_REL", _DEFAULT_RESULT_DIR_REL)
     )
     # Read-only catalog of pre-computed species/motif databases, populated by
-    # scripts/setup/fetch_data.sh. Layout: <species>/<motif_db>/.
+    # scripts/fetch_data.sh. Layout: <species>/<motif_db>/.
     # Top-level: the indexes are reusable scientific resources (CLI's
-    # pair_only.sh can target them too), not web-only. The two JSON sidecars
+    # pair.sh can target them too), not web-only. The two JSON sidecars
     # under data/app/ describe display labels for the submit form.
     PRECOMPUTED_INDEXING_DIR: Path = PROJECT_ROOT / "data" / "precomputed_indexes"
     PRECOMPUTED_INDEXING_METADATA: Path = PROJECT_ROOT / "data" / "app" / "indexing_metadata.json"

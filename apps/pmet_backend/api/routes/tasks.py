@@ -675,7 +675,7 @@ async def list_tasks(
             response_model_exclude_none=True)
 async def get_task_progress(task_id: str):
     """Return the live progress.json the worker writes via
-    scripts/lib/progress.sh. Returns {"running": false} when the file is
+    scripts/workflows/common.sh. Returns {"running": false} when the file is
     absent (task not started yet, already finished, or never instrumented).
 
     Defensive: if the task JSON says completed/failed/cancelled we return

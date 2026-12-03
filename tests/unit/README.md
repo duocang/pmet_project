@@ -145,7 +145,7 @@ Regression for the list-tasks endpoint where the search filter was applied AFTER
 
 ### `test_minhash_resolver.sh`
 
-Resolver-policy tests for `scripts/lib/minhash.sh::resolve_minhash_min`, which decides whether to enable the MinHash prefilter and with what `K`. Covers the env-var precedence chain (`PMET_MINHASH_MIN` overrides; `PMET_MINHASH_THRESHOLD` triggers auto-enable; `PMET_MINHASH_DEFAULT` is the value used when auto-enabled) and the no-arg default (off).
+Resolver-policy tests for `scripts/workflows/common.sh::resolve_minhash_min`, which decides whether to enable the MinHash prefilter and with what `K`. Covers the env-var precedence chain (`PMET_MINHASH_MIN` overrides; `PMET_MINHASH_THRESHOLD` triggers auto-enable; `PMET_MINHASH_DEFAULT` is the value used when auto-enabled) and the no-arg default (off).
 
 ### `test_settings_store.ts`
 
@@ -317,7 +317,7 @@ list-tasks 端点的回归测试 —— 之前 bug 是在切页**之后**才应�
 
 ### `test_minhash_resolver.sh`
 
-测试 `scripts/lib/minhash.sh::resolve_minhash_min` 的策略 —— 它决定是否启用 MinHash 粗筛、用什么 `K`。覆盖 env 优先级链（`PMET_MINHASH_MIN` 强制覆盖；`PMET_MINHASH_THRESHOLD` 触发自动启用； `PMET_MINHASH_DEFAULT` 是自动启用时用的值）和无参默认值（关闭）。
+测试 `scripts/workflows/common.sh::resolve_minhash_min` 的策略 —— 它决定是否启用 MinHash 粗筛、用什么 `K`。覆盖 env 优先级链（`PMET_MINHASH_MIN` 强制覆盖；`PMET_MINHASH_THRESHOLD` 触发自动启用； `PMET_MINHASH_DEFAULT` 是自动启用时用的值）和无参默认值（关闭）。
 
 ### `test_settings_store.ts`
 

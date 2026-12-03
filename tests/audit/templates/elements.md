@@ -5,7 +5,7 @@
 <<RUN_HEADER>>
 
 **Source:** [`scripts/workflows/elements.sh`](../../scripts/workflows/elements.sh)
-&nbsp;&nbsp;**Helper sub-workflow:** [`scripts/indexing/_pmet_index_element.sh`](../../scripts/indexing/_pmet_index_element.sh)
+&nbsp;&nbsp;**Helper sub-workflow:** [`scripts/workflows/elements.sh`](../../scripts/workflows/elements.sh)
 &nbsp;&nbsp;**Used by:** CLI research runs only (no web entry point)
 
 ---
@@ -38,18 +38,18 @@ This is a **research workflow**, not exposed in the web UI.
 
 For each gene, multiple isoforms typically share a transcription start but can have different element boundaries (e.g. 5' UTR length varies across splice variants). Two strategies:
 
-- **`-s longest`** — pick the single isoform whose total element span is greatest, keep every fragment of that isoform. The default for research runs.
-- **`-s merged`** — take the per-gene UNION of all isoforms' element intervals (overlapping intervals merged into a non-redundant set). No isoform specificity, no UTR subtraction.
+- **`-S longest`** — pick the single isoform whose total element span is greatest, keep every fragment of that isoform. The default for research runs.
+- **`-S merged`** — take the per-gene UNION of all isoforms' element intervals (overlapping intervals merged into a non-redundant set). No isoform specificity, no UTR subtraction.
 
 For `-e mRNA` specifically there are **three biologically distinct modes** depending on `-s` and `-m`:
 
 | `-s` / `-e` / `-m` | What gets indexed | When to use |
 |---|---|---|
-| `-s longest -e mRNA -m Yes` | the longest isoform's full mRNA span (UTRs + CDS, single interval per gene) | binding analysis where 5'/3' UTR regulatory sites matter equally to CDS |
-| `-s longest -e mRNA -m No` (default) | the same isoform with its annotated UTRs subtracted (CDS span as one interval per gene) | "what binds along the coding span" without UTR contamination, but at gene granularity (one interval per gene, not per CDS fragment) |
-| `-s longest -e CDS` (or `-e exon`) | per-CDS-fragment / per-exon intervals from the longest isoform | per-fragment resolution — useful for asking whether motif co-occurrence localises to specific CDS fragments / exons |
+| `-e mRNA -U` | the longest isoform's full mRNA span (UTRs + CDS, single interval per gene) | binding analysis where 5'/3' UTR regulatory sites matter equally to CDS |
+| `-e mRNA` (default) | the same isoform with its annotated UTRs subtracted (CDS span as one interval per gene) | "what binds along the coding span" without UTR contamination, but at gene granularity (one interval per gene, not per CDS fragment) |
+| `-S longest -e CDS` (or `-e exon`) | per-CDS-fragment / per-exon intervals from the longest isoform | per-fragment resolution — useful for asking whether motif co-occurrence localises to specific CDS fragments / exons |
 
-`-m` is ignored for `-s merged` and for any non-mRNA element.
+`-m` is ignored for `-S merged` and for any non-mRNA element.
 
 Both strategies typically produce multiple intervals per gene (e.g. 3 exons → 3 intervals; one mRNA span → 1 interval). The script tags each interval as `__GENE__N` (gene name + 1-based index) so FIMO can scan them separately, then a **gene-level fold** in step 12 collapses per-interval hits back to per-gene rows so `pairing_parallel` sees one row per gene.
 
@@ -59,20 +59,20 @@ Both strategies typically produce multiple intervals per gene (e.g. 3 exons → 
 
 | # | Stage | What runs | Why |
 |---|---|---|---|
-| 1 | Argument + element prompt | `-s longest\|merged`, `-e 3UTR\|5UTR\|mRNA\|CDS\|exon`, optional `-m Yes\|No` | Strategy + element + (mRNA only) full-span flag |
-| 2 | TAIR10 fetch (if absent) | `bash scripts/setup/fetch_reference.sh` | One-shot download |
+| 1 | Argument + element prompt | `-S longest\|merged`, `-e 3UTR\|5UTR\|mRNA\|CDS\|exon`, optional `-m Yes\|No` | Strategy + element + (mRNA only) full-span flag |
+| 2 | TAIR10 fetch (if absent) | `bash scripts/fetch_data.sh --reference` | One-shot download |
 | 3 | Chromosome-name preflight | GFF3 first chrom vs FASTA first header | Same fail-fast as `promoter.sh` |
-| 4 | Element BED extraction | `_pmet_index_element.sh` step 1 — awk over GFF3 column 3 | Filters rows where `feature == element`; pulls `<key>=<id>` from the attributes column |
-| 5 | Isoform aggregation | `_pmet_index_element.sh` step 2 — `longest` / `merged` branch (and the optional UTR-subtraction sub-step for `-s longest -e mRNA -m No`) | See "biological setup" |
-| 6 | Interval tagging + length filter | `_pmet_index_element.sh` step 3 — append `__GENE__N`, drop fragments < 30 bp | The tag survives FIMO scanning so step 12 can demangle it |
-| 7 | Universe + per-interval lengths | `_pmet_index_element.sh` step 4 — `cut -f1 promoter_lengths.txt` → `universe.txt` | Index metadata |
-| 8 | Promoter FASTA extract | `_pmet_index_element.sh` step 5 — `bedtools getfasta -s` (strand-aware) over a linearised + faidx'd genome | Per-interval sequences for FIMO |
-| 9 | Markov background | `_pmet_index_element.sh` step 6 — `fasta-get-markov` over the just-extracted promoter set | Zero-order base composition; FIMO uses it as the null model so p-values reflect the local element composition rather than the genome's |
-| 10 | IC.txt | `_pmet_index_element.sh` step 7 — `calculate_ic_from_meme.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor (skip motifs less informative than `-i`) |
-| 11 | FIMO + indexing | `_pmet_index_element.sh` step 8 — one `indexing_fimo_fused` call (OpenMP) | Replaces the older two-step (split MEME → parallel fimo → separate pmet indexer) flow that depended on PMET-patched `--topn`/`--topk` flags absent from upstream MEME's `fimo` (commit `d2663c0`) |
-| 12 | **Gene-level fold** | `_pmet_index_element.sh` step 9 — `scripts/indexing/collapse_element_fimohits.py` | Decodes PMETBN01 binary fimohits, strips `__GENE__N` from sequence names, groups hits by gene, keeps top-`maxk` per gene by ascending p-value, filters against the per-motif binomial threshold, re-encodes. Also normalises `binomial_thresholds.txt` motif IDs to upper-case to match `IC.txt` and the fimohits filenames |
-| 13 | Indexing contract validation | `scripts/checks/check_homotypic_contract.py <homotypic>` | Catches motif-id case mismatches and missing files |
-| 14 | Heterotypic loop over `data/genes/*.txt` | for each task: filter by universe → `pairing_parallel` → optional heatmaps | Per-task `02_heterotypic_<task>/motif_output.txt`. Heatmap failures (e.g. `ggsave`'s 50-inch dimension cap on huge tasks) are non-fatal — the loop continues |
+| 4 | Element BED extraction | `elements.sh` step 1 — awk over GFF3 column 3 | Filters rows where `feature == element`; pulls `<key>=<id>` from the attributes column |
+| 5 | Isoform aggregation | `elements.sh` step 2 — `longest` / `merged` branch (and the optional UTR-subtraction sub-step for `-e mRNA`) | See "biological setup" |
+| 6 | Interval tagging + length filter | `elements.sh` step 3 — append `__GENE__N`, drop fragments < 30 bp | The tag survives FIMO scanning so step 12 can demangle it |
+| 7 | Universe + per-interval lengths | `elements.sh` step 4 — `cut -f1 promoter_lengths.txt` → `universe.txt` | Index metadata |
+| 8 | Promoter FASTA extract | `elements.sh` step 5 — `bedtools getfasta -s` (strand-aware) over a linearised + faidx'd genome | Per-interval sequences for FIMO |
+| 9 | Markov background | `elements.sh` step 6 — `fasta-get-markov` over the just-extracted promoter set | Zero-order base composition; FIMO uses it as the null model so p-values reflect the local element composition rather than the genome's |
+| 10 | IC.txt | `elements.sh` step 7 — `calculate_ic_from_meme.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor (skip motifs less informative than `-i`) |
+| 11 | FIMO + indexing | `elements.sh` step 8 — one `indexing_fimo_fused` call (OpenMP) | Replaces the older two-step (split MEME → parallel fimo → separate pmet indexer) flow that depended on PMET-patched `--topn`/`--topk` flags absent from upstream MEME's `fimo` (commit `d2663c0`) |
+| 12 | **Gene-level fold** | `elements.sh` step 9 — `scripts/indexing/collapse_element_fimohits.py` | Decodes PMETBN01 binary fimohits, strips `__GENE__N` from sequence names, groups hits by gene, keeps top-`maxk` per gene by ascending p-value, filters against the per-motif binomial threshold, re-encodes. Also normalises `binomial_thresholds.txt` motif IDs to upper-case to match `IC.txt` and the fimohits filenames |
+| 13 | Indexing contract validation | `scripts/indexing/check_homotypic_contract.py <homotypic>` | Catches motif-id case mismatches and missing files |
+| 14 | Heterotypic loop over `data/genes/*.txt` | for each task: filter by universe → `pairing_parallel` → optional heatmaps | Per-task `pairing_<task>/motif_output.txt`. Heatmap failures (e.g. `ggsave`'s 50-inch dimension cap on huge tasks) are non-fatal — the loop continues |
 
 <a id="en-4"></a>
 
@@ -89,9 +89,9 @@ python3 tests/audit/generate.py elements
 
 **Needs** — built host binaries (`make build`); TAIR10 (`make fetch-data`); Franco-Zorrilla MEME at `data/motifs/Franco-Zorrilla_et_al_2014.meme` (in-repo); Python 3 with the backend requirements; optionally `matplotlib`.
 
-**Produces** — overwrites `docs/workflows/elements.md` (this file). Working files at `results/tests/audit/runs/elements/` (gitignored). Per-gene-task heterotypic outputs at `<results>/02_heterotypic_<task>/motif_output.txt`.
+**Produces** — overwrites `docs/workflows/elements.md` (this file). Working files at `results/tests/audit/runs/elements/` (gitignored). Per-gene-task heterotypic outputs at `<results>/pairing_<task>/motif_output.txt`.
 
-**How to read it** — see [§Verification](#verification). The audit deliberately uses `-s longest -e 5UTR` (smallest element by universe size) for fast iteration. To audit the merged strategy or a larger element, the spec needs another invocation; the architecture verification (FIMO + collapse + pair) is identical regardless of which strategy/element pair runs.
+**How to read it** — see [§Verification](#verification). The audit deliberately uses `-e 5UTR` (smallest element by universe size) for fast iteration. To audit the merged strategy or a larger element, the spec needs another invocation; the architecture verification (FIMO + collapse + pair) is identical regardless of which strategy/element pair runs.
 
 <a id="en-5"></a>
 
@@ -129,18 +129,18 @@ R `ggsave` enforces a hard 50-inch dimension cap. Some gene tasks (e.g. `random_
 
 每个基因通常多个 isoform 共享转录起始，但 element 边界可能不同（如 5' UTR 长度因剪接变体而异）。两种策略：
 
-- **`-s longest`** —— 选 element 总跨度最大那个 isoform，留它所有 fragment。研究运行的默认。
-- **`-s merged`** —— 取每基因所有 isoform element 区间的 UNION（重叠的合并成非冗余集）。不区分 isoform，不做 UTR 减除。
+- **`-S longest`** —— 选 element 总跨度最大那个 isoform，留它所有 fragment。研究运行的默认。
+- **`-S merged`** —— 取每基因所有 isoform element 区间的 UNION（重叠的合并成非冗余集）。不区分 isoform，不做 UTR 减除。
 
 `-e mRNA` 还有 **3 种生物学上不同的模式**，由 `-s` 和 `-m` 组合：
 
 | `-s` / `-e` / `-m` | 索引什么 | 何时用 |
 |---|---|---|
-| `-s longest -e mRNA -m Yes` | 最长 isoform 的完整 mRNA 跨度（UTR + CDS，per-gene 一个区间） | binding 分析里 5'/3' UTR 调控位点跟 CDS 同等重要 |
-| `-s longest -e mRNA -m No`（默认） | 同 isoform 但减去其 annotated UTR（CDS 跨度作为 per-gene 一个区间） | "沿 coding 跨度有什么结合"且不被 UTR 污染，但是 gene 粒度（per-gene 一个区间，不是 per-CDS-fragment） |
-| `-s longest -e CDS`（或 `-e exon`） | 最长 isoform 的 per-CDS-fragment / per-exon 区间 | per-fragment 分辨率 —— 用来问 motif 共现是否聚在特定 CDS fragment / exon |
+| `-e mRNA -U` | 最长 isoform 的完整 mRNA 跨度（UTR + CDS，per-gene 一个区间） | binding 分析里 5'/3' UTR 调控位点跟 CDS 同等重要 |
+| `-e mRNA`（默认） | 同 isoform 但减去其 annotated UTR（CDS 跨度作为 per-gene 一个区间） | "沿 coding 跨度有什么结合"且不被 UTR 污染，但是 gene 粒度（per-gene 一个区间，不是 per-CDS-fragment） |
+| `-S longest -e CDS`（或 `-e exon`） | 最长 isoform 的 per-CDS-fragment / per-exon 区间 | per-fragment 分辨率 —— 用来问 motif 共现是否聚在特定 CDS fragment / exon |
 
-`-m` 在 `-s merged` 和任何非 mRNA element 下被忽略。
+`-m` 在 `-S merged` 和任何非 mRNA element 下被忽略。
 
 两种策略通常都给每基因多个区间（如 3 exon → 3 区间；一个 mRNA 跨度 → 1 区间）。脚本给每个区间打 `__GENE__N` 标签（基因名 + 1-based 序号）让 FIMO 分别扫，然后 step 12 的 **gene-level fold** 把 per-interval hit 折回 per-gene 行，让 `pairing_parallel` 看到的是 per-gene 一行。
 
@@ -150,20 +150,20 @@ R `ggsave` enforces a hard 50-inch dimension cap. Some gene tasks (e.g. `random_
 
 | # | 阶段 | 跑什么 | 为什么 |
 |---|---|---|---|
-| 1 | 参数 + element 提示 | `-s longest\|merged`、`-e 3UTR\|5UTR\|mRNA\|CDS\|exon`、可选 `-m Yes\|No` | 策略 + element + （仅 mRNA）full-span 标记 |
-| 2 | TAIR10 拉取（缺则补） | `bash scripts/setup/fetch_reference.sh` | 一次性下载 |
+| 1 | 参数 + element 提示 | `-S longest\|merged`、`-e 3UTR\|5UTR\|mRNA\|CDS\|exon`、可选 `-m Yes\|No` | 策略 + element + （仅 mRNA）full-span 标记 |
+| 2 | TAIR10 拉取（缺则补） | `bash scripts/fetch_data.sh --reference` | 一次性下载 |
 | 3 | 染色体名预检 | GFF3 第一个 chrom 比 FASTA 第一个 header | 跟 `promoter.sh` 同样的 fail-fast |
-| 4 | element BED 抽取 | `_pmet_index_element.sh` step 1 —— awk 处理 GFF3 第 3 列 | 过滤 `feature == element` 的行；从 attribute 列拉 `<key>=<id>` |
-| 5 | isoform 聚合 | `_pmet_index_element.sh` step 2 —— `longest` / `merged` 分支（外加 `-s longest -e mRNA -m No` 时的可选 UTR 减除子步） | 见 "生物学背景" |
-| 6 | 区间打标 + 长度过滤 | `_pmet_index_element.sh` step 3 —— 加 `__GENE__N`，丢 < 30 bp 的 fragment | 标签会跟着 FIMO 扫描走，所以 step 12 可以拆回来 |
-| 7 | universe + per-interval 长度 | `_pmet_index_element.sh` step 4 —— `cut -f1 promoter_lengths.txt` → `universe.txt` | 索引元数据 |
-| 8 | 启动子 FASTA 抽取 | `_pmet_index_element.sh` step 5 —— `bedtools getfasta -s`（链感知）处理已经单行化 + faidx 的基因组 | per-interval 序列给 FIMO |
-| 9 | Markov 背景 | `_pmet_index_element.sh` step 6 —— `fasta-get-markov` 处理刚抽出来的启动子集 | 零阶碱基组成；FIMO 当零分布用，让 p 值反映局部 element 组成而不是基因组的 |
-| 10 | IC.txt | `_pmet_index_element.sh` step 7 —— `calculate_ic_from_meme.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor（IC 比 `-i` 低的 motif 跳过） |
-| 11 | FIMO + indexing | `_pmet_index_element.sh` step 8 —— 一次 `indexing_fimo_fused`（OpenMP） | 替代旧的两步流程（拆 MEME → 并行 fimo → 单独的 pmet indexer），那个流程依赖上游 MEME `fimo` 没有的 PMET 补丁 `--topn` / `--topk` flag（commit `d2663c0`） |
-| 12 | **gene-level fold** | `_pmet_index_element.sh` step 9 —— `scripts/indexing/collapse_element_fimohits.py` | 解码 PMETBN01 二进制 fimohits，从序列名里剥 `__GENE__N`，按基因分组 hit，按 p 值升序保留每基因 top-`maxk`，按 per-motif 二项阈值过滤，再编码回去。同时把 `binomial_thresholds.txt` 的 motif ID 大写化以匹配 `IC.txt` 和 fimohits 文件名 |
-| 13 | indexing 契约校验 | `scripts/checks/check_homotypic_contract.py <homotypic>` | 抓 motif-id 大小写不一致和缺文件 |
-| 14 | 异型循环遍历 `data/genes/*.txt` | 对每 task：按 universe 过滤 → `pairing_parallel` → 可选 heatmap | per-task `02_heterotypic_<task>/motif_output.txt`。heatmap 失败（如 `ggsave` 50 寸尺寸 cap 在大 task 上）非致命 —— 循环继续 |
+| 4 | element BED 抽取 | `elements.sh` step 1 —— awk 处理 GFF3 第 3 列 | 过滤 `feature == element` 的行；从 attribute 列拉 `<key>=<id>` |
+| 5 | isoform 聚合 | `elements.sh` step 2 —— `longest` / `merged` 分支（外加 `-e mRNA` 时的可选 UTR 减除子步） | 见 "生物学背景" |
+| 6 | 区间打标 + 长度过滤 | `elements.sh` step 3 —— 加 `__GENE__N`，丢 < 30 bp 的 fragment | 标签会跟着 FIMO 扫描走，所以 step 12 可以拆回来 |
+| 7 | universe + per-interval 长度 | `elements.sh` step 4 —— `cut -f1 promoter_lengths.txt` → `universe.txt` | 索引元数据 |
+| 8 | 启动子 FASTA 抽取 | `elements.sh` step 5 —— `bedtools getfasta -s`（链感知）处理已经单行化 + faidx 的基因组 | per-interval 序列给 FIMO |
+| 9 | Markov 背景 | `elements.sh` step 6 —— `fasta-get-markov` 处理刚抽出来的启动子集 | 零阶碱基组成；FIMO 当零分布用，让 p 值反映局部 element 组成而不是基因组的 |
+| 10 | IC.txt | `elements.sh` step 7 —— `calculate_ic_from_meme.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor（IC 比 `-i` 低的 motif 跳过） |
+| 11 | FIMO + indexing | `elements.sh` step 8 —— 一次 `indexing_fimo_fused`（OpenMP） | 替代旧的两步流程（拆 MEME → 并行 fimo → 单独的 pmet indexer），那个流程依赖上游 MEME `fimo` 没有的 PMET 补丁 `--topn` / `--topk` flag（commit `d2663c0`） |
+| 12 | **gene-level fold** | `elements.sh` step 9 —— `scripts/indexing/collapse_element_fimohits.py` | 解码 PMETBN01 二进制 fimohits，从序列名里剥 `__GENE__N`，按基因分组 hit，按 p 值升序保留每基因 top-`maxk`，按 per-motif 二项阈值过滤，再编码回去。同时把 `binomial_thresholds.txt` 的 motif ID 大写化以匹配 `IC.txt` 和 fimohits 文件名 |
+| 13 | indexing 契约校验 | `scripts/indexing/check_homotypic_contract.py <homotypic>` | 抓 motif-id 大小写不一致和缺文件 |
+| 14 | 异型循环遍历 `data/genes/*.txt` | 对每 task：按 universe 过滤 → `pairing_parallel` → 可选 heatmap | per-task `pairing_<task>/motif_output.txt`。heatmap 失败（如 `ggsave` 50 寸尺寸 cap 在大 task 上）非致命 —— 循环继续 |
 
 <a id="cn-4"></a>
 
@@ -179,9 +179,9 @@ python3 tests/audit/generate.py elements
 
 **需要** —— 编好的 host 二进制（`make build`）；TAIR10（`make fetch-data`）；Franco-Zorrilla MEME 在 `data/motifs/Franco-Zorrilla_et_al_2014.meme`（仓库自带）；带后端依赖的 Python 3；可选 `matplotlib`。
 
-**产出** —— 覆盖写 `docs/workflows/elements.md`（本文件）。工作文件在 `results/tests/audit/runs/elements/`（gitignored）。每个 gene-task 的异型输出在 `<results>/02_heterotypic_<task>/motif_output.txt`。
+**产出** —— 覆盖写 `docs/workflows/elements.md`（本文件）。工作文件在 `results/tests/audit/runs/elements/`（gitignored）。每个 gene-task 的异型输出在 `<results>/pairing_<task>/motif_output.txt`。
 
-**怎么解读** —— 见 [§Verification](#verification)。审计故意用 `-s longest -e 5UTR`（universe 最小的 element）做快迭代。要审 merged 策略或更大的 element，spec 需要再发一次调用；不论跑哪种策略/element 组合，架构验证（FIMO + collapse + pair）相同。
+**怎么解读** —— 见 [§Verification](#verification)。审计故意用 `-e 5UTR`（universe 最小的 element）做快迭代。要审 merged 策略或更大的 element，spec 需要再发一次调用；不论跑哪种策略/element 组合，架构验证（FIMO + collapse + pair）相同。
 
 <a id="cn-5"></a>
 
@@ -207,11 +207,11 @@ Output root: `<<RESULT_ROOT>>/`.
 
 | File | Rows / count | Meaning |
 |---|---|---|
-| `01_homotypic/fimohits/*.bin` | <<FIMOHITS_COUNT>> files | one PMETBN01 file per motif (113 in Franco-Zorrilla) |
-| `01_homotypic/binomial_thresholds.txt` | <<BINOMIAL_LINES>> rows | per-motif p-value cutoff (case-normalized by the collapse step) |
-| `01_homotypic/IC.txt` | <<IC_LINES>> rows | per-motif positional information content |
-| `01_homotypic/universe.txt` | <<UNIVERSE_LINES>> rows | every gene with a valid 5'UTR |
-| `01_homotypic/promoter_lengths.txt` | <<PROMOTER_LENGTHS_LINES>> rows | should equal `universe.txt` rows after gene-level fold |
+| `indexing/fimohits/*.bin` | <<FIMOHITS_COUNT>> files | one PMETBN01 file per motif (113 in Franco-Zorrilla) |
+| `indexing/binomial_thresholds.txt` | <<BINOMIAL_LINES>> rows | per-motif p-value cutoff (case-normalized by the collapse step) |
+| `indexing/IC.txt` | <<IC_LINES>> rows | per-motif positional information content |
+| `indexing/universe.txt` | <<UNIVERSE_LINES>> rows | every gene with a valid 5'UTR |
+| `indexing/promoter_lengths.txt` | <<PROMOTER_LENGTHS_LINES>> rows | should equal `universe.txt` rows after gene-level fold |
 
 ### Heterotypic per-task summary · 异型 per-task 汇总
 

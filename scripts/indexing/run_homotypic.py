@@ -259,7 +259,7 @@ def main() -> int:
     # ---- 9. Contract validation ----
     step("9. Validating homotypic contract")
     run([
-        "python3", str(PY_DIR.parent / "checks" / "check_homotypic_contract.py"),
+        "python3", str(PY_DIR / "check_homotypic_contract.py"),
         str(out),
     ])
 

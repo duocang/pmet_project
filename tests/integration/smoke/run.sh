@@ -10,7 +10,6 @@ set -uo pipefail
 script_dir=$(cd -- "$(dirname "$0")" && pwd)
 # script_dir is tests/integration/smoke/, so repo root is three up.
 repo_root=$(cd -- "$script_dir/../../.." && pwd)
-pipeline_dir="$repo_root/scripts/bench"
 cd "$script_dir"
 
 # Per-suite log dir under results/tests/ so verbose stderr from the
@@ -92,7 +91,7 @@ fi
 # Test 2: build_promoters.py invokes bedtools getfasta with -s.
 # Static check — keeps the P0 strand fix visible. The `bedtools getfasta`
 # call lives in build_promoters.py; it is shared by promoter.sh,
-# pair_only.sh, and the perf-params pipeline by construction.
+# pair.sh, and the perf-params pipeline by construction.
 # ---------------------------------------------------------------------------
 section "build_promoters.py invokes bedtools getfasta with -s"
 
@@ -110,62 +109,29 @@ else
     fi
 fi
 
-section "01_perf_cpu inputs sanity"
-
-p1="$pipeline_dir/01_perf_cpu.sh"
-if [[ ! -f "$p1" ]]; then
-    fail "01_perf_cpu.sh not found at $p1"
-else
-    gene_path=$(awk -F'=' '/^gene_input_file=/ { print $2; exit }' "$p1" | tr -d '"')
-    if [[ -n "$gene_path" && -f "$repo_root/$gene_path" ]]; then
-        pass "01 gene_input_file exists ($gene_path)"
-    else
-        fail "01 gene_input_file missing or unset ($gene_path)"
-    fi
-fi
-
 # ---------------------------------------------------------------------------
-# Test 4: every promoter pipeline that uses TAIR10.fasta + TAIR10.gff3 must
-# guard against silent chromosome-name mismatch (e.g. "1" vs "Chr1").
-# After the monorepo merge, the elements pipeline lives in
-# scripts/workflows/elements.sh (consolidating the old 06/07 split).
+# Test 3: genome and annotation must use the same chromosome names, or the
+# run indexes nothing while appearing to succeed.
 # ---------------------------------------------------------------------------
-section "chromosome-name preflight on promoter+anno pipelines"
+section "chromosome-name preflight"
 
-# (path, label) pairs — the elements pipeline now sits one level up.
-chr_targets=(
-    "$pipeline_dir/02_perf_params.sh|02_perf_params.sh"
-    "$pipeline_dir/05_promoter_gap.sh|05_promoter_gap.sh"
-    "$repo_root/scripts/workflows/elements.sh|elements.sh"
-)
-for entry in "${chr_targets[@]}"; do
-    full=${entry%%|*}
-    name=${entry##*|}
-    if [[ ! -f "$full" ]]; then
-        fail "$name not found"
-        continue
-    fi
-    if grep -q 'Chromosome name mismatch' "$full"; then
-        pass "$name contains chromosome-name preflight"
+for name in promoter.sh elements.sh; do
+    if grep -q '^check_chromosomes ' "$repo_root/scripts/workflows/$name"; then
+        pass "$name runs the chromosome-name preflight"
     else
-        fail "$name missing chromosome-name preflight"
+        fail "$name does not check chromosome names"
     fi
 done
 
-# Synthetic mismatch: build a tiny GFF3 with chrom "Chr1" and a FASTA with
-# "1", then run the same preflight body the pipelines now embed. Must
-# trigger the mismatch.
 chr_tmp=$(mktemp -d)
 printf '##gff-version 3\nChr1\tTAIR10\tgene\t1\t10\t.\t+\t.\tID=fake\n' > "$chr_tmp/anno.gff3"
 printf '>1\nACGT\n' > "$chr_tmp/genome.fa"
-gff3_chr=$(awk -F'\t' '!/^#/ && NF>=9 {print $1; exit}' "$chr_tmp/anno.gff3")
-fasta_chr=$(grep '^>' "$chr_tmp/genome.fa" | head -1 | sed 's/^>//' | awk '{print $1}')
-if [[ "$gff3_chr" != "$fasta_chr" ]]; then
-    pass "synthetic mismatch caught (gff3='$gff3_chr', fasta='$fasta_chr')"
+if (source "$repo_root/scripts/workflows/common.sh"; check_chromosomes "$chr_tmp/genome.fa" "$chr_tmp/anno.gff3") >/dev/null 2>&1; then
+    fail "a Chr1 / 1 mismatch was not caught"
 else
-    fail "synthetic mismatch NOT caught"
+    pass "a Chr1 / 1 mismatch is rejected"
 fi
-rm -rf "$chr_tmp"
+rm -rf "${chr_tmp:?}"
 
 # ---------------------------------------------------------------------------
 # Test 5: assess_integrity.py resolves split promoters even when same-gene

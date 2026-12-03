@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit test for scripts/lib/minhash.sh::resolve_minhash_min — the policy that
+# Unit test for scripts/workflows/common.sh::resolve_minhash_min — the policy that
 # decides what value each pairing_parallel invocation passes to its `-m` flag.
 #
 # The C++ engine accepts the flag verbatim; this resolver is the only place
@@ -8,8 +8,8 @@
 set -uo pipefail
 
 repo_root=$(cd -- "$(dirname "$0")/../.." && pwd)
-# shellcheck source=../../scripts/lib/minhash.sh
-source "$repo_root/scripts/lib/minhash.sh"
+# shellcheck source=../../scripts/workflows/common.sh
+source "$repo_root/scripts/workflows/common.sh"
 
 failed=0
 total=0

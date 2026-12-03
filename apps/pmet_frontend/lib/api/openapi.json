@@ -4740,7 +4740,7 @@
     },
     "/api/tasks/{task_id}/progress": {
       "get": {
-        "description": "Return the live progress.json the worker writes via\nscripts/lib/progress.sh. Returns {\"running\": false} when the file is\nabsent (task not started yet, already finished, or never instrumented).\n\nDefensive: if the task JSON says completed/failed/cancelled we return\nnot-running regardless of file presence \u2014 covers the case where the\nexecutor's cleanup didn't run (worker SIGKILLed mid-write) and a\nstale progress.json would otherwise make the UI show a phantom\nprogress bar.",
+        "description": "Return the live progress.json the worker writes via\nscripts/workflows/common.sh. Returns {\"running\": false} when the file is\nabsent (task not started yet, already finished, or never instrumented).\n\nDefensive: if the task JSON says completed/failed/cancelled we return\nnot-running regardless of file presence \u2014 covers the case where the\nexecutor's cleanup didn't run (worker SIGKILLed mid-write) and a\nstale progress.json would otherwise make the UI show a phantom\nprogress bar.",
         "operationId": "get_task_progress_api_tasks__task_id__progress_get",
         "parameters": [
           {

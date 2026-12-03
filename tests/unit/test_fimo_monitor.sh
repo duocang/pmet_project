@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Unit tests for scripts/lib/fimo_monitor.sh.
+# Unit tests for scripts/workflows/common.sh.
 #
 # Verifies the per-motif progress poller used by the homotypic stage of
 # every workflow. Tests use a 1-second poll cadence and a tmpdir to keep
@@ -11,9 +11,7 @@ repo_root=$(cd -- "$(dirname "$0")/../.." && pwd)
 cd "$repo_root"
 
 # shellcheck source=/dev/null
-source scripts/lib/progress.sh
-# shellcheck source=/dev/null
-source scripts/lib/fimo_monitor.sh
+source scripts/workflows/common.sh
 
 export PMET_FIMO_MONITOR_POLL_SEC=1
 
@@ -64,7 +62,7 @@ fi
 # ---- 5. stop_fimo_monitor 0 is a no-op ----
 stop_fimo_monitor 0 && pass "stop_zero_is_noop" || fail "stop_zero_is_noop"
 
-# ---- 6. count_meme_motifs counts MOTIF lines ----
+# ---- 6. count_motifs counts MOTIF lines ----
 mf="$tmpdir/example.meme"
 {
     printf 'MEME version 4\n\n'
@@ -73,11 +71,11 @@ mf="$tmpdir/example.meme"
     printf 'MOTIF bar\n'
     printf 'MOTIF baz\n'
 } > "$mf"
-n=$(count_meme_motifs "$mf")
-[[ "$n" == "3" ]] && pass "count_meme_motifs (3)" || fail "count_meme_motifs (got $n)"
+n=$(count_motifs "$mf")
+[[ "$n" == "3" ]] && pass "count_motifs (3)" || fail "count_motifs (got $n)"
 
-n=$(count_meme_motifs /tmp/no_such_meme_file_for_test)
-[[ "$n" == "0" ]] && pass "count_meme_motifs_missing_file" || fail "count_meme_motifs_missing_file (got $n)"
+n=$(count_motifs /tmp/no_such_meme_file_for_test)
+[[ "$n" == "0" ]] && pass "count_motifs_missing_file" || fail "count_motifs_missing_file (got $n)"
 
 # ---- 7. monitor does not refresh progress when fimohits dir is empty ----
 fhd2="$tmpdir/fimohits_empty"

@@ -41,6 +41,9 @@ run_one "static heatmaps vs recorded reference (Python)" \
 run_one "GFF3 sort + interval lengths (Python)" \
     "$PYTHON" tests/unit/test_indexing_helpers.py
 
+run_one "workflow scripts: flags, gene filter, run record (Python)" \
+    "$PYTHON" tests/unit/test_workflows.py
+
 run_one "watchdog staleness (Python)" \
     "$PYTHON" tests/unit/test_watchdog_staleness.py
 

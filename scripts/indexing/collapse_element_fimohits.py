@@ -7,7 +7,7 @@ indexing, hits must be folded back so pairing_parallel sees one row per (gene,
 motif) — this script does that fold in place on the binary fimohits/.
 
 Behaviour matches the old text-format awk pipeline that step 9 of
-_pmet_index_element.sh used to run:
+the element workflow used to run:
 
   for each motif:
     read fimohits/<motif>.bin

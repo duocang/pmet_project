@@ -3,7 +3,7 @@
 Runs the full TAIR10 + Franco-Zorrilla 113-motif index against the
 canonical genes_cell_type_treatment cluster list. ~2 minutes wall.
 This is the same configuration that produced the recorded baseline
-(motif_output.txt sha 4b24906a..., cross-validated against pair_only.sh
+(motif_output.txt sha 4b24906a..., cross-validated against pair.sh
 in commit d2663c0).
 """
 from pathlib import Path
@@ -15,15 +15,14 @@ from lib import (
 
 
 def run(repo_root: Path, runs_dir: Path) -> dict:
-    homo = reset_dir(runs_dir / "01_homotypic")
-    het = reset_dir(runs_dir / "02_heterotypic")
-    plot = reset_dir(runs_dir / "03_plot")
+    homo = reset_dir(runs_dir / "indexing")
+    het = reset_dir(runs_dir / "pairing")
+    plot = het / "plot"
     log_path = runs_dir / "run.log"
     cmd = [
         "bash", "scripts/workflows/promoter.sh",
         "-o", str(homo),
         "-x", str(het),
-        "-y", str(plot),
         "-t", "4",
     ]
     rc = run_workflow(cmd, repo_root, log_path)
@@ -59,7 +58,7 @@ def run(repo_root: Path, runs_dir: Path) -> dict:
         "motif_output_sha": sha256(motif_output),
         "motif_output_head": head_lines(motif_output, 3),
         "plot_pngs": count_dir_files(plot, "*.png"),
-        "command_displayed": " ".join(cmd),
+        "command_displayed": " ".join(cmd).replace(f"{repo_root}/", ""),
         "worked_example": worked,
         "_index_dir": homo,
         "_plot_dir": plot,
