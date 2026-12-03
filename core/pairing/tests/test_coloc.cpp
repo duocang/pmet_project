@@ -117,6 +117,53 @@ TEST_CASE("colocTest: hand-computed N=10, K=4, n=4, k=3 → 25/210") {
   REQUIRE_NEAR(mc.getpValue(), 25.0 / 210.0, 1e-10);
 }
 
+TEST_CASE("colocTest: combined clusters match separate runs in either processing order") {
+  const std::vector<GeneId> universe = {1, 2, 3, 4, 5};
+  const std::vector<std::vector<GeneId>> clusters = {
+      {1, 2, 3, 4, 5},  // strong enrichment
+      {6, 7, 8, 9, 10}, // zero overlap must have p = 1
+      {1, 6, 7, 8, 9},  // positive overlap after a zero-overlap cluster
+  };
+  for (const auto& order : {std::vector<int>{0, 1, 2}, std::vector<int>{2, 1, 0}}) {
+    auto combined = makeComp(100, universe);
+    for (int index : order) {
+      auto separate = makeComp(100, universe);
+      separate.colocTest(100, 0.0, "single", clusters[index]);
+      combined.colocTest(100, 0.0, "combined", clusters[index]);
+      REQUIRE_NEAR(combined.getpValue(), separate.getpValue(), 1e-12);
+      REQUIRE(combined.getSharedGeneIdsInCluster() == separate.getSharedGeneIdsInCluster());
+      REQUIRE(combined.getClusterSize() == separate.getClusterSize());
+      REQUIRE(combined.getNumSharedGenesInUniverse() == 5);
+    }
+  }
+}
+
+TEST_CASE("colocTest: empty cluster clears a previous significant result") {
+  auto mc = makeComp(100, {1, 2, 3, 4, 5});
+  mc.colocTest(100, 0.0, "enriched", {1, 2, 3, 4, 5});
+  REQUIRE(mc.getpValue() < 0.05);
+
+  mc.colocTest(100, 0.0, "empty", {});
+  REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
+  REQUIRE(mc.getSharedGeneIdsInCluster().empty());
+  REQUIRE(mc.getClusterSize() == 0);
+  REQUIRE(mc.getNumSharedGenesInUniverse() == 5);
+}
+
+TEST_CASE("colocTest: empty background clears a previous significant result") {
+  for (bool noPairGenes : {false, true}) {
+    auto mc = makeComp(100, {1, 2, 3, 4, 5});
+    mc.colocTest(100, 0.0, "enriched", {1, 2, 3, 4, 5});
+    REQUIRE(mc.getpValue() < 0.05);
+
+    if (noPairGenes) mc.setUniverseGenesForTest({});
+    mc.colocTest(noPairGenes ? 100 : 0, 0.0, "next", {1, 2});
+    REQUIRE_NEAR(mc.getpValue(), 1.0, 1e-12);
+    REQUIRE(mc.getSharedGeneIdsInCluster().empty());
+    REQUIRE(mc.getClusterSize() == 2);
+  }
+}
+
 TEST_CASE("colocTest: maximum overlap (k = min(n, K)) → smallest p-value") {
   // Same N, K, n. Cluster ⊆ universe → k = n = 4.
   // P(X >= 4) for Hypergeom(N=10, K=4, n=4) = P(X=4) = 1/210 ≈ 0.00476.
