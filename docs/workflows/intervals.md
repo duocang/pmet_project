@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-05-03 14:51:11 UTC on this machine — workflow `intervals`, exit 0, 14.8s_
+_Audit refreshed 2026-12-03 23:02:54 UTC on this machine — workflow `intervals`, exit 0, 12.6s_
 
 **Source:** [`scripts/workflows/intervals.sh`](../../scripts/workflows/intervals.sh)
 &nbsp;&nbsp;**Used by:** CLI research runs · web `intervals` mode
@@ -48,7 +48,7 @@ After indexing + pairing, only the user-facing text outputs (`motif_output.txt`,
 |---|---|---|---|
 | 1 | Argument + binary preflight | locate `build/{indexing_fimo_fused, pairing_parallel}` | Single failure point if either binary is missing |
 | 2 | Interval sanitization | `sed 's/^\(>.*\):/\1__COLON__/g'` over input FASTA | See "biological setup" above — FIMO/binary safety |
-| 3 | Interval lengths | `scripts/indexing/interval_lengths.py` | Writes per-interval lengths to `promoter_lengths.txt`; repeated ids keep the first record |
+| 3 | Dedupe + lengths | `scripts/indexing/interval_lengths.py` then `interval_lengths.py` | Drops duplicate sequences, writes per-interval lengths to `promoter_lengths.txt`, derives `universe.txt` from it |
 | 4 | Background model | `fasta-get-markov` over the sanitized FASTA | Zero-order Markov base composition; FIMO uses it as the null model so p-values are calibrated against the user's actual interval composition |
 | 5 | IC.txt | `scripts/indexing/calculate_ic_from_meme.py` | Per-motif positional information content; `pairing_parallel` uses this as a sanity floor |
 | 6 | FIMO + indexing | one `indexing_fimo_fused` call (OpenMP-batched) | Replaces an older shell-level for-loop that forked one fimo per motif. Writes `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin` (PMETBN01 binary) |
@@ -70,7 +70,7 @@ make test-audit
 python3 tests/audit/generate.py intervals
 ```
 
-**Needs** — built host binaries (`make build`); the bundled demo inputs at `data/demos/intervals/` (ship with the repo, no fetch needed); Python 3 with the backend requirements; matplotlib for heatmaps.
+**Needs** — built host binaries (`make build`); the bundled demo inputs at `data/demos/intervals/` (ship with the repo, no fetch needed); Python 3 with the backend requirements; optionally `matplotlib`.
 
 **Produces** — overwrites `docs/workflows/intervals.md` (this file). Working files at `results/tests/audit/runs/intervals/` (gitignored).
 
@@ -117,7 +117,7 @@ indexing + pairing 之后，只有用户面文本输出（`motif_output.txt`、`
 |---|---|---|---|
 | 1 | 参数 + 二进制预检 | 找 `build/{indexing_fimo_fused, pairing_parallel}` | 二进制缺一个就早退 |
 | 2 | 区间 sanitization | `sed 's/^\(>.*\):/\1__COLON__/g'` 处理输入 FASTA | 见上 "生物学背景" —— FIMO/二进制安全 |
-| 3 | 区间长度 | `scripts/indexing/interval_lengths.py` | per-interval 长度写到 `promoter_lengths.txt`；重复 id 取第一条 |
+| 3 | 去重 + 长度 | `scripts/indexing/interval_lengths.py` 然后 `interval_lengths.py` | 丢重复序列，per-interval 长度写到 `promoter_lengths.txt`，从中派生 `universe.txt` |
 | 4 | 背景模型 | `fasta-get-markov` 处理 sanitized FASTA | 零阶 Markov 碱基组成；FIMO 当零分布用，让 p 值按用户实际区间组成校准 |
 | 5 | IC.txt | `scripts/indexing/calculate_ic_from_meme.py` | per-motif 位置信息量；`pairing_parallel` 当 sanity floor |
 | 6 | FIMO + indexing | 一次 `indexing_fimo_fused`（OpenMP-batched） | 替代旧的 shell for 循环 fork 一个 fimo per motif。写 `binomial_thresholds.txt` + `fimohits/<MOTIF>.bin`（PMETBN01 二进制） |
@@ -139,7 +139,7 @@ make test-audit
 python3 tests/audit/generate.py intervals
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）；`data/demos/intervals/` 下自带的 demo 输入（随仓库走，不用 fetch）；带后端依赖的 Python 3；matplotlib 用于热图。
+**需要** —— 编好的 host 二进制（`make build`）；`data/demos/intervals/` 下自带的 demo 输入（随仓库走，不用 fetch）；带后端依赖的 Python 3；可选 `matplotlib`。
 
 **产出** —— 覆盖写 `docs/workflows/intervals.md`（本文件）。工作文件在 `results/tests/audit/runs/intervals/`（gitignored）。
 
@@ -154,7 +154,7 @@ python3 tests/audit/generate.py intervals
 This audit just ran:
 
 ```
-bash scripts/workflows/intervals.sh -s data/demos/intervals/indexing/intervals.fa -m data/demos/intervals/indexing/motif.meme -g data/demos/intervals/indexing/peaks.txt -o /Users/nuioi/projects/pmet/results/tests/audit/runs/intervals/01_indexing -x /Users/nuioi/projects/pmet/results/tests/audit/runs/intervals/02_pairing -t 4
+bash scripts/workflows/intervals.sh -s data/demos/intervals/indexing/intervals.fa -m data/demos/intervals/indexing/motif.meme -g data/demos/intervals/indexing/peaks.txt -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/intervals/01_indexing -x /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/intervals/02_pairing -t 4
 ```
 
 Indexing landed at `results/tests/audit/runs/intervals/01_indexing/`, pairing at `results/tests/audit/runs/intervals/02_pairing/`.
@@ -231,5 +231,5 @@ _The recomputed and reported raw-p match to within numerical precision; any drif
 | 9 | indexing contract: binomial == IC motifs | `set equal` | `|both|=10` | ✅ PASS |
 | 10 | indexing contract: binomial == fimohits motifs | `set equal` | `|both|=10` | ✅ PASS |
 | 11 | indexing contract: IC == fimohits motifs | `set equal` | `|both|=10` | ✅ PASS |
-| 12 | Rscript invoked (3 histogram subdirs present) | `3` | `3` | ✅ PASS |
-| 13 | 3 headline heatmap PNGs rendered | `3` | `0` | ⚠️ WARN — R ran but draw_heatmap.R's p-adj filter left nothing to plot (expected on small demo data) |
+| 12 | histograms written (nothing passed the filter) | `1` | `1` | ✅ PASS |
+| 13 | 3 headline heatmap PNGs rendered | `3` | `0` | ⚠️ WARN — the significance filter left nothing to plot (expected on small demo data) |

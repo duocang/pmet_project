@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-05-03 14:50:56 UTC on this machine — workflow `promoter`, exit 0, 109.5s_
+_Audit refreshed 2026-12-03 23:04:41 UTC on this machine — workflow `promoter`, exit 0, 106.5s_
 
 **Source:** [`scripts/workflows/promoter.sh`](../../scripts/workflows/promoter.sh)
 &nbsp;&nbsp;**Used by:** CLI research runs · web `promoters` mode
@@ -82,7 +82,7 @@ make test-audit
 python3 tests/audit/generate.py promoter
 ```
 
-**Needs** — built host binaries (`make build`), TAIR10 (`make fetch-data`), Python 3 with the backend requirements, matplotlib for heatmaps.
+**Needs** — built host binaries (`make build`), TAIR10 (`make fetch-data`), Python 3 with the backend requirements, optionally `matplotlib` for the heatmap step.
 
 **Produces** — overwrites `docs/workflows/promoter.md` (this file). Working files land under `results/tests/audit/runs/promoter/` (gitignored).
 
@@ -163,7 +163,7 @@ make test-audit
 python3 tests/audit/generate.py promoter
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）、TAIR10（`make fetch-data`）、带后端依赖的 Python 3，matplotlib 用于热图。
+**需要** —— 编好的 host 二进制（`make build`）、TAIR10（`make fetch-data`）、带后端依赖的 Python 3，可选 `matplotlib` 用于 heatmap 步。
 
 **产出** —— 覆盖写 `docs/workflows/promoter.md`（本文件）。工作文件落在 `results/tests/audit/runs/promoter/`（gitignored）。
 
@@ -178,7 +178,7 @@ python3 tests/audit/generate.py promoter
 This audit just ran:
 
 ```
-bash scripts/workflows/promoter.sh -o /Users/nuioi/projects/pmet/results/tests/audit/runs/promoter/01_homotypic -x /Users/nuioi/projects/pmet/results/tests/audit/runs/promoter/02_heterotypic -y /Users/nuioi/projects/pmet/results/tests/audit/runs/promoter/03_plot -t 4
+bash scripts/workflows/promoter.sh -o /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/01_homotypic -x /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/02_heterotypic -y /Users/nuioi/projects/2026_01_01_pmet_project/pmet-pyplot/results/tests/audit/runs/promoter/03_plot -t 4
 ```
 
 Indexing landed at `results/tests/audit/runs/promoter/01_homotypic/`, pairing at `results/tests/audit/runs/promoter/02_heterotypic/`, plots at `results/tests/audit/runs/promoter/03_plot/`.
@@ -205,7 +205,7 @@ Cortex_flg22_up	AHL12	AHL12_3ARY	3	682	119	5.1393905122e-01	1.0000000000e+00	1.0
 
 Total enriched pair rows · 富集对总行数：**37969** — these are the per-cluster motif pairs that survived `pairing_parallel`'s binomial pre-filter and the cluster-level hypergeometric test at the canonical IC and FIMO thresholds.
 
-This run took **109.47136970818974s** at 4 threads. The dominant cost is stage 4 (FIMO scanning 113 motifs across ~30k 1 kb promoters); pair testing in stage 6 takes <30s of that.
+This run took **106.53924924999592s** at 4 threads. The dominant cost is stage 4 (FIMO scanning 113 motifs across ~30k 1 kb promoters); pair testing in stage 6 takes <30s of that.
 
 ### Worked example · 推导示例
 
@@ -257,5 +257,5 @@ _The recomputed and reported raw-p match to within numerical precision; any drif
 | 9 | indexing contract: binomial == IC motifs | `set equal` | `|both|=113` | ✅ PASS |
 | 10 | indexing contract: binomial == fimohits motifs | `set equal` | `|both|=113` | ✅ PASS |
 | 11 | indexing contract: IC == fimohits motifs | `set equal` | `|both|=113` | ✅ PASS |
-| 12 | Rscript invoked (3 histogram subdirs present) | `3` | `3` | ✅ PASS |
+| 12 | histograms written | `2` | `2` | ✅ PASS |
 | 13 | 3 headline heatmap PNGs rendered | `3` | `3` | ✅ PASS |

@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-_Audit refreshed 2026-05-03 14:53:38 UTC on this machine — workflow `elements`, exit 0, 147.3s_
+_Audit refreshed 2026-12-03 23:06:17 UTC on this machine — workflow `elements`, exit 0, 95.7s_
 
 **Source:** [`scripts/workflows/elements.sh`](../../scripts/workflows/elements.sh)
 &nbsp;&nbsp;**Helper sub-workflow:** [`scripts/indexing/_pmet_index_element.sh`](../../scripts/indexing/_pmet_index_element.sh)
@@ -87,7 +87,7 @@ make test-audit
 python3 tests/audit/generate.py elements
 ```
 
-**Needs** — built host binaries (`make build`); TAIR10 (`make fetch-data`); Franco-Zorrilla MEME at `data/motifs/Franco-Zorrilla_et_al_2014.meme` (in-repo); Python 3 with the backend requirements; matplotlib for heatmaps.
+**Needs** — built host binaries (`make build`); TAIR10 (`make fetch-data`); Franco-Zorrilla MEME at `data/motifs/Franco-Zorrilla_et_al_2014.meme` (in-repo); Python 3 with the backend requirements; optionally `matplotlib`.
 
 **Produces** — overwrites `docs/workflows/elements.md` (this file). Working files at `results/tests/audit/runs/elements/` (gitignored). Per-gene-task heterotypic outputs at `<results>/02_heterotypic_<task>/motif_output.txt`.
 
@@ -177,7 +177,7 @@ make test-audit
 python3 tests/audit/generate.py elements
 ```
 
-**需要** —— 编好的 host 二进制（`make build`）；TAIR10（`make fetch-data`）；Franco-Zorrilla MEME 在 `data/motifs/Franco-Zorrilla_et_al_2014.meme`（仓库自带）；带后端依赖的 Python 3；matplotlib 用于热图。
+**需要** —— 编好的 host 二进制（`make build`）；TAIR10（`make fetch-data`）；Franco-Zorrilla MEME 在 `data/motifs/Franco-Zorrilla_et_al_2014.meme`（仓库自带）；带后端依赖的 Python 3；可选 `matplotlib`。
 
 **产出** —— 覆盖写 `docs/workflows/elements.md`（本文件）。工作文件在 `results/tests/audit/runs/elements/`（gitignored）。每个 gene-task 的异型输出在 `<results>/02_heterotypic_<task>/motif_output.txt`。
 
@@ -219,8 +219,8 @@ The script loops over every `data/genes/*.txt` file. Per-task results:
 
 | task | motif_output rows | sha-256 (16) | anchor match |
 |---|---|---|---|
-| `genes_cortex_epidermis_pericycle` | 18985 | `821f00782d42e230` | ✅ |
 | `genes_cell_type_treatment` | 37969 | `0c9ca861133e4401` | ✅ |
+| `genes_cortex_epidermis_pericycle` | 18985 | `821f00782d42e230` | ✅ |
 | `heat_top300` | 12657 | `8cb976813f466199` | ✅ |
 | `random_genes_300` | 25313 | `325fc7241b23055d` | ✅ |
 | `random_genes_topN` | 189841 | `3bf2de6907d611f7` | ✅ |
@@ -232,32 +232,32 @@ Total enriched pair rows across all tasks · 所有 task 的富集对总行数�
 
 ### Worked example · 推导示例
 
-Workflow output written one row per `(cluster, motif1, motif2)`. Picking the first data row of `motif_output.txt` from the elements audit (task `genes_cortex_epidermis_pericycle`) (prefers a row with k > 0 when one exists) and unpacking what each number means + how the reported p-value would be derived from the inputs.
+Workflow output written one row per `(cluster, motif1, motif2)`. Picking the first data row of `motif_output.txt` from the elements audit (task `genes_cell_type_treatment`) (prefers a row with k > 0 when one exists) and unpacking what each number means + how the reported p-value would be derived from the inputs.
 
 **The row:**
 
 ```
-cortex	AHL12	AHL12_2	3	73	434	1.6330277211e-01	7.2479882924e-01	1.0000000000e+00	1.0000000000e+00	AT3G15750;AT4G20260;AT5G47560;
+Cortex_flg22_up	AHL12	AHL12_3ARY	1	142	121	5.3242827919e-01	1.0000000000e+00	1.0000000000e+00	1.0000000000e+00	AT1G14780;
 ```
 
 **Reading the columns** — quantities the workflow saw at the moment of the test:
 
 - **N** (universe size) = `22,733` — every gene listed in `universe.txt`.
-- **n** (cluster size) = `434` — column 6, total genes in cluster `cortex`.
-- **K** (universe positives) = `73` — column 5, genes anywhere in the universe whose `AHL12` and `AHL12_2` hits both passed the per-motif binomial threshold.
-- **k** (cluster positives) = `3` — column 4, the subset of those that fall inside cluster `cortex`. Specific genes (column 11): `AT3G15750;AT4G20260;AT5G47560`
-- Per-motif thresholds (from `binomial_thresholds.txt`): `AHL12` → `2.464721472000000e-01`; `AHL12_2` → `2.921008666000000e-01`. These are the per-motif p-value cutoffs that decided which fimohits made it into the K set.
+- **n** (cluster size) = `121` — column 6, total genes in cluster `Cortex_flg22_up`.
+- **K** (universe positives) = `142` — column 5, genes anywhere in the universe whose `AHL12` and `AHL12_3ARY` hits both passed the per-motif binomial threshold.
+- **k** (cluster positives) = `1` — column 4, the subset of those that fall inside cluster `Cortex_flg22_up`. Specific genes (column 11): `AT1G14780`
+- Per-motif thresholds (from `binomial_thresholds.txt`): `AHL12` → `2.464721472000000e-01`; `AHL12_3ARY` → `2.385720858000000e-01`. These are the per-motif p-value cutoffs that decided which fimohits made it into the K set.
 
 **Hypergeometric computation, from those four numbers:**
 
 ```
-P(X >= k | N, K, n) = P(X >= 3 | N=22733, K=73, n=434)
-                    = sum_{i=3}^{min(K,n)=73}  C(K,i) * C(N-K, n-i) / C(N, n)
-                    = 1.633028e-01     ← independently recomputed here from k/K/n/N
-vs reported raw_p   = 1.633028e-01     ← column 7 of the row above
+P(X >= k | N, K, n) = P(X >= 1 | N=22733, K=142, n=121)
+                    = sum_{i=1}^{min(K,n)=121}  C(K,i) * C(N-K, n-i) / C(N, n)
+                    = 5.324283e-01     ← independently recomputed here from k/K/n/N
+vs reported raw_p   = 5.324283e-01     ← column 7 of the row above
 ```
 
-After BH correction across every pair tested in cluster `cortex`, `adj_p_BH` settles at `0.7248` (column 8) — **not significant** at α = 0.05. 
+After BH correction across every pair tested in cluster `Cortex_flg22_up`, `adj_p_BH` settles at `1.0000` (column 8) — **not significant** at α = 0.05. 
 
 _The recomputed and reported raw-p match to within numerical precision; any drift here would mean the C++ hypergeometric implementation has diverged from the textbook formula._
 
@@ -281,8 +281,8 @@ _The recomputed and reported raw-p match to within numerical precision; any drif
 | 10 | indexing contract: binomial == IC motifs | `set equal` | `|both|=113` | ✅ PASS |
 | 11 | indexing contract: binomial == fimohits motifs | `set equal` | `|both|=113` | ✅ PASS |
 | 12 | indexing contract: IC == fimohits motifs | `set equal` | `|both|=113` | ✅ PASS |
-| 13 | per-task anchor: genes_cortex_epidermis_pericycle | `821f00782d42e230…` | `821f00782d42e230…` | ✅ PASS |
-| 14 | per-task anchor: genes_cell_type_treatment | `0c9ca861133e4401…` | `0c9ca861133e4401…` | ✅ PASS |
+| 13 | per-task anchor: genes_cell_type_treatment | `0c9ca861133e4401…` | `0c9ca861133e4401…` | ✅ PASS |
+| 14 | per-task anchor: genes_cortex_epidermis_pericycle | `821f00782d42e230…` | `821f00782d42e230…` | ✅ PASS |
 | 15 | per-task anchor: heat_top300 | `8cb976813f466199…` | `8cb976813f466199…` | ✅ PASS |
 | 16 | per-task anchor: random_genes_300 | `325fc7241b23055d…` | `325fc7241b23055d…` | ✅ PASS |
 | 17 | per-task anchor: random_genes_topN | `3bf2de6907d611f7…` | `3bf2de6907d611f7…` | ✅ PASS |
