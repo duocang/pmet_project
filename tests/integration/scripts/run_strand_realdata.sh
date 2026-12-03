@@ -30,7 +30,7 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
-scripts/third_party/gff3sort/gff3sort.pl "$anno" > "$work/sorted.gff3" 2>/dev/null
+python3 scripts/indexing/sort_gff3.py "$anno" > "$work/sorted.gff3"
 
 python3 scripts/indexing/build_gene_bed.py \
     --gff3           "$work/sorted.gff3" \

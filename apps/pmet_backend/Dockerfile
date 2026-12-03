@@ -4,7 +4,7 @@ WORKDIR /app
 
 # Install system dependencies: build tools + PMET runtime dependencies.
 # bedtools, samtools, parallel, zip are invoked by the PMET shell scripts;
-# perl runs MEME helper scripts; curl fetches the MEME tarball; zlib1g-dev is
+# perl is used by MEME helper scripts; curl fetches the MEME tarball; zlib1g-dev is
 # needed by MEME's configure.
 RUN apt-get update && apt-get install -y \
     gcc g++ cmake make git pkg-config \

@@ -32,7 +32,7 @@ def split_motifs(lines):
 
     The block returned is the full slice from the MOTIF header line up to (but
     not including) the next MOTIF header (or EOF), matching the slice that
-    the legacy `parse_meme_file.py` (now `scripts/archive/python/`) used to dump.
+    the legacy `parse_meme_file.py` used to dump.
     """
     motif_idx = [i for i, line in enumerate(lines) if line.startswith('MOTIF')]
     if not motif_idx:

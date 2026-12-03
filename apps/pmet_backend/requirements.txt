@@ -14,8 +14,7 @@ redis>=5.0.0
 psutil>=5.9
 
 # Data processing — used by both the backend (pandas) and the PMET shell
-# pipeline's Python helpers (numpy pulled in transitively via pandas,
-# biopython required by deduplicate.py and parse_promoter_lengths_from_fasta.py).
+# pipeline's Python helpers (numpy comes with pandas).
 pandas>=2.0.0
 # Static heatmaps in the result archive (scripts/plotting).
 matplotlib>=3.8

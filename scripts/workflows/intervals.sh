@@ -199,15 +199,9 @@ h_start=$SECONDS
 genome_sanitized="$indexing_output/genome_sanitized.fa"
 sed 's/^\(>.*\):/\1__COLON__/g' "$genome" > "$genome_sanitized"
 
-# Dedupe + per-interval lengths + universe.
-python3 "$PY/deduplicate.py" \
-    "$genome_sanitized" \
-    "$indexing_output/no_duplicates.fa"
-python3 "$PY/parse_promoter_lengths_from_fasta.py" \
-    "$indexing_output/no_duplicates.fa" \
-    "$indexing_output/promoter_lengths.txt"
+# Per-interval lengths (repeated ids keep the first record) + universe.
+python3 "$PY/interval_lengths.py" "$genome_sanitized" "$indexing_output/promoter_lengths.txt"
 cut -f1 "$indexing_output/promoter_lengths.txt" > "$indexing_output/universe.txt"
-rm -f "$indexing_output/no_duplicates.fa"
 
 # Background model.
 fasta-get-markov "$genome_sanitized" > "$indexing_output/genome.bg"

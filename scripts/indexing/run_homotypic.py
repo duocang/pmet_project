@@ -36,7 +36,7 @@ The Python helpers used:
     check_homotypic_contract.py.
 
 The external tools used (must be on PATH):
-    samtools, bedtools, sortBed, fasta-get-markov, perl (for gff3sort.pl),
+    samtools, bedtools, sortBed, fasta-get-markov
     build/indexing_fimo_fused.
 
 Pipelines that build their own gene BED differently (06/07 use
@@ -51,6 +51,8 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+
+from sort_gff3 import sort_gff3
 
 
 PY_DIR = Path(__file__).resolve().parent
@@ -119,11 +121,6 @@ def main() -> int:
         default=REPO_ROOT / "build" / "indexing_fimo_fused",
         help="Path to the indexing_fimo_fused binary.",
     )
-    parser.add_argument(
-        "--gff3sort",
-        type=Path,
-        default=REPO_ROOT / "scripts" / "third_party" / "gff3sort" / "gff3sort.pl",
-    )
     args = parser.parse_args()
 
     out = args.output_dir
@@ -143,9 +140,8 @@ def main() -> int:
 
     # ---- 1. Sort GFF3 ----
     step("1. Sorting GFF3")
-    args.gff3sort.chmod(0o755)
-    with sorted_gff3.open("w") as fh:
-        run(["perl", str(args.gff3sort), str(args.anno)], stdout=fh)
+    with sorted_gff3.open("wb") as fh:
+        sort_gff3(args.anno, fh)
 
     # ---- 2. Build gene BED ----
     step(f"2. Building gene BED (gene_features={args.gene_features})")

@@ -64,7 +64,7 @@ setup_pmet() {
 # ==============================================================================
 
 core_bins=("python3" "pip" "pip3" "fasta-get-markov" "parallel" "bedtools" "samtools")
-py_packages=("numpy" "pandas" "scipy" "biopython" "matplotlib")
+py_packages=("numpy" "pandas" "scipy" "matplotlib")
 
 # ==============================================================================
 # Main
@@ -110,6 +110,6 @@ print_list "\nPython packages needed:" "${py_packages[@]}"
 
 print_orange "\n------------------------------------------"
 print_orange "Tips:"
-print_orange "  • Install Python packages: pip install numpy pandas scipy biopython matplotlib"
+print_orange "  • Install Python packages: pip install numpy pandas scipy matplotlib"
 print_orange "  • Setup PMET binaries:     make build  (or: $0 --setup-pmet)"
 print_orange "------------------------------------------\n"

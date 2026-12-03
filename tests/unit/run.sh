@@ -38,6 +38,9 @@ fi
 run_one "static heatmaps vs recorded reference (Python)" \
     "$PYTHON" tests/unit/test_heatmap.py
 
+run_one "GFF3 sort + interval lengths (Python)" \
+    "$PYTHON" tests/unit/test_indexing_helpers.py
+
 run_one "watchdog staleness (Python)" \
     "$PYTHON" tests/unit/test_watchdog_staleness.py
 
