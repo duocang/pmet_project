@@ -16,12 +16,14 @@ from collections import defaultdict
 from pathlib import Path
 from threading import Lock
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from pydantic import BaseModel
 
 from ...config import config
 from ...services import audit, cleanup, healthcheck
+from .. import admin_sessions
 from ..models.admin import (
     AdminMeResponse, AdminSettingsResponse, AuditResponse, CleanupPreviewResponse,
     CleanupReport, HealthResponse, RotateTokenResponse,
@@ -95,7 +97,7 @@ def _reset_login_state_for_tests() -> None:
     with _login_lock:
         _login_failures.clear()
         _login_lockouts.clear()
-        _sessions.clear()
+    _sessions.clear()
 
 
 def _token_matches(candidate: Optional[str]) -> bool:
@@ -113,51 +115,42 @@ def _token_matches(candidate: Optional[str]) -> bool:
 
 
 # Session store. cookie value = session_id; the real ADMIN_TOKEN never
-# leaves the server. This way a cookie leak (browser memory dump, an
-# accidental log line, a stale shared device) gives the attacker only
-# one revocable session — not the token itself. logout deletes the
-# entry; rotate-token clears the whole dict so all browsers are kicked
-# at the same time the token file is overwritten.
-#
-# Process-local, like the throttle counters. Single-worker deploy
-# (current docker-compose) makes this sufficient; multi-worker would
-# want redis (same caveat as #19 in docs/TODO.md system-review backlog).
+# leaves the server. A leaked cookie is one revocable session, not the
+# token: logout removes it and rotate-token removes them all. Storage is
+# in api/admin_sessions.py. Login throttle counters stay process-local.
 _SESSION_TTL_SEC = 60 * 60 * 24 * 30  # mirrors the cookie max_age
-_sessions: dict[str, float] = {}  # session_id → created monotonic
+_sessions = admin_sessions.build_store()
 
 
 def _new_session() -> str:
-    """Mint a fresh random session ID and record its creation time."""
-    sid = secrets.token_hex(16)  # 32-char hex, 128 bits — collision-resistant
-    with _login_lock:
-        _sessions[sid] = time.monotonic()
+    sid = secrets.token_hex(16)  # 128 bits
+    _sessions.add(sid, _SESSION_TTL_SEC)
     return sid
 
 
 def _session_valid(sid: Optional[str]) -> bool:
-    """Check whether a cookie-supplied session_id is currently active."""
-    if not sid:
-        return False
-    with _login_lock:
-        created = _sessions.get(sid)
-        if created is None:
-            return False
-        if time.monotonic() - created > _SESSION_TTL_SEC:
-            _sessions.pop(sid, None)
-            return False
-        return True
+    return bool(sid) and _sessions.exists(sid)
 
 
 def _drop_session(sid: Optional[str]) -> None:
-    if not sid:
-        return
-    with _login_lock:
-        _sessions.pop(sid, None)
+    if sid:
+        _sessions.remove(sid)
 
 
 def _drop_all_sessions() -> None:
-    with _login_lock:
-        _sessions.clear()
+    _sessions.clear()
+
+
+def _use_secure_cookie(request: Request) -> bool:
+    """Secure whenever the browser reached us over https. A TLS edge in front
+    of nginx makes the forwarded scheme read "http", so a request for the
+    public https host counts too. Plain-http LAN and localhost keep working."""
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    if scheme.split(",")[0].strip() == "https":
+        return True
+    public = urlparse(config.PUBLIC_BASE_URL)
+    host = request.headers.get("host", "").split(":")[0]
+    return public.scheme == "https" and host == public.hostname
 
 
 class LoginPayload(BaseModel):
@@ -213,11 +206,6 @@ async def login(payload: LoginPayload, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Invalid token")
     _login_record_success(ip)
     audit.emit(action="login_ok", ok=True, ip=ip)
-    # Mint a session_id and stash it server-side. cookie value = session
-    # id — the admin token never leaves the host. 30-day cookie matches
-    # the in-memory TTL. httpOnly + samesite=lax. Secure flag is omitted
-    # because the dev stack runs over plain http on localhost; nginx in
-    # production should add it via the proxy.
     sid = _new_session()
     response.set_cookie(
         key=ADMIN_COOKIE,
@@ -225,6 +213,7 @@ async def login(payload: LoginPayload, request: Request, response: Response):
         max_age=_SESSION_TTL_SEC,
         httponly=True,
         samesite="lax",
+        secure=_use_secure_cookie(request),
     )
     return {"ok": True}
 
@@ -363,8 +352,7 @@ async def rotate_token(request: Request, response: Response):
     manager.
 
     Existing sessions on other browsers / tabs are killed immediately
-    because ``_drop_all_sessions()`` empties the in-memory session
-    store; their cookies still carry a session_id, but that id is no
+    because ``_drop_all_sessions()`` empties the session store; their cookies still carry a session_id, but that id is no
     longer in the store, so ``require_admin`` will 401 them.
     """
     new_token = secrets.token_hex(32)

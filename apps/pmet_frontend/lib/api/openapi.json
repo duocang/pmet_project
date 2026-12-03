@@ -2824,7 +2824,7 @@
     },
     "/api/admin/rotate-token": {
       "post": {
-        "description": "Generate a fresh 256-bit hex token, write it to\n``admin_token.txt``, invalidate every active session, and return\nthe new token *once* so the operator can copy it to a password\nmanager.\n\nExisting sessions on other browsers / tabs are killed immediately\nbecause ``_drop_all_sessions()`` empties the in-memory session\nstore; their cookies still carry a session_id, but that id is no\nlonger in the store, so ``require_admin`` will 401 them.",
+        "description": "Generate a fresh 256-bit hex token, write it to\n``admin_token.txt``, invalidate every active session, and return\nthe new token *once* so the operator can copy it to a password\nmanager.\n\nExisting sessions on other browsers / tabs are killed immediately\nbecause ``_drop_all_sessions()`` empties the session store; their cookies still carry a session_id, but that id is no\nlonger in the store, so ``require_admin`` will 401 them.",
         "operationId": "rotate_token_api_admin_rotate_token_post",
         "parameters": [
           {

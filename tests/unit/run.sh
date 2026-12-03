@@ -74,6 +74,9 @@ run_one "API response baseline (Python)" \
 run_one "API schema + error shape (Python)" \
     "$PYTHON" tests/unit/test_api_schema.py
 
+run_one "CORS, cookie flags, admin session store (Python)" \
+    "$PYTHON" tests/unit/test_api_security.py
+
 run_one "list_tasks pagination + filter (Python)" \
     "$PYTHON" tests/unit/test_list_tasks_pagination.py
 

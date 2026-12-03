@@ -164,8 +164,7 @@ export interface paths {
          *     manager.
          *
          *     Existing sessions on other browsers / tabs are killed immediately
-         *     because ``_drop_all_sessions()`` empties the in-memory session
-         *     store; their cookies still carry a session_id, but that id is no
+         *     because ``_drop_all_sessions()`` empties the session store; their cookies still carry a session_id, but that id is no
          *     longer in the store, so ``require_admin`` will 401 them.
          */
         post: operations["rotate_token_api_admin_rotate_token_post"];

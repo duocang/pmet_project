@@ -117,6 +117,7 @@ A `✗` in any stage means that stage failed; the line right after it is the act
 | Variable | Default | Description |
 |---|---|---|
 | `REDIS_URL`               | `redis://localhost:6379/0`        | Redis connection URL |
+| `PMET_CORS_ORIGINS`       | empty (same-origin only)          | Comma-separated origins allowed to call the API, e.g. `http://localhost:3000` for `next dev` |
 | `PMET_WORKERS`            | `2`                               | Number of Celery worker processes |
 | `PMET_RESULT_DIR_REL`     | `results/app`                     | Per-task output dir (relative to the backend's `RESULT_DIR` root) |
 | `PMET_LIVENESS_TIMEOUT_SEC` | `900`                           | watchdog kills tasks idle longer than this |
@@ -272,6 +273,7 @@ RESULTS: 5/5 passed
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `REDIS_URL`                 | `redis://localhost:6379/0` | Redis 连接 URL |
+| `PMET_CORS_ORIGINS`         | 空（仅同源）               | 允许调用 API 的来源，逗号分隔；`next dev` 时设为 `http://localhost:3000` |
 | `PMET_WORKERS`              | `2`                        | Celery worker 进程数 |
 | `PMET_RESULT_DIR_REL`       | `results/app`              | 单任务输出目录（相对于后端 `RESULT_DIR` 根） |
 | `PMET_LIVENESS_TIMEOUT_SEC` | `900`                      | watchdog 杀超过此秒数无 progress 的任务 |
