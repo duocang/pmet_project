@@ -1,8 +1,7 @@
 #!/bin/bash
 # ==============================================================================
 # Pipeline 01: CPU benchmark — heterotypic search on a precomputed promoter
-# index, comparing single-CPU (build/pmet) against multi-threaded
-# (build/pairing_parallel).
+# index, running build/pairing_parallel with one thread and with several.
 # ==============================================================================
 
 set -euo pipefail
@@ -44,13 +43,10 @@ trap 'rm -f "$temp_genes"' EXIT
 
 # ==================== Shared runner ====================
 # Run one heterotypic pass with the given binary into $output/<subdir>, then
-# consolidate per-motif hits and draw the heatmap. Extra arguments after the
-# subdir are forwarded verbatim to the binary (e.g. -t for pairing_parallel).
+# consolidate per-thread output and draw the heatmap.
 
 run_pmet_pass() {
-    local binary="$1"
-    local subdir="$2"
-    shift 2
+    local subdir="$1" threads="$2"
 
     local out_dir="$output/$subdir"
     mkdir -p "$out_dir"
@@ -58,7 +54,8 @@ run_pmet_pass() {
     # Restrict the gene list to genes present in the precomputed index.
     grep -Ff "$indexoutput/universe.txt" "$gene_input_file" > "$temp_genes"
 
-    "$binary"                                       \
+    local start=$SECONDS
+    build/pairing_parallel                          \
         -d .                                        \
         -g "$temp_genes"                            \
         -i "$icthresh"                              \
@@ -67,28 +64,17 @@ run_pmet_pass() {
         -c "$indexoutput/IC.txt"                    \
         -f "$indexoutput/fimohits"                  \
         -o "$out_dir"                               \
-        "$@"
+        -t "$threads"
+    print_green "pairing with $threads thread(s): $((SECONDS - start)) s"
 
-    # `build/pmet` writes a single $out_dir/motif_output.txt directly.
-    # `build/pairing_parallel` writes per-cluster .txt files; concatenate them.
-    # In the latter case, redirecting into $out_dir/motif_output.txt while
-    # the glob `$out_dir/*.txt` still contains it would self-clobber, so
-    # build the consolidated file via mktemp first.
-    case "$(basename "$binary")" in
-        pmet)
-            : # already wrote $out_dir/motif_output.txt
-            ;;
-        *)
-            # Idempotent: rm any prior aggregate so it's not picked up
-            # by the *.txt glob on a re-run.
-            rm -f "$out_dir/motif_output.txt"
-            local concat_tmp
-            concat_tmp=$(mktemp)
-            cat "$out_dir"/*.txt > "$concat_tmp"
-            rm -f "$out_dir"/temp*.txt
-            mv "$concat_tmp" "$out_dir/motif_output.txt"
-            ;;
-    esac
+    # pairing_parallel writes per-thread .txt files; concatenate them. Build
+    # the result via mktemp so the glob never includes its own output.
+    rm -f "$out_dir/motif_output.txt"
+    local concat_tmp
+    concat_tmp=$(mktemp)
+    cat "$out_dir"/*.txt > "$concat_tmp"
+    rm -f "$out_dir"/temp*.txt
+    mv "$concat_tmp" "$out_dir/motif_output.txt"
 
     Rscript scripts/plotting/draw_heatmap.R    \
         Overlap                         \
@@ -100,10 +86,10 @@ run_pmet_pass() {
         "$heatmap_unique"
 }
 
-# ==================== Single-CPU ====================
-print_green "Searching for heterotypic motif hits with single CPU..."
-run_pmet_pass build/pmet single
+# ==================== Single thread ====================
+print_green "Searching for heterotypic motif hits with one thread..."
+run_pmet_pass single 1
 
 # ==================== Parallel ====================
-print_green "Searching for heterotypic motif hits with pairing_parallel..."
-run_pmet_pass build/pairing_parallel parallel -t "$parallel_threads"
+print_green "Searching for heterotypic motif hits with $parallel_threads threads..."
+run_pmet_pass parallel "$parallel_threads"

@@ -28,7 +28,7 @@ PMET has two stages — indexing (the slow scan) and pairing (the per-cluster te
 
 ### Why we have to write it down
 
-The pairing binary (`build/pairing_parallel`, also `build/pmetParallel`, `build/pmet`) assumes a fixed shape: five files at the top, plus one `fimohits/` subdirectory. If indexing writes the wrong shape — wrong column order, missing motif, gene IDs that don't agree across files — pairing fails *late*, in confusing ways: a bizarre segfault deep in C++, or "0 enriched pairs" that's actually a silent data mismatch.
+The pairing binary (`build/pairing_parallel`) assumes a fixed shape: five files at the top, plus one `fimohits/` subdirectory. If indexing writes the wrong shape — wrong column order, missing motif, gene IDs that don't agree across files — pairing fails *late*, in confusing ways: a bizarre segfault deep in C++, or "0 enriched pairs" that's actually a silent data mismatch.
 
 Codifying the contract here gives three concrete things:
 
@@ -159,7 +159,7 @@ PMET 有两个阶段 —— indexing（重扫描）和 pairing（per-cluster 检
 
 ### 为什么必须写下来
 
-pairing 二进制（`build/pairing_parallel`，也包括 `build/pmetParallel`、`build/pmet`）假定一个固定形态：顶层 5 个文件 + 一个 `fimohits/` 子目录。indexing 若写出不符的形态 —— 列序错、缺 motif、跨文件 gene ID 不一致 —— pairing 会**很晚才挂**、报错也费解：可能是 C++ 深处一个莫名其妙的 segfault，也可能是"0 个富集对"——其实是数据没对上，silently 出了错。
+pairing 二进制（`build/pairing_parallel`）假定一个固定形态：顶层 5 个文件 + 一个 `fimohits/` 子目录。indexing 若写出不符的形态 —— 列序错、缺 motif、跨文件 gene ID 不一致 —— pairing 会**很晚才挂**、报错也费解：可能是 C++ 深处一个莫名其妙的 segfault，也可能是"0 个富集对"——其实是数据没对上，silently 出了错。
 
 把契约写在这里能给三样具体东西：
 

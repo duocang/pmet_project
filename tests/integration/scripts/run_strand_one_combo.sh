@@ -29,7 +29,7 @@ topn=${TOPN:-5000}
 src=scripts/bench/02_perf_params.sh
 
 # The patched copy must live next to the original so its
-# `script_dir=$(cd -- "$(dirname "$0")/../../.." && pwd)` resolves to the
+# `script_dir=$(cd -- "$(dirname "$0")/../.." && pwd)` resolves to the
 # repo root. /tmp would put script_dir somewhere unrelated and break
 # every relative path. Use a deterministic name and clean up on EXIT.
 patched=scripts/bench/.smoke_02_one_combo.sh

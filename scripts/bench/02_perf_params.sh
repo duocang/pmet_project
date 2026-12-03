@@ -7,7 +7,7 @@
 #
 # Structure:
 #   [A] shared/                — run once: genome strip, faidx, gene BED,
-#                                length-to-TSS, memefile split, IC
+#                                length-to-TSS, upper-cased MEME, IC
 #   [B] LEN{p}_FIMO{f}/        — run per promoter length: promoter BED + FASTA
 #                                + Markov bg + promoter_lengths + universe
 #   [C] LEN{p}_K{k}_N{n}_FIMO{f}/ — run per (length, maxk, topn): FIMO hits +
@@ -64,13 +64,13 @@ mkdir -p "$shared_dir" "$heterotypic_output" "$plot_output" "$logDir"
 
 # Binaries / tools
 BIN_DIR=build
-BIN_FIMO="$BIN_DIR/fimo"
+BIN_INDEX="$BIN_DIR/indexing_fimo_fused"
 BIN_PMET="$BIN_DIR/pairing_parallel"
 PY=scripts/indexing
 
 # ==================== Preflight ====================
 
-for f in "$genome" "$anno" "$meme" "$BIN_FIMO" "$BIN_PMET"; do
+for f in "$genome" "$anno" "$meme" "$BIN_INDEX" "$BIN_PMET"; do
     if [[ ! -f "$f" ]]; then
         print_red "Required input not found: $f"
         [[ "$f" == "$meme" ]] && print_orange "    (obtain Franco-Zorrilla_et_al_2014.meme separately)"
@@ -90,7 +90,7 @@ if [[ "$gff3_chr" != "$fasta_chr" ]]; then
     exit 1
 fi
 
-chmod a+x "$BIN_FIMO" "$BIN_PMET" scripts/third_party/gff3sort/gff3sort.pl
+chmod a+x "$BIN_INDEX" "$BIN_PMET" scripts/third_party/gff3sort/gff3sort.pl
 
 # ==================== Helpers ====================
 
@@ -144,9 +144,9 @@ prepare_shared() {
         "$shared_dir/bedgenome.genome" \
         "$shared_dir/length_to_tss.txt"
 
-    # 8. Split MEME file into per-thread batches (used by FIMO for every combo)
-    mkdir -p "$shared_dir/memefiles"
-    python3 "$PY/parse_meme_batches.py" "$meme" "$shared_dir/memefiles/" "$threads"
+    # 8. Upper-case MOTIF lines so motif ids match IC.txt, which pairing
+    #    joins against fimohits and binomial_thresholds
+    awk '/^MOTIF/ { print toupper($0); next } { print }' "$meme" > "$shared_dir/meme_upper.meme"
 
     # 9. Information content per motif (reads combined MEME directly)
     python3 "$PY/calculate_ic_from_meme.py" "$meme" "$shared_dir/IC.txt"
@@ -201,21 +201,15 @@ run_fimo_combo() {
     rm -rf "$out"
     mkdir -p "$out/fimohits"
 
-    # Run one FIMO per motif batch in parallel; each batch has a non-overlapping
-    # slice of motifs so they write distinct files in fimohits/.
-    # Command must be a single string for GNU parallel; {} is its own placeholder.
-    find "$shared_dir/memefiles" -name '*.txt' | \
-        parallel --jobs="$threads" \
-            "$BIN_FIMO --topk $maxk --topn $topn --text --no-qvalue --thresh $fimothresh --verbosity 1 --oc $out/fimohits --bgfile $length_dir/promoters.bg {} $length_dir/promoters.fa $length_dir/promoter_lengths.txt"
+    OMP_NUM_THREADS="$threads" "$BIN_INDEX" \
+        --no-qvalue --text --thresh "$fimothresh" --verbosity 1 \
+        --bgfile "$length_dir/promoters.bg" \
+        --topn "$topn" --topk "$maxk" \
+        --oc "$out" \
+        "$shared_dir/meme_upper.meme" "$length_dir/promoters.fa" "$length_dir/promoter_lengths.txt"
 
-    # FIMO writes binomial_thresholds.txt into fimohits/; pairing_parallel expects it one level up.
-    # Parallel FIMO batches race to write this file; the row order is therefore
-    # nondeterministic across runs. Sort by motif to make the file content
-    # byte-stable (downstream binaries do not depend on row order).
-    if [[ -f "$out/fimohits/binomial_thresholds.txt" ]]; then
-        sort -o "$out/fimohits/binomial_thresholds.txt" "$out/fimohits/binomial_thresholds.txt"
-        mv "$out/fimohits/binomial_thresholds.txt" "$out/binomial_thresholds.txt"
-    fi
+    # Motifs are scanned in parallel, so row order varies between runs.
+    sort -o "$out/binomial_thresholds.txt" "$out/binomial_thresholds.txt"
 }
 
 # ==================== [D] Heterotypic for one (task, length, maxk, topn) ====================
