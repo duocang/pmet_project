@@ -7,7 +7,10 @@ import json
 
 from pydantic import BaseModel
 
-from ..models.task import TaskCreate, TaskResponse, TaskStatus, TaskMode, TaskListResponse
+from ..models.task import (
+    CancelResponse, EstimateResponse, TaskCreate, TaskListResponse, TaskMode,
+    TaskProgressResponse, TaskResponse, TaskStatus,
+)
 from ..upload_sessions import UPLOAD_SESSION_RE, consume_upload_session, validate_upload_session
 from ...config import config
 from ...proc import kill_process_tree
@@ -534,7 +537,7 @@ async def get_task(task_id: str):
     )
 
 
-@router.get("/{task_id}/result")
+@router.get("/{task_id}/result", response_class=FileResponse, responses={200: {"content": {"application/zip": {}}}})
 async def download_result(task_id: str):
     """Download task result as zip file"""
     result_zip = config.RESULT_DIR / f"{task_id}.zip"
@@ -543,7 +546,7 @@ async def download_result(task_id: str):
     return FileResponse(result_zip, media_type="application/zip", filename=f"{task_id}.zip")
 
 
-@router.get("/{task_id}/partial-result")
+@router.get("/{task_id}/partial-result", response_class=FileResponse, responses={200: {"content": {"application/octet-stream": {}}}})
 async def download_partial_result(task_id: str):
     """Download motif_output.txt directly when the task was marked failed
     but the pairing stage finished. Companion to the partial_result_link
@@ -666,7 +669,8 @@ async def list_tasks(
     return TaskListResponse(tasks=tasks, total=len(matched))
 
 
-@router.get("/{task_id}/progress")
+@router.get("/{task_id}/progress", response_model=TaskProgressResponse,
+            response_model_exclude_none=True)
 async def get_task_progress(task_id: str):
     """Return the live progress.json the worker writes via
     scripts/lib/progress.sh. Returns {"running": false} when the file is
@@ -700,7 +704,7 @@ async def get_task_progress(task_id: str):
         return {"running": False}
 
 
-@router.post("/estimate")
+@router.post("/estimate", response_model=EstimateResponse)
 async def estimate_task(payload: EstimatePayload):
     """Predict task runtime from input metadata. Returns a range
     [estimate, 2 × estimate]; the upper bound is the conservative figure
@@ -710,7 +714,8 @@ async def estimate_task(payload: EstimatePayload):
     return _runtime_estimate_response(payload.model_dump())
 
 
-@router.post("/{task_id}/cancel", dependencies=[Depends(require_admin)])
+@router.post("/{task_id}/cancel", response_model=CancelResponse,
+             dependencies=[Depends(require_admin)])
 async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
     """Admin-only: terminate a running task.
 

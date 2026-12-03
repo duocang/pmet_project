@@ -28,7 +28,7 @@ DEMO_FILES: dict[tuple[str, str], tuple[str, str]] = {
 }
 
 
-@router.get("/example-result")
+@router.get("/example-result", response_class=FileResponse, responses={200: {"content": {"text/plain": {}}}})
 async def get_example_result():
     full = config.PROJECT_ROOT / "data" / "demos" / "results" / "example_pmet_result.txt"
     if not full.exists():
@@ -36,7 +36,7 @@ async def get_example_result():
     return FileResponse(path=str(full), filename="example_pmet_result.txt", media_type="text/plain")
 
 
-@router.get("/{mode}/{kind}/preview")
+@router.get("/{mode}/{kind}/preview", response_class=PlainTextResponse)
 async def get_demo_preview(mode: str, kind: str, lines: int = 200):
     """Stream the first ``lines`` lines of the demo file as plain text.
 
@@ -64,7 +64,7 @@ async def get_demo_preview(mode: str, kind: str, lines: int = 200):
     return PlainTextResponse("".join(out))
 
 
-@router.get("/{mode}/{kind}")
+@router.get("/{mode}/{kind}", response_class=FileResponse, responses={200: {"content": {"application/octet-stream": {}}}})
 async def get_demo_file(mode: str, kind: str):
     entry = DEMO_FILES.get((mode, kind))
     if not entry:

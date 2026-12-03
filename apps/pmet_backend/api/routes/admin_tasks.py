@@ -27,6 +27,7 @@ from pydantic import BaseModel
 
 from ...config import config
 from ...services import audit
+from ..models.admin import TaskDebugResponse, TaskNoteResponse, TaskRerunResponse
 from .admin import require_admin, _client_ip
 
 
@@ -50,7 +51,7 @@ def _load_meta(task_id: str) -> dict:
     return data
 
 
-@router.get("/{task_id}/debug", dependencies=[Depends(require_admin)])
+@router.get("/{task_id}/debug", response_model=TaskDebugResponse, dependencies=[Depends(require_admin)])
 async def task_debug(task_id: str):
     """Pretty-printed metadata + stderr tail. Admin-only — exposes
     things normal users shouldn't see (other clusters' email patterns,
@@ -78,7 +79,7 @@ class AdminNote(BaseModel):
     note: Optional[str] = None  # empty / None clears the note
 
 
-@router.put("/{task_id}/note", dependencies=[Depends(require_admin)])
+@router.put("/{task_id}/note", response_model=TaskNoteResponse, dependencies=[Depends(require_admin)])
 async def task_set_note(task_id: str, payload: AdminNote, request: Request):
     """Attach / clear an admin-authored note on a task. Visible to the
     user as a banner on the task detail page (so the admin can say
@@ -114,7 +115,7 @@ def _rerun_task_id(orig: str) -> str:
     return f"{_RERUN_PREFIX}_{safe}_{secrets.token_hex(4)}"
 
 
-@router.post("/{task_id}/rerun", dependencies=[Depends(require_admin)])
+@router.post("/{task_id}/rerun", response_model=TaskRerunResponse, dependencies=[Depends(require_admin)])
 async def task_rerun(task_id: str, request: Request):
     """Duplicate the task with a fresh task_id and queue the rerun.
 

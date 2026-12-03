@@ -6,6 +6,10 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from ...config import config
+from ..models.indexing import (
+    GenomeCatalogResponse, IndexingListResponse, MotifDbCatalogResponse,
+    MotifDbDetailResponse, SpeciesDetailResponse,
+)
 
 router = APIRouter(prefix="/indexing", tags=["indexing"])
 
@@ -128,7 +132,7 @@ def _read_fimohits(db_dir: Path) -> tuple[int, list[str]]:
     return len(names), names[:_MOTIF_SAMPLE_SIZE]
 
 
-@router.get("")
+@router.get("", response_model=IndexingListResponse, response_model_exclude_none=True)
 async def list_indexing():
     """List available pre-computed indexing databases.
 
@@ -156,7 +160,7 @@ async def list_indexing():
     return {"entries": entries}
 
 
-@router.get("/genomes")
+@router.get("/genomes", response_model=GenomeCatalogResponse)
 async def list_genomes():
     """Catalog of all documented genomes from genome_annotation.json.
 
@@ -199,7 +203,7 @@ def _local_meme_for(name: str) -> Optional[Path]:
     return candidate
 
 
-@router.get("/motif-databases")
+@router.get("/motif-databases", response_model=MotifDbCatalogResponse)
 async def list_motif_databases():
     """Catalog of motif databases (name -> source URL) from
     motif_databases.json. Same path-literal-before-capture caveat as
@@ -222,7 +226,7 @@ async def list_motif_databases():
     return {"databases": out}
 
 
-@router.get("/motif-databases/{name}/file")
+@router.get("/motif-databases/{name}/file", response_class=FileResponse, responses={200: {"content": {"text/plain": {}}}})
 async def download_motif_database(name: str):
     """Stream the local data/motifs/<name>.meme file as a download.
 
@@ -257,7 +261,7 @@ def _species_block(species: str, species_meta: dict, species_dir: Path) -> dict:
     }
 
 
-@router.get("/{species}")
+@router.get("/{species}", response_model=SpeciesDetailResponse)
 async def get_species_detail(species: str):
     """Species-level detail for the submit-form expandable panel.
 
@@ -276,7 +280,7 @@ async def get_species_detail(species: str):
     return {"species": _species_block(species, species_meta, species_dir)}
 
 
-@router.get("/{species}/{motif_db}")
+@router.get("/{species}/{motif_db}", response_model=MotifDbDetailResponse)
 async def get_motif_db_detail(species: str, motif_db: str):
     """Motif-database-level detail (counts, source URL) for the
     submit-form expandable panel. Species block is served separately by

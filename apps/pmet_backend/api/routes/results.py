@@ -5,6 +5,7 @@ import csv
 from typing import Optional
 
 from ...config import config
+from ..models.results import GenesUsedResponse, ResultRowsResponse, ResultSummaryResponse
 
 router = APIRouter(prefix="/results", tags=["results"])
 
@@ -45,7 +46,7 @@ def _parse_row(row: list[str]) -> dict:
     }
 
 
-@router.get("/{task_id}/raw")
+@router.get("/{task_id}/raw", response_class=FileResponse, responses={200: {"content": {"text/tab-separated-values": {}}}})
 async def get_task_raw_output(task_id: str):
     """Return the task's motif_output.txt as a plain text/tab-separated
     file, with no row cap and no server-side filtering.
@@ -77,7 +78,7 @@ async def get_task_raw_output(task_id: str):
     )
 
 
-@router.get("/{task_id}")
+@router.get("/{task_id}", response_model=ResultRowsResponse)
 async def get_task_results(
     task_id: str,
     cluster: Optional[str] = None,
@@ -139,7 +140,7 @@ async def get_task_results(
         raise HTTPException(status_code=500, detail=f"Failed to parse results: {str(e)}")
 
 
-@router.get("/{task_id}/summary")
+@router.get("/{task_id}/summary", response_model=ResultSummaryResponse)
 async def get_result_summary(task_id: str):
     output_file = _find_output_file(task_id)
 
@@ -187,7 +188,7 @@ async def get_result_summary(task_id: str):
         raise HTTPException(status_code=500, detail=f"Failed to parse results: {str(e)}")
 
 
-@router.get("/{task_id}/genes-used")
+@router.get("/{task_id}/genes-used", response_model=GenesUsedResponse)
 async def get_genes_used(task_id: str):
     result_dir = config.RESULT_DIR / task_id
 

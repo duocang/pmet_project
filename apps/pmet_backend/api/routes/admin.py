@@ -22,6 +22,11 @@ from pydantic import BaseModel
 
 from ...config import config
 from ...services import audit, cleanup, healthcheck
+from ..models.admin import (
+    AdminMeResponse, AdminSettingsResponse, AuditResponse, CleanupPreviewResponse,
+    CleanupReport, HealthResponse, RotateTokenResponse,
+)
+from ..models.common import OkResponse
 
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -159,7 +164,7 @@ class LoginPayload(BaseModel):
     token: str
 
 
-class AdminSettings(BaseModel):
+class AdminSettingsUpdate(BaseModel):
     notify_on_submit: Optional[bool] = None
     notify_user_on_start: Optional[bool] = None
     submissions_paused: Optional[bool] = None
@@ -196,7 +201,7 @@ def is_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
     return bool(config.ADMIN_TOKEN) and _session_valid(pmet_admin)
 
 
-@router.post("/login")
+@router.post("/login", response_model=OkResponse)
 async def login(payload: LoginPayload, request: Request, response: Response):
     if not config.ADMIN_TOKEN:
         raise HTTPException(status_code=503, detail="Admin not configured")
@@ -224,7 +229,7 @@ async def login(payload: LoginPayload, request: Request, response: Response):
     return {"ok": True}
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=OkResponse)
 async def logout(request: Request, response: Response,
                  pmet_admin: Optional[str] = Cookie(default=None)):
     audit.emit(action="logout", ok=True, ip=_client_ip(request))
@@ -233,7 +238,7 @@ async def logout(request: Request, response: Response,
     return {"ok": True}
 
 
-@router.get("/me")
+@router.get("/me", response_model=AdminMeResponse)
 async def me(pmet_admin: Optional[str] = Cookie(default=None)):
     """Used by the frontend to flip into admin mode. Returns 200 + is_admin
     rather than 401 so the frontend can render anonymously without spamming
@@ -261,13 +266,13 @@ def _settings_snapshot() -> dict:
     }
 
 
-@router.get("/settings", dependencies=[Depends(require_admin)])
+@router.get("/settings", response_model=AdminSettingsResponse, dependencies=[Depends(require_admin)])
 async def get_settings():
     return _settings_snapshot()
 
 
-@router.put("/settings", dependencies=[Depends(require_admin)])
-async def update_settings(payload: AdminSettings, request: Request):
+@router.put("/settings", response_model=AdminSettingsResponse, dependencies=[Depends(require_admin)])
+async def update_settings(payload: AdminSettingsUpdate, request: Request):
     path = _settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     existing: dict = {}
@@ -310,7 +315,7 @@ async def update_settings(payload: AdminSettings, request: Request):
     return _settings_snapshot()
 
 
-@router.get("/audit", dependencies=[Depends(require_admin)])
+@router.get("/audit", response_model=AuditResponse, response_model_exclude_none=True, dependencies=[Depends(require_admin)])
 async def get_audit(n: int = 200, category: Optional[str] = None):
     """Return the most-recent audit records (newest first). Capped at 1000
     server-side so an over-eager client can't make us read everything.
@@ -319,13 +324,13 @@ async def get_audit(n: int = 200, category: Optional[str] = None):
     return {"records": audit.read_tail(n=n, category=category)}
 
 
-@router.get("/health/check", dependencies=[Depends(require_admin)])
+@router.get("/health/check", response_model=HealthResponse, dependencies=[Depends(require_admin)])
 async def health_check():
     """Run all admin self-test probes and return the combined report."""
     return healthcheck.run_all()
 
 
-@router.get("/cleanup/preview", dependencies=[Depends(require_admin)])
+@router.get("/cleanup/preview", response_model=CleanupPreviewResponse, dependencies=[Depends(require_admin)])
 async def cleanup_preview():
     """Cheap preview — how many tasks would the next sweep delete?"""
     days = config.RESULT_RETENTION_DAYS or 0
@@ -335,7 +340,7 @@ async def cleanup_preview():
     }
 
 
-@router.post("/cleanup/run", dependencies=[Depends(require_admin)])
+@router.post("/cleanup/run", response_model=CleanupReport, response_model_exclude_none=True, dependencies=[Depends(require_admin)])
 async def cleanup_run(request: Request):
     """Sweep once. ``retention_days`` is read from current config; the
     operator changes it via the settings card."""
@@ -350,7 +355,7 @@ async def cleanup_run(request: Request):
     return report
 
 
-@router.post("/rotate-token", dependencies=[Depends(require_admin)])
+@router.post("/rotate-token", response_model=RotateTokenResponse, dependencies=[Depends(require_admin)])
 async def rotate_token(request: Request, response: Response):
     """Generate a fresh 256-bit hex token, write it to
     ``admin_token.txt``, invalidate every active session, and return

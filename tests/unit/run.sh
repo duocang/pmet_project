@@ -71,6 +71,9 @@ run_one "fimo progress monitor (bash)" \
 run_one "API response baseline (Python)" \
     "$PYTHON" tests/unit/test_api_contract.py
 
+run_one "API schema + error shape (Python)" \
+    "$PYTHON" tests/unit/test_api_schema.py
+
 run_one "list_tasks pagination + filter (Python)" \
     "$PYTHON" tests/unit/test_list_tasks_pagination.py
 

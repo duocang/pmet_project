@@ -1,9 +1,11 @@
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
 
 from .routes import tasks, files, results, demo, indexing, admin, admin_stats, admin_tasks
 from ..config import config
+from .errors import ERROR_RESPONSES, validation_error_handler
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -19,6 +21,7 @@ app = FastAPI(
     description="Paired Motif Enrichment Tool - Task Submission and Management API",
     version="1.0.0",
     lifespan=lifespan,
+    responses=ERROR_RESPONSES,
     docs_url="/api/docs",
     redoc_url="/api/redoc",
     openapi_url="/api/openapi.json",
@@ -32,6 +35,8 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.add_exception_handler(RequestValidationError, validation_error_handler)
+
 app.include_router(tasks.router, prefix="/api")
 app.include_router(files.router, prefix="/api")
 app.include_router(results.router, prefix="/api")
@@ -42,7 +47,7 @@ app.include_router(admin_stats.router, prefix="/api")
 app.include_router(admin_tasks.router, prefix="/api")
 
 
-@app.get("/")
+@app.get("/", include_in_schema=False)
 async def root():
     return {
         "name": "PMET API",
@@ -51,6 +56,6 @@ async def root():
     }
 
 
-@app.get("/health")
+@app.get("/health", include_in_schema=False)
 async def health():
     return {"status": "healthy"}

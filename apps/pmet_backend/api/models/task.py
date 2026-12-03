@@ -3,6 +3,8 @@ from enum import Enum
 from typing import Literal, Optional
 from pydantic import BaseModel, EmailStr, Field, model_validator
 
+from .base import ResponseModel
+
 
 class TaskMode(str, Enum):
     PROMOTERS_PRE = "promoters_pre"
@@ -65,7 +67,47 @@ class TaskCreate(BaseModel):
         return self
 
 
-class TaskResponse(BaseModel):
+class TaskStage(ResponseModel):
+    name: Literal["indexing", "pairing", "heatmap", "zip"]
+    # "precomputed" = absent by mode design; "empty" = ran, nothing to show.
+    state: Literal["pending", "running", "completed", "failed", "skipped", "precomputed", "empty"]
+    note: Optional[str] = None
+
+
+class EstimateFactors(ResponseModel):
+    mode: str
+    ncpu: int
+    n_motifs: int
+    n_target_genes: int
+    n_intervals: int
+    fasta_size_bytes: int
+
+
+class EstimateResponse(ResponseModel):
+    estimate_seconds: int
+    lower_seconds: int
+    upper_seconds: int
+    factors: EstimateFactors
+
+
+class TaskProgressResponse(BaseModel):
+    """Only ``running`` is present when nothing is being executed."""
+
+    running: bool
+    stage: Optional[str] = None
+    stage_index: Optional[int] = None
+    total_stages: Optional[int] = None
+    label: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class CancelResponse(ResponseModel):
+    ok: bool
+    killed_pids: list[int]
+    task_id: str
+
+
+class TaskResponse(ResponseModel):
     task_id: str
     status: TaskStatus
     mode: TaskMode
@@ -109,7 +151,7 @@ class TaskResponse(BaseModel):
     premade_index: Optional[str] = None
     indexing_species: Optional[str] = None
     indexing_motif_db: Optional[str] = None
-    runtime_estimate: Optional[dict] = None
+    runtime_estimate: Optional[EstimateResponse] = None
 
     # Worker thread count read from current config (deploy/configure/
     # cpu_configuration.txt). Not historically frozen — reflects what
@@ -121,7 +163,7 @@ class TaskResponse(BaseModel):
     # adds the "WHICH stage produced output" detail that lets the UI
     # render a timeline + warnings panel without changing the persisted
     # status. Each stage entry: {name, state, note?}.
-    stages: Optional[list[dict]] = None
+    stages: Optional[list[TaskStage]] = None
     # Human-readable warnings derived from skipped stages with notes
     # (e.g. "heatmap: rendering failed; motif_output.txt is complete").
     warnings: Optional[list[str]] = None
@@ -133,10 +175,8 @@ class TaskResponse(BaseModel):
     # as a banner on the user's task detail page; null when unset.
     admin_note: Optional[str] = None
 
-    class Config:
-        from_attributes = True
 
 
-class TaskListResponse(BaseModel):
+class TaskListResponse(ResponseModel):
     tasks: list[TaskResponse]
     total: int
