@@ -19,8 +19,9 @@ export default function AdminDashboardPage() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (checked && !isAdmin) router.replace('/admin/login?next=/admin');
-  }, [checked, isAdmin, router]);
+    // Explicit logout paths navigate by themselves; don't override them.
+    if (checked && !isAdmin && !loggingOut) router.replace('/admin/login?next=/admin');
+  }, [checked, isAdmin, loggingOut, router]);
 
   const logout = async () => {
     setLoggingOut(true);
@@ -92,7 +93,7 @@ export default function AdminDashboardPage() {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
           {t('admin.dashboard.section.danger')}
         </h2>
-        <DangerZone />
+        <DangerZone onLogout={() => setLoggingOut(true)} />
       </section>
     </div>
   );
