@@ -209,6 +209,10 @@ class AnnotationTests(unittest.TestCase):
         path = gff(("1", "gene", 2001, 2500, "-", "ID=g"), ("1", "CDS", 2101, 2503, "-", "Parent=g"))
         self.assertEqual(read_genes(path, "ID=")["1"][0].utr_end, 2503)
 
+    def test_start_and_end_swapped(self):
+        path = gff(("1", "gene", 3000, 2001, "-", "ID=g"))
+        self.assertEqual(read_genes(path, "ID=")["1"], [Gene("g", 2000, 3000, "-", None)])
+
     def test_text_that_is_not_utf8(self):
         path = gff(("1", "gene", 1, 10, "+", "ID=g;Note=prot"))
         path.write_bytes(path.read_bytes().replace(b"prot", b"prot\xe9ine"))
@@ -265,6 +269,13 @@ class SequenceTests(unittest.TestCase):
         self.assertEqual((out / "universe.txt").read_text(), "m\np\n")
         self.assertEqual((out / "promoters.bed").read_text(), "1\t10\t30\tm\t1\t-\n1\t10\t30\tp\t1\t+\n")
 
+
+    def test_assembly_gaps_are_not_a_promoter(self):
+        out = Path(tempfile.mkdtemp())
+        genome = write(">1\n" + "N" * 81 + "A" * 19 + "C" * 100 + "n" * 80 + "A" * 20 + "C" * 100 + "\n")
+        path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
+        extract(genome, path, out, length=100)
+        self.assertEqual((out / "universe.txt").read_text(), "ok\n")
 
 if __name__ == "__main__":
     unittest.main()

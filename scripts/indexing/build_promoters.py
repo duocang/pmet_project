@@ -49,9 +49,10 @@ def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[
             if line.startswith("#") or len(cols) < 9:
                 continue
             try:
-                start, end = int(cols[3]) - 1, int(cols[4])
+                start, end = sorted((int(cols[3]), int(cols[4])))
             except ValueError:
                 raise SystemExit(f"error: {gff3}:{number}: start and end must be numbers")
+            start -= 1
             attrs = dict(part.strip().split("=", 1) for part in cols[8].split(";") if "=" in part)
             above = attrs["Parent"].split(",") if "Parent" in attrs else []
             if cols[2] in ("CDS", "exon") or cols[2].lower().endswith("utr"):
@@ -169,6 +170,8 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
             found = promoters(rows, len(sequence), length, gap, overlap, utr)
             for gene, start, end in sorted(found, key=lambda item: (item[1], item[2], item[0].name)):
                 piece = sequence[start:end].decode("ascii")
+                if len(piece) - piece.upper().count("N") < MIN_LENGTH:
+                    continue  # assembly gap
                 if gene.strand == "-":
                     piece = piece.translate(COMPLEMENT)[::-1]
                 bed.write(f"{chrom}\t{start}\t{end}\t{gene.name}\t1\t{gene.strand}\n")
@@ -182,7 +185,7 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
     if absent:
         print(f"        {absent} gene(s) on sequences missing from the FASTA: {', '.join(sorted(genes)[:5])}")
     if total - absent - kept:
-        print(f"        {total - absent - kept} gene(s) without {MIN_LENGTH} free bases upstream")
+        print(f"        {total - absent - kept} gene(s) without {MIN_LENGTH} free, known bases upstream")
     if not kept:
         raise SystemExit("error: no promoter found; check the gene id key, chromosome names and length")
     return kept
