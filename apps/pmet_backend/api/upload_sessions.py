@@ -30,7 +30,7 @@ def _valid_record_locked(session_id: Optional[str], token: Optional[str], now: f
     if record["expires_at"] < now:
         _SESSIONS.pop(session_id, None)
         return None
-    if not hmac.compare_digest(record["token"], token):
+    if not hmac.compare_digest(record["token"].encode(), token.encode()):
         return None
     return record
 

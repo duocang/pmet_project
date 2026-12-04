@@ -175,6 +175,10 @@ class UploadRouteTests(unittest.TestCase):
         )
         self.assertEqual(wrong.status_code, 401)
 
+        # Non-ASCII token → False (not TypeError / 500).
+        from pmet_backend.api.upload_sessions import validate_upload_session
+        self.assertFalse(validate_upload_session(sid, "非ASCII令牌"))
+
         # Cross-session token (issued for sid_b) → 401 against sid_a.
         sid_b = self._issue_session()
         cross = self._upload(
