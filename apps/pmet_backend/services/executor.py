@@ -190,7 +190,7 @@ class PMETExecutor:
 
             # The API runs in another container and cannot reach this process:
             # it marks the task as cancelled, and the workflow is stopped here.
-            deadline = time.monotonic() + 3600 * 24
+            deadline = time.monotonic() + config.TASK_TIMEOUT_SEC
             while True:
                 if self._cancelled(task_id):
                     self._stop(proc)

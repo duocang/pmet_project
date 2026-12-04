@@ -11,7 +11,7 @@ This test pins down what is permanent vs transient. Each new permanent
 snippet should land here as a fixture so a future rename in a bash
 script or a C++ source file can't silently demote it back to transient.
 
-Run via tests/unit/run.sh.
+Run via tests/run.sh.
 """
 
 from __future__ import annotations
@@ -46,12 +46,28 @@ PERMANENT_FIXTURES = {
     # scripts/workflows/*:check_file (gene file, fimohits dir, etc.)
     "missing_or_empty_gene_file":
         "ERROR: gene_file missing or empty",
-    # scripts/workflows/pair.sh:142
+    # scripts/workflows/pair.sh
     "missing_index_dir":
-        "ERROR: Index dir not found: /data/precomputed_indexes/UnknownSpecies",
-    # scripts/workflows/pair.sh:149
+        "Command failed: error: no such index: UnknownSpecies/CIS-BP2",
+    # scripts/workflows/common.sh, run_pairing
     "missing_fimohits_dir":
-        "ERROR: Index fimohits/ directory missing: /data/.../UnknownSpecies/fimohits",
+        "Command failed: error: index has no fimohits/: data/precomputed_indexes/X",
+    "pairing_failed":
+        "Command failed: 12 genes, 1 clusters\nerror: promoter of gene 'g' (length 3) is shorter than motif 'M'\n"
+        "error: pairing failed (see /app/results/t/pairing/pmet.log)",
+    "no_pairing_result":
+        "Command failed: error: pmet_pair wrote no results (see /app/results/t/pairing/pmet.log)",
+    "index_failed_validation":
+        "Command failed: IC.txt: motif B has no hit file\nerror: index failed validation",
+    "unreadable_gtf":
+        "Command failed: Traceback (most recent call last):\n  ...\nValueError: x\nerror: cannot read the GTF /app/x.gtf",
+    "foreign_output_dir":
+        "Command failed: error: refusing to overwrite /app/results/t/indexing: it is not empty and was not made by PMET",
+    "bad_number":
+        "Command failed: error: -k, -n and -t must be whole numbers above 0, got '0'",
+    # services/executor.py: a day was not enough, three more would not be either
+    "timed_out":
+        "Execution timed out",
     # scripts/workflows/common.sh
     "chromosome_name_mismatch":
         "error: chromosome name mismatch: GFF3 uses 'chr1', FASTA uses '1'",
@@ -113,10 +129,11 @@ TRANSIENT_FIXTURES = {
     # Wrapped form from executor.py for an arbitrary subprocess crash
     "command_failed_segfault":
         "Command failed: pmet_pair: Segmentation fault (core dumped)",
-    # Pairing scripts emit this when shards are missing — could be
-    # transient (worker killed mid-shard) so we leave it retryable.
-    "no_temp_shards":
-        "ERROR: pmet_pair produced no temp*.txt shards (see pmet.log)",
+    # A Python helper that crashed on the machine, not on the input
+    "helper_io_error":
+        "Command failed: Traceback (most recent call last):\n  ...\nOSError: [Errno 28] No space left on device",
+    "killed":
+        "Command failed: scripts/workflows/promoter.sh: line 98: 1234 Killed  python3 scripts/indexing/run_homotypic.py",
     # Empty / falsy
     "empty_string":
         "",
@@ -157,6 +174,15 @@ class IsRetryableTaskErrorTests(unittest.TestCase):
             len(set(snippets)),
             f"duplicate entry in NON_RETRYABLE_ERROR_SNIPPETS: {snippets}",
         )
+
+
+class TimeLimitTests(unittest.TestCase):
+    def test_celery_kills_only_after_the_executor_has_stopped_the_workflow(self):
+        """Celery's limit kills the worker process outright: the workflow would
+        live on as an orphan and the task would stay "running" for ever."""
+        from pmet_backend.config import config
+        from pmet_backend.worker.celery_app import celery_app
+        self.assertGreater(celery_app.conf.task_time_limit, config.TASK_TIMEOUT_SEC)
 
 
 if __name__ == "__main__":

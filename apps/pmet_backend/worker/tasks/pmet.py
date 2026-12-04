@@ -1,3 +1,4 @@
+import re
 import subprocess
 import json
 import os
@@ -45,11 +46,10 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     # workflow variants: pair.sh, promoter.sh, intervals.sh.
     "the input list match",
     "is in the index universe",
-    # File presence checks (gene file, fimohits dir, etc.). Also covers
-    # promoters_pre's "Index dir not found" and missing precomputed files.
+    # File presence checks (gene file, index files, etc.).
     "missing or empty",
-    "Index dir not found",
-    "Index fimohits/ directory missing",
+    # A day was not enough (services/executor.py): three more would not be.
+    "Execution timed out",
     # FASTA / GFF3 mismatch — uploaded files are incompatible.
     "chromosome name mismatch",
     "same assembly",
@@ -67,7 +67,16 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
 )
 
 
+# The workflows, their Python helpers and both engines report what they
+# cannot work with as a line starting with "error: ". They are deterministic:
+# the same input fails the same way again, hours later. What may pass on a
+# second try is a crash without such a line (killed, disk, connection).
+_WORKFLOW_ERROR_LINE = re.compile(r"^(?:Command failed: )?error: ", re.MULTILINE)
+
+
 def is_retryable_task_error(message: str) -> bool:
+    if _WORKFLOW_ERROR_LINE.search(message):
+        return False
     message = message.lower()
     return not any(snippet.lower() in message for snippet in NON_RETRYABLE_ERROR_SNIPPETS)
 

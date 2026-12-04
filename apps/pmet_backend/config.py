@@ -94,6 +94,9 @@ class Config:
     # config carries only the bare scheme + host.
     PUBLIC_BASE_URL: str = os.environ.get("PMET_PUBLIC_URL", "").strip()
 
+    # Longest a workflow may run before the executor stops it.
+    TASK_TIMEOUT_SEC: int = 3600 * 24
+
     # Liveness watchdog: a running task whose progress.json hasn't been
     # touched for this many seconds, and which uses no CPU, is killed and
     # marked failed by the watchdog container.
