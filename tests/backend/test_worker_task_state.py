@@ -244,6 +244,14 @@ class WorkerTaskStateTests(unittest.TestCase):
         self.assertEqual((stored.get("w1"), stored.get("w2")), (100, 100))
         self.assertEqual([p.name for p in (self.tmp / "tasks").glob("*.json")], [f"{TASK_ID}.json"])
 
+    def test_other_users_can_read_the_task_file(self):
+        """make deploy looks for running tasks as a host user, not as the
+        container's root, and would restart under them."""
+        from pmet_backend.task_store import write_task_meta
+
+        write_task_meta(self.task_file, {"status": "running"})
+        self.assertEqual(self.task_file.stat().st_mode & 0o777, 0o644)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

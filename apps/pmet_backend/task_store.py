@@ -21,6 +21,7 @@ def write_task_meta(task_file: Path, data: dict) -> None:
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as fh:
             fh.write(payload)
+            os.fchmod(fh.fileno(), 0o644)   # mkstemp gives 0600; make deploy reads it as a host user
         os.replace(tmp_name, task_file)
     except BaseException:
         try:
