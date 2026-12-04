@@ -30,14 +30,17 @@ COMPLEMENT = str.maketrans("ACGTURYKMBDHVacgturykmbdhv", "TGCAAYRMKVHDBtgcaayrmk
 Interval = tuple[str, int, int, str]  # chromosome, 0-based start, end, strand
 
 
-def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str, int], Callable[[str], str]]:
-    """{kind: {transcript: {Interval}}}, declared chromosome lengths, and a
-    function naming the gene of a transcript."""
+def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str, int], Callable[[str], str], dict, set]:
+    """{kind: {transcript: {Interval}}}, declared chromosome lengths, a function
+    naming the gene of a transcript, the sequence each transcript lies on, and the
+    transcripts that also had rows on another one (those rows are left out)."""
     id_key += "" if "=" in id_key else "="
     found: dict = {kind: defaultdict(set) for kind in kinds}
     parent_of: dict[str, str] = {}
     names: dict[str, str] = {}
     declared: dict[str, int] = {}
+    home: dict[str, str] = {}
+    elsewhere: set[str] = set()
     with path.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
             if line.startswith("##sequence-region"):
@@ -62,8 +65,13 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
             if kind in kinds:
                 start, end = sorted((int(cols[3]), int(cols[4])))
                 for transcript in (own if kind == "mRNA" else parents).split(","):
-                    if transcript:
-                        found[kind][transcript].add((cols[0], start - 1, end, cols[6]))
+                    if not transcript:
+                        continue
+                    # An id used on two sequences names two copies, not one transcript.
+                    if home.setdefault(transcript, cols[0]) != cols[0]:
+                        elsewhere.add(transcript)
+                        continue
+                    found[kind][transcript].add((cols[0], start - 1, end, cols[6]))
 
     def gene_of(transcript: str) -> str:
         top, seen = transcript, set()
@@ -75,7 +83,7 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
         plain = re.sub(r"^(gene|transcript|rna)[:-]", "", top)
         return plain.split(".")[0] if top == transcript else plain
 
-    return found, declared, gene_of
+    return found, declared, gene_of, home, elsewhere
 
 
 def total(intervals: Iterable[Interval]) -> int:
@@ -108,11 +116,24 @@ def add_utrs(found: dict, element: str) -> None:
 
 
 def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, strategy: str,
-                   body_only: bool, non_coding: bool) -> dict[str, list[Interval]]:
+                   body_only: bool, non_coding: bool, home: dict[str, str],
+                   elsewhere: set[str]) -> tuple[dict[str, list[Interval]], list[str]]:
+    """The intervals of each gene, and the genes named in more than one place.
+
+    Such a gene keeps the transcripts on the sequence of its first one, as a
+    promoter is only made for the first gene row of a name.
+    """
     isoforms: dict[str, list[str]] = defaultdict(list)
+    repeated: set[str] = set()
     for transcript in found[element]:
         if non_coding or transcript in found["CDS"]:
-            isoforms[gene_of(transcript)].append(transcript)
+            gene = gene_of(transcript)
+            if transcript in elsewhere:
+                repeated.add(gene)
+            if isoforms[gene] and home[isoforms[gene][0]] != home[transcript]:
+                repeated.add(gene)
+                continue
+            isoforms[gene].append(transcript)
 
     chosen: dict[str, list[Interval]] = {}
     for gene, transcripts in isoforms.items():
@@ -148,25 +169,35 @@ def known(piece: str) -> int:
     return len(piece) - piece.upper().count("N")
 
 
-def sequences(genome: Path, chosen: dict[str, list[Interval]], declared: dict[str, int]) -> dict[str, str]:
-    """The joined sequence of each gene that has one, by gene name."""
+def sequences(genome: Path, chosen: dict[str, list[Interval]], declared: dict[str, int]) -> tuple[dict[str, str], dict]:
+    """The joined sequence of each gene that has one, by gene name, and the genes
+    without: {"absent": (genes, sequence names), "beyond": genes, "short": genes}."""
     wanted = defaultdict(list)
     for gene, intervals in chosen.items():
         for position, (chrom, start, end, strand) in enumerate(intervals):
             wanted[chrom].append((gene, position, start, end, strand))
 
     pieces: dict[str, dict[int, str]] = defaultdict(dict)
+    beyond: set[str] = set()
     for chrom, bases in read_fasta(genome):
         if declared.get(chrom, 0) > len(bases):
             sys.exit(f"error: sequence {chrom} has {len(bases)} bases, but {declared[chrom]} in the annotation: "
                      "use a FASTA and a GFF3 of the same assembly")
         for gene, position, start, end, strand in wanted.pop(chrom, ()):  # a repeated record is ignored
+            if end > len(bases):
+                beyond.add(gene)        # not kept in part: the rest would pass for the whole gene
+                continue
             piece = bases[start:end].decode("ascii")
-            if end <= len(bases) and known(piece):
+            if known(piece):
                 pieces[gene][position] = piece.translate(COMPLEMENT)[::-1] if strand == "-" else piece
 
-    return {gene: "N".join(pieces[gene][p] for p in sorted(pieces[gene], reverse=chosen[gene][0][3] == "-"))
-            for gene in sorted(pieces) if sum(map(known, pieces[gene].values())) >= MIN_LENGTH}
+    found = {gene: "N".join(pieces[gene][p] for p in sorted(pieces[gene], reverse=chosen[gene][0][3] == "-"))
+             for gene in sorted(pieces)
+             if gene not in beyond and sum(map(known, pieces[gene].values())) >= MIN_LENGTH}
+    absent = {gene for rows in wanted.values() for gene, *_ in rows}
+    left_out = {"absent": (sorted(absent), sorted(wanted)), "beyond": sorted(beyond),
+                "short": sorted(set(chosen) - set(found) - absent - beyond)}
+    return found, left_out
 
 
 def main() -> int:
@@ -187,15 +218,28 @@ def main() -> int:
     body_only = args.element == "mRNA" and args.strategy == "longest" and not args.keep_utr
     utr = args.element.endswith("UTR")
     kinds = {args.element, "CDS"} | ({"exon"} if utr else set())
-    features, declared, gene_of = read_gff3(args.gff3, kinds, args.id_key)
+    features, declared, gene_of, home, elsewhere = read_gff3(args.gff3, kinds, args.id_key)
     if utr:
         add_utrs(features, args.element)
     if not features[args.element]:
         sys.exit(f"error: no {args.element} in {args.gff3}")
-    chosen = gene_intervals(features, gene_of, args.element, args.strategy, body_only, args.non_coding)
+    chosen, repeated = gene_intervals(features, gene_of, args.element, args.strategy, body_only, args.non_coding,
+                                      home, elsewhere)
     if not chosen:
         sys.exit(f"error: no transcript in {args.gff3} has both {args.element} and CDS rows")
-    found = sequences(args.genome, chosen, declared)
+    found, left_out = sequences(args.genome, chosen, declared)
+    print(f"        {len(chosen)} genes, {len(found)} with a sequence")
+    absent, names = left_out["absent"]
+    if absent:
+        print(f"        {len(absent)} gene(s) on sequences missing from the FASTA: {', '.join(names[:5])}")
+    if left_out["beyond"]:
+        print(f"        {len(left_out['beyond'])} gene(s) beyond the end of their sequence: "
+              + ", ".join(left_out["beyond"][:5]))
+    if left_out["short"]:
+        print(f"        {len(left_out['short'])} gene(s) with fewer than {MIN_LENGTH} known bases")
+    if repeated:
+        print(f"        {len(repeated)} gene(s) annotated in more than one place, only the first is used: "
+              + ", ".join(repeated[:5]))
     if not found:
         sys.exit(f"error: no {args.element} sequence of {MIN_LENGTH} bp or more")
 

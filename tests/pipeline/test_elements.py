@@ -164,6 +164,55 @@ class ElementTests(unittest.TestCase):
 
     EXON = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1400)])
 
+    def test_gtf_transcript_aligned_twice_is_two_places_not_one_long_gene(self):
+        # RefSeq style: no gene rows, and one transcript id for both alignments. A gene row
+        # from 1001 to 6200 would cover B and take its promoter.
+        def copy(start, strand="+", chrom="1"):
+            ids = 'gene_id "A"; transcript_id "NM_1";'
+            return [f"{chrom}\tx\texon\t{start}\t{start + 99}\t.\t{strand}\t.\t{ids} exon_number \"1\";",
+                    f"{chrom}\tx\tCDS\t{start}\t{start + 99}\t.\t{strand}\t.\t{ids} exon_number \"1\";",
+                    f"{chrom}\tx\texon\t{start + 150}\t{start + 199}\t.\t{strand}\t.\t{ids} exon_number \"2\";",
+                    f"{chrom}\tx\tCDS\t{start + 150}\t{start + 199}\t.\t{strand}\t.\t{ids} exon_number \"2\";"]
+        for label, second in (("same strand", copy(6001)), ("other strand", copy(6001, "-")),
+                              ("other sequence", copy(101, chrom="2"))):
+            with self.subTest(label):
+                path = Path(tempfile.mkdtemp()) / "a.gtf"
+                path.write_text("\n".join(copy(1001) + second) + "\n")
+                done = subprocess.run([sys.executable, "scripts/indexing/gtf_to_gff3.py", str(path)],
+                                      cwd=REPO, capture_output=True, text=True, check=True)
+                rows = [line.split("\t") for line in done.stdout.splitlines() if not line.startswith("#")]
+                genes = sorted((r[0], int(r[3]), int(r[4])) for r in rows if r[2] == "gene")
+                self.assertEqual(genes[0], ("1", 1001, 1200))
+                self.assertEqual(len(genes), 2)
+                # Only the first place is annotated further, as for a repeated gene row.
+                parts = sorted((r[0], int(r[3])) for r in rows if r[2] in ("exon", "CDS"))
+                self.assertEqual(parts, [("1", 1001), ("1", 1001), ("1", 1151), ("1", 1151)])
+                self.assertIn("NM_1", done.stderr)
+
+    def test_a_name_used_in_two_places_is_not_joined_into_one_sequence(self):
+        rows = (transcript("A", "A.1", "+", (1001, 1100), CDS=[(1001, 1100)])
+                + [r.replace("1\tx", "2\tx", 1) for r in transcript("A", "A.2", "-", (201, 400), CDS=[(201, 400)])])
+        genome = f">1\n{GENOME}\n>2\n{GENOME[::-1]}\n"
+        for strategy in ("merged", "longest"):
+            with self.subTest(strategy):
+                tmp, done = self.run_script(rows, "--element", "CDS", "--strategy", strategy, genome=genome)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual((tmp / "promoter.fa").read_text(), f">A\n{dna(1001, 1100)}\n")
+                self.assertRegex(done.stdout, r"1 gene\(s\) annotated in more than one place.*: A")
+
+    def test_genes_left_out_are_counted_by_reason(self):
+        rows = (transcript("OK", "OK.1", "+", (1001, 1100), CDS=[(1001, 1100)])
+                + transcript("SHORT", "S.1", "+", (2001, 2025), CDS=[(2001, 2025)])
+                + transcript("PAST", "P.1", "+", (3001, 9100), CDS=[(3001, 3100), (9001, 9100)])
+                + [r.replace("1\tx", "9\tx", 1) for r in transcript("ELSE", "E.1", "+", (1, 100), CDS=[(1, 100)])])
+        tmp, done = self.run_script(rows, "--element", "CDS")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((tmp / "universe.txt").read_text().split(), ["OK"])   # PAST is not kept in part
+        self.assertIn("4 genes, 1 with a sequence", done.stdout)
+        self.assertRegex(done.stdout, r"1 gene\(s\) on sequences missing from the FASTA: 9")
+        self.assertRegex(done.stdout, r"1 gene\(s\) beyond the end of their sequence")
+        self.assertRegex(done.stdout, r"1 gene\(s\) with fewer than 30 known bases")
+
     def test_swapped_ends(self):
         rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})
