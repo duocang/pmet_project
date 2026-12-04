@@ -210,6 +210,40 @@ class WorkerTaskStateTests(unittest.TestCase):
 
         self.assertEqual(self.executions, 1 + worker.run_pmet_task.max_retries)
 
+    def test_concurrent_task_writes_never_tear_or_lose_updates(self):
+        from pmet_backend.task_store import task_lock, write_task_meta
+
+        stop = threading.Event()
+        errors: list[Exception] = []
+
+        def reader():
+            while not stop.is_set():
+                try:
+                    data = json.loads(self.task_file.read_text())
+                    if not isinstance(data, dict) or data.get("task_id") != TASK_ID:
+                        errors.append(ValueError(f"bad payload: {data!r}"))
+                except Exception as exc:
+                    errors.append(exc)
+
+        def incrementer(key: str):
+            for i in range(1, 101):
+                with task_lock(self.task_file):
+                    cur = json.loads(self.task_file.read_text())
+                    cur[key] = i
+                    write_task_meta(self.task_file, cur)
+
+        r = threading.Thread(target=reader)
+        w1 = threading.Thread(target=incrementer, args=("w1",))
+        w2 = threading.Thread(target=incrementer, args=("w2",))
+        r.start(); w1.start(); w2.start()
+        w1.join(); w2.join()
+        stop.set(); r.join()
+
+        self.assertEqual(errors, [])
+        stored = self._stored()
+        self.assertEqual((stored.get("w1"), stored.get("w2")), (100, 100))
+        self.assertEqual([p.name for p in (self.tmp / "tasks").glob("*.json")], [f"{TASK_ID}.json"])
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

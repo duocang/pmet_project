@@ -10,6 +10,7 @@ from celery import shared_task
 from ..celery_app import celery_app
 from ..watchdog import KILLED_BY_WATCHDOG
 from ...config import config
+from ...task_store import task_lock, write_task_meta
 from ...services.executor import PMETExecutor
 from ...services.mail import MailService
 from ...services.storage import StorageService
@@ -186,14 +187,15 @@ def _read_task_file(task_file: Path) -> dict:
 def _save(task_file: Path, task_meta: dict, **changes) -> bool:
     """Apply changes (None removes a key) to the task as it is on disk now: the
     admin may have edited it meanwhile. False if the task has been cancelled."""
-    current = _read_task_file(task_file) or dict(task_meta)
-    if current.get("status") == "cancelled":
-        return False
-    current.update(changes)
-    task_meta.clear()
-    task_meta.update({key: value for key, value in current.items() if value is not None or key not in changes})
-    task_file.write_text(json.dumps(task_meta, indent=2))
-    return True
+    with task_lock(task_file):
+        current = _read_task_file(task_file) or dict(task_meta)
+        if current.get("status") == "cancelled":
+            return False
+        current.update(changes)
+        task_meta.clear()
+        task_meta.update({key: value for key, value in current.items() if value is not None or key not in changes})
+        write_task_meta(task_file, task_meta)
+        return True
 
 
 def _killed_by_watchdog(meta: dict) -> bool:

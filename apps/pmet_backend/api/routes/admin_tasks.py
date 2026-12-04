@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from ...config import config
+from ...task_store import task_lock, write_task_meta
 from ...services import audit
 from ..models.admin import TaskDebugResponse, TaskNoteResponse, TaskRerunResponse
 from .admin import require_admin, _client_ip
@@ -85,13 +86,15 @@ async def task_set_note(task_id: str, payload: AdminNote, request: Request):
     user as a banner on the task detail page (so the admin can say
     "your task is delayed because the worker is rebooting").
     """
-    meta = _load_meta(task_id)
+    task_file = _task_meta_path(task_id)
     text = (payload.note or "").strip()
-    if text:
-        meta["admin_note"] = text[:1000]  # hard cap so the banner stays legible
-    else:
-        meta.pop("admin_note", None)
-    _task_meta_path(task_id).write_text(json.dumps(meta, indent=2))
+    with task_lock(task_file):
+        meta = _load_meta(task_id)
+        if text:
+            meta["admin_note"] = text[:1000]  # hard cap so the banner stays legible
+        else:
+            meta.pop("admin_note", None)
+        write_task_meta(task_file, meta)
     audit.emit(
         action="task_note",
         ok=True,
@@ -172,8 +175,7 @@ async def task_rerun(task_id: str, request: Request):
     new_meta.pop("admin_note", None)
 
     new_path = _task_meta_path(new_id)
-    new_path.parent.mkdir(parents=True, exist_ok=True)
-    new_path.write_text(json.dumps(new_meta, indent=2))
+    write_task_meta(new_path, new_meta)
 
     # Queue with celery. Match the calling convention used by
     # tasks.create_task (task_meta dict + task_dir str). The rerun gets

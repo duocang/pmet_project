@@ -123,6 +123,10 @@ def run(retention_days: int, dry_run: bool = False) -> dict:
                 try:
                     meta.unlink()
                     removed_metas += 1
+                    try:
+                        meta.with_name(f".{meta.stem}.lock").unlink()
+                    except OSError:
+                        pass
                 except OSError as e:
                     errors.append(f"unlink {meta}: {e}")
 

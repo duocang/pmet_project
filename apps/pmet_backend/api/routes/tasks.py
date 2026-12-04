@@ -13,6 +13,7 @@ from ..models.task import (
 )
 from ..upload_sessions import UPLOAD_SESSION_RE, consume_upload_session, validate_upload_session
 from ...config import config
+from ...task_store import task_lock, write_task_meta
 from ...services.storage import StorageService
 from ...services.mail import MailService
 from ...services.stage_status import infer_stages, derive_warnings, derive_effective_status
@@ -458,8 +459,7 @@ async def create_task(task: TaskCreate):
     task_meta["runtime_estimate"] = _runtime_estimate_response(task_meta)
     task_meta.update(_premade_index_summary(task_meta.get("premade_index")))
 
-    meta_file.parent.mkdir(parents=True, exist_ok=True)
-    meta_file.write_text(json.dumps(task_meta, indent=2))
+    write_task_meta(meta_file, task_meta)
 
     # Build result link — points at the frontend task-detail page so the
     # email is independent of any zip-download path.
@@ -727,23 +727,26 @@ async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
     if not task_file.exists():
         raise HTTPException(status_code=404, detail="Task not found")
 
-    task_data = json.loads(task_file.read_text())
-    current = task_data.get("status")
-    if current in ("completed", "failed", "cancelled"):
-        raise HTTPException(
-            status_code=409,
-            detail=f"Task is already {current} and cannot be cancelled",
-        )
-
     reason = (payload.reason or "").strip()
-    now = datetime.utcnow().isoformat()
-    task_data["status"] = TaskStatus.CANCELLED.value
-    task_data["completed_at"] = now
-    task_data["cancelled_at"] = now
-    task_data["cancelled_by"] = "admin"
-    if reason:
-        task_data["cancel_reason"] = reason
-    task_file.write_text(json.dumps(task_data, indent=2))
+    with task_lock(task_file):
+        if not task_file.exists():
+            raise HTTPException(status_code=404, detail="Task not found")
+        task_data = json.loads(task_file.read_text())
+        current = task_data.get("status")
+        if current in ("completed", "failed", "cancelled"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Task is already {current} and cannot be cancelled",
+            )
+
+        now = datetime.utcnow().isoformat()
+        task_data["status"] = TaskStatus.CANCELLED.value
+        task_data["completed_at"] = now
+        task_data["cancelled_at"] = now
+        task_data["cancelled_by"] = "admin"
+        if reason:
+            task_data["cancel_reason"] = reason
+        write_task_meta(task_file, task_data)
 
     # Email the user. Best-effort; SMTP failures shouldn't fail the API.
     try:
