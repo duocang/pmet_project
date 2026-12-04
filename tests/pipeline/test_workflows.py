@@ -230,6 +230,28 @@ class OutputSafetyTests(unittest.TestCase):
         self.assertEqual(done.returncode, 2)
         self.assertIn("unknown species", done.stderr)
 
+    def test_sweep_rejects_grid_overrides_and_duplicate_gene_list_names(self):
+        out = Path(tempfile.mkdtemp()) / "sweep"
+        for extra in (["-p", "100"], ["--length=100"], ["-k", "2"], ["-n", "10"], ["-o", str(out / "other")], ["-t", "1"]):
+            done = subprocess.run(
+                ["bash", "scripts/workflows/sweep.sh", "-o", str(out), "--", *extra],
+                cwd=REPO, capture_output=True, text=True,
+            )
+            self.assertNotEqual(done.returncode, 0, extra)
+            self.assertIn("set by sweep", done.stderr)
+
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "a").mkdir(); (tmp / "b").mkdir()
+        g1 = tmp / "a" / "same.txt"; g1.write_text("c1\tG1\n")
+        g2 = tmp / "b" / "same.txt"; g2.write_text("c1\tG2\n")
+        env = dict(os.environ, LENGTHS="100", MAXKS="1", TOPNS="10", GENES=f"{g1} {g2}")
+        done = subprocess.run(
+            ["bash", "scripts/workflows/sweep.sh", "-o", str(out)],
+            cwd=REPO, env=env, capture_output=True, text=True,
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("different file names", done.stderr)
+
 
 @unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "run 'make build' first")
 class ThreadCountTests(unittest.TestCase):
