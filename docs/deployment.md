@@ -77,7 +77,7 @@ Back up `results/app/` (tasks and results), `deploy/state/` (admin token, settin
 | --- | --- |
 | site does not answer | `curl -s localhost:5960/health`, then `docker compose ps` |
 | tasks stay in the queue | `docker compose logs --tail=50 worker`; often out of memory, so lower `PMET_WORKERS` |
-| task stopped after 15 minutes without progress | `docker compose logs liveness-watchdog` |
+| task stopped after 15 minutes without progress or CPU use | `docker compose logs liveness-watchdog` |
 | upload fails with 413 | `client_max_body_size` in `deploy/nginx/nginx.conf` |
 | no emails | `docker compose logs worker`, and [email-setup.md](email-setup.md) |
 
@@ -160,6 +160,6 @@ docker compose exec worker bash
 | --- | --- |
 | 网站没有响应 | `curl -s localhost:5960/health`，再看 `docker compose ps` |
 | 任务一直排队 | `docker compose logs --tail=50 worker`；常见原因是内存不足，可调低 `PMET_WORKERS` |
-| 任务 15 分钟没有进度后被终止 | `docker compose logs liveness-watchdog` |
+| 任务 15 分钟没有进度、也不占 CPU，被终止 | `docker compose logs liveness-watchdog` |
 | 上传报 413 | `deploy/nginx/nginx.conf` 里的 `client_max_body_size` |
 | 收不到邮件 | `docker compose logs worker`，以及 [email-setup.md](email-setup.md) |

@@ -24,10 +24,14 @@ Exits non-zero on any assertion failure.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
+import signal
+import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from datetime import datetime, timedelta
@@ -41,6 +45,7 @@ sys.path.insert(0, str(REPO / "apps"))
 # That's fine: it operates on the real repo (host) results/ which is
 # already present. The tests then point watchdog at a tmp dir via the
 # config patch in setUp.
+from pmet_backend.proc import kill_process_tree, uses_cpu  # noqa: E402
 from pmet_backend.worker import watchdog as wd  # noqa: E402
 
 
@@ -66,10 +71,14 @@ class WatchdogStalenessTests(unittest.TestCase):
             wd, "kill_process_tree", side_effect=lambda pid: self.killed.append(pid) or [pid]
         )
         self.kill_patch.start()
+        # The PIDs below are made up and could belong to any process.
+        self.busy_patch = patch.object(wd, "uses_cpu", return_value=False)
+        self.uses_cpu = self.busy_patch.start()
 
     def tearDown(self):
         self.cfg_patch.stop()
         self.kill_patch.stop()
+        self.busy_patch.stop()
         # Best-effort cleanup; tmp is per-test so leak doesn't bleed.
         import shutil
         shutil.rmtree(self.tmp, ignore_errors=True)
@@ -129,6 +138,18 @@ class WatchdogStalenessTests(unittest.TestCase):
         self.assertEqual(meta["status"], "failed")
         self.assertIn("liveness probe", meta["error_message"])
         self.assertIn("completed_at", meta)
+
+    def test_silent_task_that_still_computes_is_left_alone(self):
+        self._write_task("t_busy")
+        self._write_progress("t_busy", age_sec=600)
+        self._write_pid("t_busy", pid=12345)
+        self.uses_cpu.return_value = True
+
+        self.assertIsNone(wd._kill_if_stale(self.tasks_dir / "t_busy.json", threshold_sec=60))
+        self.uses_cpu.assert_called_once_with(12345)
+        self.assertEqual(self.killed, [])
+        meta = json.loads((self.tasks_dir / "t_busy.json").read_text())
+        self.assertEqual(meta["status"], "running")
 
     def test_no_progress_file_falls_back_to_started_at(self):
         """Pipeline never reached first emit_progress; check started_at."""
@@ -197,10 +218,53 @@ class WatchdogStalenessTests(unittest.TestCase):
         self.assertEqual(meta["status"], "failed")
 
 
+@unittest.skipUnless(importlib.util.find_spec("psutil"), "needs psutil")
+class ProcessTreeTests(unittest.TestCase):
+    """The workflow's shell only waits; its children do the work."""
+
+    def _uses_cpu(self, command: str) -> bool:
+        proc = subprocess.Popen(["bash", "-c", f"{command} & wait"], start_new_session=True)
+        self.addCleanup(proc.wait)
+        self.addCleanup(os.killpg, proc.pid, signal.SIGKILL)
+        time.sleep(0.3)
+        return uses_cpu(proc.pid, seconds=1)
+
+    def test_computing_child(self):
+        self.assertTrue(self._uses_cpu("while :; do :; done"))
+
+    def test_hung_child(self):
+        self.assertFalse(self._uses_cpu("sleep 60"))
+
+    def test_process_that_is_gone(self):
+        proc = subprocess.Popen(["true"])
+        proc.wait()
+        self.assertFalse(uses_cpu(proc.pid, seconds=0))
+
+    def test_stubborn_child_is_killed_after_its_shell_has_gone(self):
+        """On Linux, the reaped leader of a session that still has members
+        made psutil fail before the second signal."""
+        proc = subprocess.Popen(
+            ["bash", "-c", "(trap '' TERM; echo ready; while :; do sleep 0.1; done) & wait"],
+            start_new_session=True, stdout=subprocess.PIPE)
+        self.addCleanup(proc.stdout.close)
+        proc.stdout.readline()
+        threading.Thread(target=proc.wait, daemon=True).start()    # as the worker does
+        try:
+            kill_process_tree(proc.pid)
+            time.sleep(0.3)
+        finally:
+            try:
+                os.killpg(proc.pid, signal.SIGKILL)
+                survived = True
+            except ProcessLookupError:
+                survived = False
+        self.assertFalse(survived)
+
+
 if __name__ == "__main__":
     # Run unittest with a verbose printer that mirrors the R test format.
     loader = unittest.TestLoader()
-    suite = loader.loadTestsFromTestCase(WatchdogStalenessTests)
+    suite = loader.loadTestsFromModule(sys.modules[__name__])
     runner = unittest.TextTestRunner(verbosity=2)
     result = runner.run(suite)
     sys.exit(0 if result.wasSuccessful() else 1)

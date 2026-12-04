@@ -18,7 +18,7 @@
 
 ## 1. What this is
 
-The server-side of the PMET web app: a FastAPI HTTP layer plus a Celery worker that does the actual heavy lifting. The HTTP layer takes task submissions from the UI, drops them on a Redis queue; the worker picks them up, runs the corresponding workflow script (under `scripts/workflows/`), tracks progress, mails the user when done. A side process (`liveness-watchdog`) kills any task that goes silent for more than 15 minutes.
+The server-side of the PMET web app: a FastAPI HTTP layer plus a Celery worker that does the actual heavy lifting. The HTTP layer takes task submissions from the UI, drops them on a Redis queue; the worker picks them up, runs the corresponding workflow script (under `scripts/workflows/`), tracks progress, mails the user when done. A side process (`liveness-watchdog`) kills any task that reports no progress for 15 minutes and uses no CPU.
 
 Production runs in docker (`make up` from the repo root). This README covers the case where you want to bypass docker — iterate on Python code with auto-reload, run the smoke test, or just look up an env var or endpoint.
 
@@ -116,7 +116,7 @@ A `✗` in any stage means that stage failed; the line right after it is the act
 | `PMET_CORS_ORIGINS`       | empty (same-origin only)          | Comma-separated origins allowed to call the API, e.g. `http://localhost:3000` for `next dev` |
 | `PMET_WORKERS`            | `2`                               | Number of Celery worker processes |
 | `PMET_RESULT_DIR_REL`     | `results/app`                     | Per-task output dir (relative to the backend's `RESULT_DIR` root) |
-| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                           | watchdog kills tasks idle longer than this |
+| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                           | watchdog kills tasks without progress for this long, unless they use CPU |
 | `PMET_WATCHDOG_POLL_SEC`  | `60`                              | watchdog scan period |
 | `PMET_PUBLIC_URL`         | unset | bare-domain deployment URL (e.g. `https://pmet.example.org`); used to build absolute links in outbound emails (task-detail page + partial-result API). Unset → emails ship without a clickable button |
 
@@ -167,7 +167,7 @@ pmet_backend/
 
 ## 1. 这是什么
 
-PMET web 应用的服务端：FastAPI 这层 HTTP 接口加一个 Celery worker 干重活。HTTP 接收前端提交的任务、扔到 Redis 队列；worker 把它捡起来、跑对应的 workflow 脚本（在 `scripts/workflows/` 下）、跟进进度、跑完给用户发邮件。一个守护进程（`liveness-watchdog`）会杀掉任何超过 15 分钟没动静的任务。
+PMET web 应用的服务端：FastAPI 这层 HTTP 接口加一个 Celery worker 干重活。HTTP 接收前端提交的任务、扔到 Redis 队列；worker 把它捡起来、跑对应的 workflow 脚本（在 `scripts/workflows/` 下）、跟进进度、跑完给用户发邮件。一个守护进程（`liveness-watchdog`）会杀掉超过 15 分钟没有进度、也不占 CPU 的任务。
 
 生产环境是 docker 栈（仓库根 `make up`）。这份 README 是给想绕开 docker 的场景看的 —— 改 Python 代码要热加载、跑 smoke、或只是查一下某个 env var、某个端点。
 
@@ -265,7 +265,7 @@ RESULTS: 5/5 passed
 | `PMET_CORS_ORIGINS`         | 空（仅同源）               | 允许调用 API 的来源，逗号分隔；`next dev` 时设为 `http://localhost:3000` |
 | `PMET_WORKERS`              | `2`                        | Celery worker 进程数 |
 | `PMET_RESULT_DIR_REL`       | `results/app`              | 单任务输出目录（相对于后端 `RESULT_DIR` 根） |
-| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                      | watchdog 杀超过此秒数无 progress 的任务 |
+| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                      | watchdog 杀超过此秒数无 progress 且不占 CPU 的任务 |
 | `PMET_WATCHDOG_POLL_SEC`    | `60`                       | watchdog 扫描周期 |
 | `PMET_PUBLIC_URL`           | 未设 | 部署的裸域名 URL（例如 `https://pmet.example.org`）；用来在外发邮件里拼绝对链接（任务详情页 + partial-result API）。未设 → 邮件照发，但没有可点的按钮 |
 

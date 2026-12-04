@@ -95,11 +95,8 @@ class Config:
     PUBLIC_BASE_URL: str = os.environ.get("PMET_PUBLIC_URL", "").strip()
 
     # Liveness watchdog: a running task whose progress.json hasn't been
-    # touched for this many seconds is killed and marked failed by the
-    # watchdog container. Default 900 s (15 min) — conservative because
-    # progress is currently emitted at stage boundaries and a single big
-    # pair-test stage on CIS-BP2 can take ~10 min on its own. Bump per
-    # deployment if you have very large libraries.
+    # touched for this many seconds, and which uses no CPU, is killed and
+    # marked failed by the watchdog container.
     LIVENESS_TIMEOUT_SEC: int = field(
         default_factory=lambda: int(os.environ.get("PMET_LIVENESS_TIMEOUT_SEC", "900"))
     )
