@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for apps/pmet_backend/worker/watchdog.py
 
-Regression cover for the liveness watchdog (problem 2 in docs/TODO.md). The
+Regression cover for the liveness watchdog. The
 watchdog scans tasks/*.json for status==running tasks whose
 progress.json has gone stale beyond LIVENESS_TIMEOUT_SEC, marks them
 failed, and (in production) kills the bash process tree.
