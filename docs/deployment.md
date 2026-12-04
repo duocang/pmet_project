@@ -45,6 +45,66 @@ A companion to [main README](../README.md) for the parts that don't fit there: S
 
 Six services. Only `nginx` is published to the host (`5960`). The others are reachable only on the docker network. Build and lifecycle commands are targets of the top-level [`Makefile`](../Makefile) (`make help`).
 
+## Server deployment from prebuilt images
+
+The images workflow in CI builds `ghcr.io/duocang/pmet-{backend,frontend,nginx}` for pushes to `main`. The server never compiles anything.
+
+First switch from the source-built stack, from the repo root, at a time when no task is running (the development stack mounts the source tree, so pulling already changes running code):
+
+```bash
+git status --short                          # look for local edits, especially under deploy/configure/
+git rev-parse HEAD                          # note this SHA, you need it to switch back
+cp -a deploy/configure ../pmet-configure.bak  # contains secrets, keep it private
+docker compose version                      # must be Compose v2
+docker compose up --help | grep wait-timeout  # must print the --wait-timeout option
+docker login ghcr.io -u <github-user>       # GitHub token with read:packages
+git pull --ff-only
+make deploy
+```
+
+`git pull --ff-only` must come before the first `make deploy`: the Makefile in an old checkout has no `deploy` target, and because a `deploy/` directory exists, `make deploy` only prints "Nothing to be done" and exits 0.
+
+If the switch fails, go back to the old stack (run `git checkout main` before the next attempt):
+
+```bash
+git checkout <previous-SHA> && make up
+```
+
+Every update after that, from the repo root:
+
+```bash
+make deploy
+```
+
+Roll back or pin a version (the checkout is left where it is):
+
+```bash
+PMET_TAG=<full-commit-sha> make deploy
+```
+
+Only a commit SHA whose images workflow run succeeded on `main` has images. When several pushes follow each other quickly, the commits in between may have none.
+
+`make deploy` refuses to restart while a task is running (`FORCE=1` overrides). `data/`, `deploy/configure/` and `results/app/` stay on the host. `make up` remains the development stack.
+
+**The other operations sections in this document are written for the development stack.** `cd deploy && docker compose ...` and `make up` / `make rebuild*` / `make restart-*` apply only there; on the production server, commands that create or rebuild containers silently replace the production stack with the development one. On the production server, update with `make deploy`, and for everything else run from the repo root:
+
+```bash
+docker compose -f deploy/compose.prod.yml ps
+docker compose -f deploy/compose.prod.yml logs --tail=200 worker
+docker compose -f deploy/compose.prod.yml restart worker
+docker compose -f deploy/compose.prod.yml exec worker bash
+```
+
+The nginx config is baked into the image: to change it, commit the change, let CI build it, then `make deploy`.
+
+Old images pile up on the server. To remove unused images created more than 30 days ago:
+
+```bash
+docker image prune -a --filter "until=720h"
+```
+
+This affects every unused image on the host and empties the local rollback cache; PMET images can be pulled from GHCR again.
+
 <a id="en-2"></a>
 
 ## 2. Health checks
@@ -128,6 +188,8 @@ cd deploy && docker compose up -d --scale worker=3
 
 The default `make up` exposes `5960` over plain HTTP. For a public deploy:
 
+> The steps below are for the development stack. On the production server the nginx config is baked into the image and ports and mounts live in `deploy/compose.prod.yml`: commit the changes, let CI build them, then `make deploy` ([production commands](#server-deployment-from-prebuilt-images)).
+
 1. Get certificates (Let's Encrypt via certbot is easiest). Place `cert.pem` and `key.pem` somewhere docker can mount, e.g. `deploy/nginx/ssl/`.
 2. Edit [`deploy/nginx/nginx.conf`](../deploy/nginx/) to add an HTTPS `server { listen 443 ssl; ... }` block alongside (or replacing) the HTTP one.
 3. Update `deploy/docker-compose.yml`'s nginx service to publish 443 (and optionally 80 for redirect) and to mount the SSL dir.
@@ -159,6 +221,8 @@ Restore is the reverse: stop the stack (`make down`), untar / cp back, `make up`
 <a id="en-7"></a>
 
 ## 7. Maintenance
+
+> On the production server, do not run `cd deploy && docker compose pull && docker compose up -d`; update with `make deploy` ([production commands](#server-deployment-from-prebuilt-images)).
 
 ```bash
 # Pull image updates and restart
@@ -287,6 +351,66 @@ The frontend image is the slow one (full Next.js build). Backend code changes do
 
 6 个服务。只有 `nginx` 暴露给 host（`5960`）。其它仅在 docker 网络内可达。构建和生命周期命令是顶层 [`Makefile`](../Makefile) 的目标（`make help`）。
 
+## 用预构建镜像部署服务器
+
+CI 的 images workflow 在推送到 `main` 时构建 `ghcr.io/duocang/pmet-{backend,frontend,nginx}`，服务器不做任何编译。
+
+从源码构建栈首次切换时，在仓库根目录执行，并选在没有任务运行的时候（开发栈挂载了源码目录，pull 本身就会改变正在运行的代码）：
+
+```bash
+git status --short                          # 检查本地改动，尤其是 deploy/configure/ 下的
+git rev-parse HEAD                          # 记下这个 SHA，切回旧栈时要用
+cp -a deploy/configure ../pmet-configure.bak  # 含密钥，注意保密
+docker compose version                      # 必须是 Compose v2
+docker compose up --help | grep wait-timeout  # 必须能打印出 --wait-timeout 选项
+docker login ghcr.io -u <github-user>       # 带 read:packages 权限的 GitHub token
+git pull --ff-only
+make deploy
+```
+
+首次 `make deploy` 之前必须先 `git pull --ff-only`：旧 checkout 的 Makefile 没有 `deploy` target，而仓库里存在 `deploy/` 目录，`make deploy` 只会显示 "Nothing to be done" 并返回 0。
+
+切换失败时切回旧栈（下次再尝试前先 `git checkout main`）：
+
+```bash
+git checkout <之前的 SHA> && make up
+```
+
+此后每次更新，在仓库根目录执行：
+
+```bash
+make deploy
+```
+
+回滚或锁定版本（checkout 保持原位）：
+
+```bash
+PMET_TAG=<完整 commit SHA> make deploy
+```
+
+只有 images workflow 在 `main` 上成功运行过的 commit SHA 才有镜像。连续快速 push 时，中间的提交可能没有镜像。
+
+有任务在运行时 `make deploy` 会拒绝重启（`FORCE=1` 可覆盖）。`data/`、`deploy/configure/`、`results/app/` 保留在宿主机。`make up` 仍然用于开发。
+
+**本文档其余运维章节是按开发栈写的。** `cd deploy && docker compose ...` 以及 `make up` / `make rebuild*` / `make restart-*` 只适用于开发栈；在生产服务器上，会创建或重建容器的命令会把生产栈静默换回开发栈。生产服务器上用 `make deploy` 更新，其他操作在仓库根目录执行：
+
+```bash
+docker compose -f deploy/compose.prod.yml ps
+docker compose -f deploy/compose.prod.yml logs --tail=200 worker
+docker compose -f deploy/compose.prod.yml restart worker
+docker compose -f deploy/compose.prod.yml exec worker bash
+```
+
+nginx 配置已打进镜像：修改配置要先提交，等 CI 构建完成后再 `make deploy`。
+
+服务器上的旧镜像会不断累积。删除创建时间超过 30 天且未被使用的镜像：
+
+```bash
+docker image prune -a --filter "until=720h"
+```
+
+该命令作用于宿主机上所有未使用的镜像，并会清掉本地回滚缓存；PMET 镜像可以从 GHCR 重新拉取。
+
 <a id="cn-2"></a>
 
 ## 2. 健康检查
@@ -369,6 +493,8 @@ cd deploy && docker compose up -d --scale worker=3
 
 默认 `make up` 在 `5960` 上裸 HTTP 暴露。公网部署时：
 
+> 以下步骤针对开发栈。生产服务器上 nginx 配置已打进镜像，端口和挂载定义在 `deploy/compose.prod.yml`：提交改动，等 CI 构建完成后再 `make deploy`（[生产命令](#用预构建镜像部署服务器)）。
+
 1. 拿证书（Let's Encrypt + certbot 最容易）。把 `cert.pem` 和 `key.pem` 放到 docker 能 mount 的地方，比如 `deploy/nginx/ssl/`。
 2. 编辑 [`deploy/nginx/nginx.conf`](../deploy/nginx/) 加一个 HTTPS `server { listen 443 ssl; ... }` 块，与 HTTP 并存或替换。
 3. 改 `deploy/docker-compose.yml` 的 nginx 服务，发布 443（可选发布 80 做跳转），mount SSL 目录。
@@ -400,6 +526,8 @@ tar -czf pmet_config_$(date +%Y%m%d).tar.gz deploy/configure/
 <a id="cn-7"></a>
 
 ## 7. 维护
+
+> 生产服务器上不要执行 `cd deploy && docker compose pull && docker compose up -d`；用 `make deploy` 更新（[生产命令](#用预构建镜像部署服务器)）。
 
 ```bash
 # 拉镜像更新并重启

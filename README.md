@@ -56,7 +56,7 @@ make admin-token    # optional: enables /admin
 make up             # http://localhost:5960
 ```
 
-Operator files live in `deploy/configure/`. See [docs/deployment.md](docs/deployment.md) and [docs/email-setup.md](docs/email-setup.md).
+On a server, `make deploy` runs the images built by CI instead of compiling them. Operator files live in `deploy/configure/`. See [docs/deployment.md](docs/deployment.md) and [docs/email-setup.md](docs/email-setup.md).
 
 ## Layout
 

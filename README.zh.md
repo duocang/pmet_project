@@ -46,7 +46,7 @@ make admin-token    # 可选：启用 /admin
 make up             # http://localhost:5960
 ```
 
-部署配置在 `deploy/configure/`。见 [docs/deployment.md](docs/deployment.md) 和 [docs/email-setup.md](docs/email-setup.md)。
+服务器上用 `make deploy` 直接运行 CI 构建好的镜像，不用编译。部署配置在 `deploy/configure/`。见 [docs/deployment.md](docs/deployment.md) 和 [docs/email-setup.md](docs/email-setup.md)。
 
 ## 目录
 
