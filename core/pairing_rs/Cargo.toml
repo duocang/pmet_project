@@ -1,0 +1,18 @@
+[package]
+name = "pmet-pairing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+
+[[bin]]
+name = "pmet_pairing"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+
+[workspace]
