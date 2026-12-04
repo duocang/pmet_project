@@ -6,6 +6,7 @@
 | [methods/pmet.md](methods/pmet.md) | what PMET computes and why |
 | [methods/promoter-extraction.md](methods/promoter-extraction.md) | how promoters are derived from a GFF3 |
 | [methods/homotypic-contract.md](methods/homotypic-contract.md) | the on-disk format of an index |
+| [methods/overlap-ic-strand.md](methods/overlap-ic-strand.md) | how overlapping motif hits are handled on both strands |
 | [api-contract.md](api-contract.md) | the interface between web frontend and backend |
 | [deployment.md](deployment.md) | running the web stack |
 | [email-setup.md](email-setup.md) | result e-mails |
