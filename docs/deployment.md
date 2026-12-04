@@ -9,7 +9,7 @@
 | On a server | `make deploy` | pulls the images CI built for the current commit and restarts |
 | On your own machine | `make up` | builds the images here and mounts the source, for development |
 
-Both run the same six services, described in `deploy/compose.yml`; `make up` adds `deploy/compose.dev.yml`. Only nginx is reachable from outside, on port 5960, over plain HTTP: put a TLS proxy in front of a public server.
+Both run the same six services, described in `deploy/compose.yml`; `make up` adds `deploy/compose.dev.yml`. Only nginx is reachable from outside, on port 5960, over plain HTTP: put a TLS proxy in front of a public server, and let it add the client to `X-Forwarded-For` (nginx: `$proxy_add_x_forwarded_for`), which the login and session limits count by.
 
 ## First installation on a server
 
@@ -28,10 +28,13 @@ For result emails, see [email-setup.md](email-setup.md).
 
 ### From an older version
 
-Settings used to be files in `deploy/configure/`. The first `make deploy` copies them to the new places, passwords included, and leaves the old folder alone:
+Settings used to be files in `deploy/configure/`. The first `make deploy` copies them to the new places, passwords included, and leaves the old folder alone. The old site runs from the checkout, so stop it before `git pull`, and only once the new images can be downloaded; if one is `MISSING`, wait for CI on `main` first:
 
 ```bash
 git rev-parse HEAD                                    # note it, to be able to go back
+docker login ghcr.io -u <github-user>
+git fetch && for i in backend frontend nginx; do docker pull ghcr.io/duocang/pmet-$i:$(git rev-parse origin/main) || echo MISSING; done
+make down                                             # when no task is running
 cp -a deploy/configure deploy/configure.bak
 git checkout -- deploy/configure && git pull --ff-only
 make deploy
@@ -55,7 +58,7 @@ In `deploy/`, on either kind of machine:
 ```bash
 docker compose ps
 docker compose logs -f worker
-docker compose restart worker
+docker compose restart worker && docker compose restart liveness-watchdog
 docker compose exec worker bash
 ```
 
@@ -63,7 +66,7 @@ Never run `make up` or `make rebuild` on a server: they replace the published im
 
 | To change | Do this |
 | --- | --- |
-| site address, emails, tasks at a time, threads per task | `deploy/.env` ([all settings](../deploy/.env.example)), then `make deploy` or `make up` |
+| site address, emails, tasks at a time, threads per task | `deploy/.env` ([all settings](../deploy/.env.example)), then `make up`, or `make deploy` on a server (`PMET_TAG=<current sha> make deploy` keeps the version) |
 | nginx | edit `deploy/nginx/nginx.conf`; on a server, commit it and run `make deploy` once CI is done |
 
 Back up `results/app/` (tasks and results), `deploy/state/` (admin token, settings, logs) and `deploy/.env` (contains passwords).
@@ -89,7 +92,7 @@ Back up `results/app/` (tasks and results), `deploy/state/` (admin token, settin
 | 服务器 | `make deploy` | 拉取 CI 为当前提交构建的镜像并重启 |
 | 自己的电脑 | `make up` | 在本机构建镜像并挂载源码，用于开发 |
 
-两者运行同样的六个服务，定义在 `deploy/compose.yml`；`make up` 会再加上 `deploy/compose.dev.yml`。对外只开放 nginx 的 5960 端口，走 HTTP；公网服务器请在前面放一个 TLS 代理。
+两者运行同样的六个服务，定义在 `deploy/compose.yml`；`make up` 会再加上 `deploy/compose.dev.yml`。对外只开放 nginx 的 5960 端口，走 HTTP；公网服务器请在前面放一个 TLS 代理，并让它把客户端地址加进 `X-Forwarded-For`（nginx 用 `$proxy_add_x_forwarded_for`），登录和会话限制按这个地址计数。
 
 ## 服务器首次安装
 
@@ -108,10 +111,13 @@ make deploy
 
 ### 从旧版本升级
 
-以前的设置是 `deploy/configure/` 里的一组文件。第一次 `make deploy` 会把它们（包括密码）复制到新位置，旧目录保持不动：
+以前的设置是 `deploy/configure/` 里的一组文件。第一次 `make deploy` 会把它们（包括密码）复制到新位置，旧目录保持不动。旧网站直接运行仓库里的代码，所以要先停掉再 `git pull`；停之前先确认新镜像能下载，出现 `MISSING` 就等 `main` 的 CI 完成：
 
 ```bash
 git rev-parse HEAD                                    # 记下来，以便退回
+docker login ghcr.io -u <github-user>
+git fetch && for i in backend frontend nginx; do docker pull ghcr.io/duocang/pmet-$i:$(git rev-parse origin/main) || echo MISSING; done
+make down                                             # 确认没有任务在运行
 cp -a deploy/configure deploy/configure.bak
 git checkout -- deploy/configure && git pull --ff-only
 make deploy
@@ -135,7 +141,7 @@ PMET_TAG=<完整 commit SHA> make deploy   # 指定版本，例如回滚
 ```bash
 docker compose ps
 docker compose logs -f worker
-docker compose restart worker
+docker compose restart worker && docker compose restart liveness-watchdog
 docker compose exec worker bash
 ```
 
@@ -143,7 +149,7 @@ docker compose exec worker bash
 
 | 要改什么 | 怎么改 |
 | --- | --- |
-| 网站地址、邮件、同时运行的任务数、每个任务的线程数 | 改 `deploy/.env`（[全部设置](../deploy/.env.example)），再运行 `make deploy` 或 `make up` |
+| 网站地址、邮件、同时运行的任务数、每个任务的线程数 | 改 `deploy/.env`（[全部设置](../deploy/.env.example)），再运行 `make up`，服务器上用 `make deploy`（`PMET_TAG=<当前 sha> make deploy` 不升级版本） |
 | nginx | 改 `deploy/nginx/nginx.conf`；服务器上要先提交，等 CI 完成后运行 `make deploy` |
 
 需要备份 `results/app/`（任务和结果）、`deploy/state/`（管理员 token、设置、日志）和 `deploy/.env`（含密码）。

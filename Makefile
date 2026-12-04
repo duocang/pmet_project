@@ -60,7 +60,7 @@ test: test-core test-unit test-e2e
 test-core: _cargo
 	@$(CARGO) test --release --locked --quiet --manifest-path $(ROOT)/core/Cargo.toml --target-dir $(BUILD)/cargo
 
-test-unit:
+test-unit: build
 	@bash tests/run.sh
 
 # Golden outputs pinned by the independent reference implementations.
@@ -113,12 +113,14 @@ _idle:
 		echo "$$n task(s) running; wait for them or pass FORCE=1"; exit 1; fi
 
 rebuild: _idle
+	@bash deploy/migrate.sh
 	$(COMPOSE) up -d --build
 
 rebuild-frontend:
 	$(COMPOSE) up -d --build frontend
 
 rebuild-backend: _idle
+	@bash deploy/migrate.sh
 	$(COMPOSE) up -d --build api worker liveness-watchdog
 
 # The watchdog shares the worker's processes and stops with it.
