@@ -1,19 +1,13 @@
 name: tests
 
-# Run the fast tracks (core + unit) on every push to main
-# and on every PR. The heavy tracks (audit, baseline, E2E) stay opt-in;
+# Fast test tracks (core + unit), called by images.yml.
+# The heavy tracks (audit, baseline, E2E) stay opt-in;
 # they need real data (audit) or a running stack (E2E) and would balloon
 # the workflow runtime past what GitHub Actions free minutes can absorb.
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  workflow_call:
   workflow_dispatch:
-
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
 
 jobs:
   # -------------------------------------------------------------------
