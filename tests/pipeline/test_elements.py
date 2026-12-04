@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import gzip
+import json
 import random
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -133,6 +136,35 @@ class ElementTests(unittest.TestCase):
             for element in ("exon", "mRNA"):
                 extra = ("--keep-utr",) if element == "mRNA" else ()
                 self.assertEqual(self.build(style, "--element", element, *extra, *options), {"A": dna(1001, 1400)})
+
+
+@unittest.skipUnless((REPO / "build" / "pmet_index").exists() and shutil.which("fasta-get-markov"),
+                     "needs 'make build' and the MEME suite")
+class WorkflowTests(unittest.TestCase):
+    def test_gz_input_and_at_most_a_fifth_of_the_genes_per_motif(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        rng = random.Random(1)
+        (tmp / "g.fa").write_text(">1\n" + "".join(rng.choices("ACGT", k=60000)) + "\n")
+        rows = [r for i in range(2000, 60000, 2000) for r in
+                transcript(f"g{i}", f"g{i}.1", "+", (i, i + 500), exon=[(i, i + 500)])]     # 29 genes
+        (tmp / "a.gff3").write_text("\n".join(rows) + "\n")
+        (tmp / "list.txt").write_text("".join(f"c\tg{i}\n" for i in range(2000, 20000, 2000)))
+        for name in ("g.fa", "a.gff3"):
+            (tmp / f"{name}.gz").write_bytes(gzip.compress((tmp / name).read_bytes()))
+        tables = []
+        for suffix in ("", ".gz"):
+            out = tmp / f"out{suffix}"
+            done = subprocess.run(["bash", "scripts/workflows/elements.sh", "-e", "exon", "-o", str(out),
+                                   "-s", f"{tmp}/g.fa{suffix}", "-a", f"{tmp}/a.gff3{suffix}",
+                                   "-m", "data/demos/intervals/indexing/motif.meme", "-g", str(tmp / "list.txt")],
+                                  cwd=REPO, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            self.assertIn("-n 5000 lowered to 5", done.stderr)
+            pairs = out / "pairing" / "list"
+            self.assertEqual(json.loads((pairs / "run.json").read_text())["parameters"]["sequence_num"], "5")
+            tables.append((pairs / "motif_output.txt").read_text())
+        self.assertEqual(tables[0], tables[1])
 
 
 if __name__ == "__main__":

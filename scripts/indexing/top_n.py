@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Print how many promoters or intervals a motif may keep.
+"""Print how many promoters, elements or intervals a motif may keep.
 
     top_n.py <wanted> <universe.txt>
 

@@ -15,13 +15,13 @@ Usage: elements.sh [options]
   -e <elem>   mRNA | exon | CDS | 3UTR | 5UTR          [mRNA]
   -S <name>   isoform strategy: longest | merged       [longest]
   -U          longest + mRNA only: keep the UTRs (default: first to last CDS base)
-  -s <file>   genome FASTA              [data/reference/TAIR10.fasta]
-  -a <file>   GFF3 annotation           [data/reference/TAIR10.gff3]
+  -s <file>   genome FASTA, or .gz      [data/reference/TAIR10.fasta]
+  -a <file>   GFF3 annotation, or .gz   [data/reference/TAIR10.gff3]
   -i <key>    GFF3 gene id attribute    [gene_id=]
   -m <file>   MEME motif library        [data/motifs/Franco-Zorrilla_et_al_2014.meme]
   -g <file>   gene list; repeatable     [every data/genes/*.txt]
   -k <int>    max hits per sequence     [5]
-  -n <int>    sequences kept per motif  [5000]
+  -n <int>    sequences kept per motif, at most a fifth of them all  [5000]
   -f <num>    FIMO p-value threshold    [0.05]
   -c <int>    information content threshold  [4]
   -t <int>    threads                   [4]
@@ -71,7 +71,9 @@ need_cmd fasta-get-markov python3
 need_bin pmet_index pmet_pairing
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp:?}"' EXIT
-gff=$(match_chromosomes "$genome" "$anno" "$tmp/annotation.gff3")
+fasta=$(unpacked "$genome" "$tmp/genome.fa")
+gff=$(unpacked "$anno" "$tmp/unpacked.gff3")
+gff=$(match_chromosomes "$fasta" "$gff" "$tmp/annotation.gff3")
 
 root=${root:-results/cli/elements/${strategy}_${element}}
 index=${root:?}/indexing
@@ -84,7 +86,8 @@ stage homotypic 1 2 "Homotypic indexing ($strategy $element)"
 # One sequence per gene: see the script for how isoforms and fragments combine.
 build_options=(--element "$element" --strategy "$strategy" --id-key "$gff_key")
 [[ $mrnaFull == No ]] || build_options+=(--keep-utr)
-python3 scripts/indexing/build_elements.py --genome "$genome" --gff3 "$gff" --out-dir "$index" "${build_options[@]}"
+python3 scripts/indexing/build_elements.py --genome "$fasta" --gff3 "$gff" --out-dir "$index" "${build_options[@]}"
+topn=$(python3 scripts/indexing/top_n.py "$topn" "$universefile")
 
 # Background from the scanned sequences, so p-values fit their composition.
 fasta-get-markov "$index/promoter.fa" > "$index/promoter.bg"
