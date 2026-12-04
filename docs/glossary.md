@@ -34,7 +34,7 @@ A one-screen reference for the domain words PMET throws around. If you're an exp
 ### IC threshold
 
 - **IC** — information content of a motif's PWM, measured in bits. Roughly: how distinctive is the motif sequence relative to a uniform 25 % A/C/G/T background. Low IC = the motif is mostly N's, hits are scattered everywhere, pair tests against it are noise.
-- **IC threshold** — pass `-c <X>` to the pairing stage to drop any motif with `IC < X` from the test universe. Default 4.0; PMET paper reports robust pairs at IC ≥ 4.
+- **IC threshold** — `-c <X>` in the pairing stage. Partly overlapping hits of two motifs are discarded if the shared bases hold more than `X` bits in both. Default 4.0. No motif is dropped.
 
 ### p-value family
 
@@ -79,7 +79,7 @@ A one-screen reference for the domain words PMET throws around. If you're an exp
 ### IC 阈值
 
 - **IC** —— motif PWM 的信息量（information content），单位 bit。粗略说：motif 序列相对均匀 25 % A/C/G/T 背景的"特异程度"。低 IC = motif 几乎全是 N，到处都有 hit，对它做 pair 检验全是噪声。
-- **IC 阈值** —— 在 pairing 阶段传 `-c <X>`，把 `IC < X` 的 motif 从测试 universe 里剔掉。默认 4.0；PMET 论文报告 IC ≥ 4 出来的 pair 比较稳。
+- **IC 阈值** —— pairing 阶段的 `-c <X>`。两个 motif 的 hit 部分重叠时，重叠碱基在两者中的信息量都超过 `X` 就丢弃。默认 4.0。不会剔除 motif。
 
 ### p-value 族
 

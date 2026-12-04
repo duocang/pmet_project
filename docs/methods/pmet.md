@@ -28,7 +28,7 @@ PMET answers: *which transcription-factor motif **pairs** co-occur in the promot
 Goal: for each motif, build a small artifact recording "which promoters contain a strong hit and how strong". Reusable forever.
 
 1. **Promoter extraction.** Take the genome FASTA + GFF3, pull the 1 kb upstream of each gene's TSS (default; configurable with `-p`), optionally including the 5'UTR (`-u Yes|No`). Strand-aware: the extracted sequence is reverse-complemented for `-` strand genes so motif matching reads in transcription direction.
-2. **Overlap removal.** If two genes' inferred promoter regions overlap (head-to-head or short intergenic), trim each so they're disjoint. The trimmed regions go to `promoter.fa`.
+2. **Neighbouring genes.** A promoter stops at the next gene; head-to-head genes share the space between them. See [`promoter-extraction.md`](promoter-extraction.md).
 3. **Motif scan.** `pmet_index` scans `promoter.fa` for each motif in the MEME library, following the FIMO method. One (motif, promoter) pair yields multiple "hits" with positions and per-hit p-values.
 4. **Per-promoter score (binomial threshold).** For each (motif, promoter):
    - Order hits by p-value (ties: position, then `+` strand) and keep, greedily, up to `maxk` hits that do not overlap each other. Take these best (lowest-p) hits (default `-k 5`). Compute their geometric-mean p-value `p_geo`.
@@ -99,7 +99,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 目标：对每个 motif 建一个小工件，记录"哪些启动子有强命中、命中有多强"。一次建好长期复用。
 
 1. **抽启动子。** 拿基因组 FASTA + GFF3，每个基因 TSS 上游 1 kb（默认；`-p` 可改），可选包含 5'UTR（`-u Yes|No`）。链感知：负链基因抽出来的序列做反向互补，让 motif 匹配按转录方向读。
-2. **去重叠。** 两个基因推断出的启动子区域若有重叠（head-to-head 或基因间区太短），各自切掉重叠部分让它们互不相交。切完的区域写入 `promoter.fa`。
+2. **邻近基因。** 启动子碰到下一个基因就停；头对头的两个基因共用中间的区域。见 [`promoter-extraction.md`](promoter-extraction.md)。
 3. **motif 扫描。** `pmet_index` 按 FIMO 的方法在 `promoter.fa` 上扫描 MEME 库里的每一个 motif。一个 (motif, 启动子) 对会得到多个 "hit"，带位置和单 hit 的 p 值。
 4. **per-promoter 打分（binomial 阈值）。** 对每个 (motif, 启动子)：
    - 按 p 值排序（并列时按位置，再按 `+` 链优先），贪心保留至多 `maxk` 个互不重叠的 hit。对这些最好（p 最小）的 hit（默认 `-k 5`）。算它们的几何平均 p 值 `p_geo`。
