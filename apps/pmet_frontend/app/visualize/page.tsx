@@ -2,7 +2,7 @@
 
 import { processPmetResult } from '@/lib/pmetSelection';
 import { useState, useMemo, useCallback, useEffect, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
 import StartView from '@/components/StartView';
 import { useTranslation } from '@/lib/i18n';
@@ -93,28 +93,46 @@ function discardSharedMotifs(motifsMap: Record<string, string[]>): Record<string
   return result;
 }
 
+// What the page shows, kept while the visitor is on another page of the site.
+const kept = {
+  allResults: [] as MotifResult[],
+  fileName: '',
+  uniquePairs: true,
+  selectedCluster: 'All',
+  maxMotifs: 30,
+  pAdj: 0.05,
+  tab: 'heatmap' as 'heatmap' | 'data' | 'motifs',
+  tablePage: 0,
+  pageSize: PAGE_SIZE,
+  searchQuery: '',
+  sortCol: 'p_adj_bh' as string,
+  sortAsc: true,
+};
+
 function VisualizePageContent() {
   const { t } = useTranslation();
+  const router = useRouter();
+  const taskParam = useSearchParams()?.get('task') ?? null;
   const theme = useDark() ? 'dark' : 'light';
-  const [allResults, setAllResults] = useState<MotifResult[]>([]);
-  const [fileName, setFileName] = useState('');
+  const [allResults, setAllResults] = useState(kept.allResults);
+  const [fileName, setFileName] = useState(kept.fileName);
   const [error, setError] = useState<string | null>(null);
   const [dragOver, setDragOver] = useState(false);
 
-  const [uniquePairs, setUniquePairs] = useState(true);
-  const [selectedCluster, setSelectedCluster] = useState('All');
+  const [uniquePairs, setUniquePairs] = useState(kept.uniquePairs);
+  const [selectedCluster, setSelectedCluster] = useState(kept.selectedCluster);
   // Total motif cap on the heatmap. Was previously called `topN` and
   // defaulted to 5, matching the old "top-N pair" semantics; with the
   // new scoring algorithm (see processPmetResult) it's a global motif
   // cap and 30 is the same default R uses everywhere else.
-  const [maxMotifs, setMaxMotifs] = useState(30);
-  const [pAdj, setPAdj] = useState(0.05);
-  const [tab, setTab] = useState<'heatmap' | 'data' | 'motifs'>('heatmap');
-  const [tablePage, setTablePage] = useState(0);
-  const [pageSize, setPageSize] = useState(PAGE_SIZE);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortCol, setSortCol] = useState<string>('p_adj_bh');
-  const [sortAsc, setSortAsc] = useState(true);
+  const [maxMotifs, setMaxMotifs] = useState(kept.maxMotifs);
+  const [pAdj, setPAdj] = useState(kept.pAdj);
+  const [tab, setTab] = useState(kept.tab);
+  const [tablePage, setTablePage] = useState(kept.tablePage);
+  const [pageSize, setPageSize] = useState(kept.pageSize);
+  const [searchQuery, setSearchQuery] = useState(kept.searchQuery);
+  const [sortCol, setSortCol] = useState(kept.sortCol);
+  const [sortAsc, setSortAsc] = useState(kept.sortAsc);
   const [clickedCell, setClickedCell] = useState<OpenPair | null>(null);
   const [hovered, setHovered] = useState<(Cell & { panel: number; x: number; y: number }) | null>(null);
   const [modalTabIdx, setModalTabIdx] = useState(0);
@@ -132,6 +150,15 @@ function VisualizePageContent() {
     };
   }, []);
 
+  useEffect(() => {
+    Object.assign(kept, { allResults, fileName, uniquePairs, selectedCluster, maxMotifs, pAdj, tab, tablePage, pageSize, searchQuery, sortCol, sortAsc });
+  });
+
+  // The address names a task only while that task is shown.
+  const leaveTask = useCallback(() => {
+    if (taskParam) router.replace('/visualize');
+  }, [taskParam, router]);
+
   const handleFile = useCallback((file: File) => {
     setError(null);
     const lower = file.name.toLowerCase();
@@ -146,6 +173,7 @@ function VisualizePageContent() {
         setError(t('viz.err.no_rows'));
         return;
       }
+      leaveTask();
       setAllResults(results);
       setFileName(file.name);
       setClickedCell(null);
@@ -153,7 +181,7 @@ function VisualizePageContent() {
       setTablePage(0);
     };
     reader.readAsText(file);
-  }, [t]);
+  }, [t, leaveTask]);
 
   const loadExample = useCallback(async () => {
     setError(null);
@@ -163,6 +191,7 @@ function VisualizePageContent() {
       const text = await res.text();
       const results = parsePmetFile(text);
       if (results.length === 0) throw new Error(t('viz.err.example_empty'));
+      leaveTask();
       setAllResults(results);
       setFileName('example_pmet_result.txt');
       setClickedCell(null);
@@ -171,7 +200,7 @@ function VisualizePageContent() {
     } catch {
       setError(t('viz.err.example_failed'));
     }
-  }, [t]);
+  }, [t, leaveTask]);
 
   const onDrop = useCallback(
     (e: React.DragEvent) => {
@@ -194,8 +223,6 @@ function VisualizePageContent() {
   // The raw endpoint streams the full file, no cap, and parsePmetFile
   // is the same function the upload zone already uses → both paths
   // are now byte-for-byte equivalent.
-  const searchParams = useSearchParams();
-  const taskParam = searchParams?.get('task') ?? null;
   // Hydration gate. The page is statically prerendered, so the SSR HTML
   // and the first client paint don't have access to useSearchParams()
   // — /visualize?task=<id> visitors briefly saw the prerendered upload
@@ -204,13 +231,17 @@ function VisualizePageContent() {
   // we branch on taskParam vs upload. One frame of loading on
   // task-less first visits is a fair price for never flashing the
   // upload view to deeplinked viewers.
-  const [mounted, setMounted] = useState(false);
+  // Coming back to a result that was kept, there is nothing to wait for.
+  const [mounted, setMounted] = useState(fileName !== '' && !taskParam);
   useEffect(() => {
     setMounted(true);
   }, []);
   useEffect(() => {
-    if (!taskParam) return;
+    if (!taskParam || kept.fileName === `Task ${taskParam}`) return;
     let cancelled = false;
+    setAllResults([]); // of another file
+    setFileName('');
+    setClickedCell(null);
     (async () => {
       try {
         const text = await resultsApi.raw(taskParam);
@@ -493,6 +524,7 @@ function VisualizePageContent() {
               type="button"
               className="underline underline-offset-4 hover:text-slate-900"
               onClick={() => {
+                leaveTask();
                 setAllResults([]);
                 setFileName('');
                 setClickedCell(null);
