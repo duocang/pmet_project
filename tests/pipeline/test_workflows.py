@@ -49,6 +49,17 @@ class BackendCommandTests(unittest.TestCase):
                 self.assertNotEqual(bad.returncode, 0)
 
 
+class DefaultsTests(unittest.TestCase):
+    def test_web_and_command_line_share_the_ic_threshold(self):
+        from pmet_backend.api.models.task import TaskCreate
+        web = TaskCreate.model_fields["ic_threshold"].default
+        for script in sorted((REPO / "scripts" / "workflows").glob("*.sh")):
+            for found in re.findall(r"(?<![\w-])ic=(\d+)", script.read_text()):
+                self.assertEqual(int(found), web, script.name)
+        store = (REPO / "apps/pmet_frontend/lib/store.ts").read_text()
+        self.assertIn(f"ic_threshold: {web},", store)
+
+
 class GeneFilterTests(unittest.TestCase):
     def test_exact_ids_in_any_column_and_crlf(self):
         tmp = Path(tempfile.mkdtemp())

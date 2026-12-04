@@ -1398,7 +1398,7 @@ export interface components {
             gff3_file?: string | null;
             /**
              * Ic Threshold
-             * @default 24
+             * @default 4
              */
             ic_threshold: number;
             /**

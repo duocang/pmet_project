@@ -245,7 +245,7 @@ class PMETExecutor:
             str(script_path),
             "-d", str(index_dir),
             "-g", str(genes_file),
-            "-c", str(meta.get("ic_threshold", 24)),
+            "-c", str(meta.get("ic_threshold", 4)),
             "-t", str(config.NCPU),
             "-o", str(pair_dir),
         ]
@@ -272,7 +272,7 @@ class PMETExecutor:
             "-v", meta.get("promoters_overlap", "NoOverlap"),
             "-u", meta.get("utr5", "No"),
             "-t", str(config.NCPU),
-            "-c", str(meta.get("ic_threshold", 24)),
+            "-c", str(meta.get("ic_threshold", 4)),
             "-x", str(pair_dir),
             "-g", str(genes_file),
             "-s", str(fasta_file),
@@ -298,7 +298,7 @@ class PMETExecutor:
             "-t", str(config.NCPU),
             "-x", str(pair_dir),
             "-g", str(genes_file),
-            "-c", str(meta.get("ic_threshold", 24)),
+            "-c", str(meta.get("ic_threshold", 4)),
             "-s", str(fasta_file),
             "-m", str(meme_file),
         ]

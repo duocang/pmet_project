@@ -69,7 +69,7 @@ export type ModeParams = Required<Pick<TaskCreate,
 const emptyFiles: ModeFiles = { genes: null, fasta: null, gff3: null, meme: null, premade_index: '' };
 const emptyPaths: ModePaths = { genes: '', fasta: '', gff3: '', meme: '' };
 const defaultParams: ModeParams = {
-  ic_threshold: 24,
+  ic_threshold: 4,
   max_match: 5,
   promoter_num: 5000,
   fimo_threshold: 0.05,

@@ -39,7 +39,7 @@ class TaskCreate(BaseModel):
     session_token: Optional[str] = None
 
     # Common parameters
-    ic_threshold: int = Field(default=24, ge=2, le=32)
+    ic_threshold: int = Field(default=4, ge=2, le=32)
     max_match: int = Field(default=5, ge=2, le=20)
     # The scripts accept any positive value; the upper bounds only stop
     # absurd input, well above what the submit form offers.

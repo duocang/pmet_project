@@ -1584,7 +1584,7 @@
             "title": "Gff3 File"
           },
           "ic_threshold": {
-            "default": 24,
+            "default": 4,
             "maximum": 32.0,
             "minimum": 2.0,
             "title": "Ic Threshold",
