@@ -153,8 +153,8 @@ class TaskResponse(ResponseModel):
     indexing_motif_db: Optional[str] = None
     runtime_estimate: Optional[EstimateResponse] = None
 
-    # Worker thread count read from current config (deploy/configure/
-    # cpu_configuration.txt). Not historically frozen — reflects what
+    # Worker thread count read from current config (PMET_THREADS in
+    # deploy/.env). Not historically frozen — reflects what
     # the worker would use *now* if the same task were rerun.
     ncpu: Optional[int] = None
 

@@ -176,20 +176,17 @@ Account: [improvmx.com](https://improvmx.com). Referral email: `your-email@gmail
 
 ## 5. PMET config file
 
-`deploy/configure/email_credential.txt` — **gitignored, 5 lines:**
+The `SMTP_*` lines of `deploy/.env` (not in git):
 
+```bash
+SMTP_USER='ab9e48001@smtp-brevo.com'
+SMTP_PASSWORD='xsmtpsib-...'
+SMTP_FROM='noreply@pmet.online'
+SMTP_HOST='<vps-ip>:10587'          # direct: smtp-relay.brevo.com
+SMTP_PORT='587'                     # a port in SMTP_HOST wins
 ```
-ab9e48001@smtp-brevo.com          # line 1: SMTP login
-xsmtpsib-...                      # line 2: SMTP key
-noreply@pmet.online               # line 3: From address
-<vps-ip>:10587               # line 4: SMTP host[:port]  (production)
-# smtp-relay.brevo.com            # line 4: (dev / direct only)
-587                               # line 5: fallback port (overridden by line 4 port if present)
-```
 
-Line 4 supports `host:port` — the parser extracts the port so `smtplib` receives host and port separately.
-
-Apply: `make restart-worker`
+Apply: `make deploy` on the server, `make up` on your computer.
 
 <a id="en-6"></a>
 
@@ -249,8 +246,8 @@ If the VPS relay is completely down and mail must go out **now**:
 
 1. Visit [whatismyip.com](https://whatismyip.com) from the Berlin host → note the IP
 2. Brevo → SMTP & API → IP Access → add that IP
-3. Edit `email_credential.txt` line 4 → `smtp-relay.brevo.com` (direct)
-4. `make restart-worker`
+3. Set `SMTP_HOST='smtp-relay.brevo.com'` in `deploy/.env` (direct)
+4. `make deploy`
 5. Wait ~5 min for Brevo to apply the whitelist change
 
 This is **temporary** — the IP will rotate again. Fix the relay and revert to VPS as soon as possible.
@@ -281,7 +278,7 @@ This is **temporary** — the IP will rotate again. Fix the relay and revert to 
 
 **Symptom:** Every email returned `525 5.7.1 Unauthorized IP address`.
 
-**Root cause:** IP rotated. `email_credential.txt` was set to `smtp-relay.brevo.com` (direct) instead of the VPS relay, so Brevo saw the new (unlisted) IP. Additionally, the VPS socat was not running — no systemd unit had been created yet.
+**Root cause:** IP rotated. `email_credential.txt` (now `deploy/.env`) was set to `smtp-relay.brevo.com` (direct) instead of the VPS relay, so Brevo saw the new (unlisted) IP. Additionally, the VPS socat was not running — no systemd unit had been created yet.
 
 **Timeline (UTC):**
 
@@ -470,20 +467,17 @@ Brevo → SMTP & API → IP Access → 开启：
 
 ## 5. PMET 配置文件
 
-`deploy/configure/email_credential.txt` — **gitignored，5 行：**
+`deploy/.env`（不进 git）里的 `SMTP_*` 几行：
 
+```bash
+SMTP_USER='ab9e48001@smtp-brevo.com'
+SMTP_PASSWORD='xsmtpsib-...'
+SMTP_FROM='noreply@pmet.online'
+SMTP_HOST='<vps-ip>:10587'          # 直连时用 smtp-relay.brevo.com
+SMTP_PORT='587'                     # SMTP_HOST 里写了端口时以它为准
 ```
-ab9e48001@smtp-brevo.com          # 第 1 行：SMTP 登录名
-xsmtpsib-...                      # 第 2 行：SMTP key
-noreply@pmet.online               # 第 3 行：发件人地址
-<vps-ip>:10587               # 第 4 行：SMTP 主机[:端口]（生产环境）
-# smtp-relay.brevo.com            # 第 4 行：（开发/直连用）
-587                               # 第 5 行：备用端口（若第 4 行含端口则被覆盖）
-```
 
-第 4 行支持 `host:port` 格式，解析器会自动提取端口。
-
-生效：`make restart-worker`
+生效：服务器上运行 `make deploy`，自己的电脑上运行 `make up`。
 
 <a id="cn-6"></a>
 
@@ -543,8 +537,8 @@ VPS 中继完全失效、必须立即发信时：
 
 1. Berlin 主机访问 [whatismyip.com](https://whatismyip.com) → 记下当前 IP
 2. Brevo → SMTP & API → IP Access → 添加该 IP
-3. 编辑 `email_credential.txt` 第 4 行 → `smtp-relay.brevo.com`（直连）
-4. `make restart-worker`
+3. 把 `deploy/.env` 里的 `SMTP_HOST` 改成 `'smtp-relay.brevo.com'`（直连）
+4. `make deploy`
 5. 等 ~5 分钟让 Brevo 白名单生效
 
 **这是临时方案** —— 动态 IP 还会变。尽快修复中继并切回 VPS。
@@ -575,7 +569,7 @@ VPS 中继完全失效、必须立即发信时：
 
 **现象：** 所有邮件返回 `525 5.7.1 Unauthorized IP address`。
 
-**根因：** IP 被 ISP 更换。`email_credential.txt` 配置为 `smtp-relay.brevo.com`（直连）而非 VPS 中继，导致 Brevo 看到新的（不在白名单的）IP。同时 VPS 上 socat 未运行 —— 此前从未创建 systemd 服务。
+**根因：** IP 被 ISP 更换。`email_credential.txt`（现在是 `deploy/.env`）配置为 `smtp-relay.brevo.com`（直连）而非 VPS 中继，导致 Brevo 看到新的（不在白名单的）IP。同时 VPS 上 socat 未运行 —— 此前从未创建 systemd 服务。
 
 **时间线（UTC）：**
 

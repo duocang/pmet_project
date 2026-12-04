@@ -14,7 +14,7 @@ from pathlib import Path
 
 EDGE = Path(__file__).resolve().parent / "golden" / "edge"
 ROOT = Path(__file__).resolve().parents[2]
-PAIR_DEMO = ROOT / "data" / "demos" / "promoters" / "pairing" / "demo"
+PAIR_DEMO = ROOT / "data" / "examples" / "pair"
 
 failures = 0
 

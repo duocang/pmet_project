@@ -7,7 +7,7 @@ A6 in the admin backlog. Five probes:
   - redis          (raw TCP PING)
   - disk           (shutil.disk_usage on RESULT_DIR)
   - tasks_dir      (atomic-temp-file write/delete)
-  - configure_dir  (operator-supplied files present?)
+  - settings       (operator settings present?)
 
 Each test stubs the external dependency so the suite stays
 hermetic — no real SMTP server, no live redis. The point is to pin
@@ -97,40 +97,21 @@ class TasksDirProbeTests(unittest.TestCase):
         self.assertIn("error", detail)
 
 
-class ConfigureDirProbeTests(unittest.TestCase):
-    def setUp(self):
-        self.tmp = Path(tempfile.mkdtemp(prefix="pmet_health_cfg_"))
-        self.cfg_patch = patch.object(config, "CONFIGURE_DIR", self.tmp)
-        self.cfg_patch.start()
+class SettingsProbeTests(unittest.TestCase):
+    def probe(self, **values):
+        with patch.multiple(config, **{"ADMIN_TOKEN": "t", "EMAIL_SERVER": "s", "PUBLIC_BASE_URL": "u", **values}):
+            return healthcheck._settings()
 
-    def tearDown(self):
-        self.cfg_patch.stop()
-        import shutil
-        shutil.rmtree(self.tmp, ignore_errors=True)
-
-    def test_all_three_files_present_ok(self):
-        for name in ("admin_token.txt", "email_credential.txt", "public_base_url.txt"):
-            (self.tmp / name).write_text("x")
-        status, detail = healthcheck._configure_dir()
-        self.assertEqual(status, "ok")
-        self.assertEqual(set(detail["present"]),
-                         {"admin_token.txt", "email_credential.txt", "public_base_url.txt"})
+    def test_everything_set_is_ok(self):
+        self.assertEqual(self.probe()[0], "ok")
 
     def test_missing_admin_token_is_fail(self):
-        # Email + base_url present but no admin_token → admin features
-        # disabled → loudest status, not just warn.
-        (self.tmp / "email_credential.txt").write_text("x")
-        (self.tmp / "public_base_url.txt").write_text("x")
-        status, detail = healthcheck._configure_dir()
-        self.assertEqual(status, "fail")
-        self.assertIn("admin_token.txt", detail["missing"])
+        status, detail = self.probe(ADMIN_TOKEN="")
+        self.assertEqual((status, detail["missing"]), ("fail", ["admin_token"]))
 
     def test_missing_optional_only_is_warn(self):
-        # Token present, others missing → warn (degraded, not down).
-        (self.tmp / "admin_token.txt").write_text("x")
-        status, detail = healthcheck._configure_dir()
-        self.assertEqual(status, "warn")
-        self.assertIn("email_credential.txt", detail["missing"])
+        status, detail = self.probe(EMAIL_SERVER="")
+        self.assertEqual((status, detail["missing"]), ("warn", ["SMTP_HOST"]))
 
 
 class RunAllTests(unittest.TestCase):
@@ -142,10 +123,10 @@ class RunAllTests(unittest.TestCase):
              patch.object(healthcheck, "_redis", return_value=("ok", {"host": "x"})), \
              patch.object(healthcheck, "_disk", return_value=("ok", {"free_gb": 100})), \
              patch.object(healthcheck, "_tasks_dir_writable", return_value=("ok", {"path": "x"})), \
-             patch.object(healthcheck, "_configure_dir", return_value=("ok", {})):
+             patch.object(healthcheck, "_settings", return_value=("ok", {})):
             out = healthcheck.run_all()
         names = [c["name"] for c in out["checks"]]
-        self.assertEqual(names, ["smtp", "redis", "disk", "tasks_dir", "configure_dir"])
+        self.assertEqual(names, ["smtp", "redis", "disk", "tasks_dir", "settings"])
 
 
 class SmtpProbeTests(unittest.TestCase):

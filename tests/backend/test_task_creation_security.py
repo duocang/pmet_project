@@ -91,7 +91,7 @@ class TaskCreationSecurityTests(unittest.TestCase):
         delay.assert_called_once()
         meta = (config.TASKS_DIR / f"{session['session_id']}.json").read_text()
         self.assertNotIn("session_token", meta)
-        self.assertIn('"fasta_file": "data/demos/intervals/indexing/intervals.fa"', meta)
+        self.assertIn('"fasta_file": "data/examples/intervals/intervals.fa"', meta)
 
     def test_create_task_rejects_bad_session_token_before_path_checks(self):
         session = self._issue_session()

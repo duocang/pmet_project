@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
-MOTIFS = "data/demos/intervals/indexing/motif.meme"
+MOTIFS = "data/examples/intervals/motif.meme"
 NAMES = [f"chr1:{i * 1000}-{i * 1000 + 300}(+)" for i in range(200)]
 
 

@@ -40,7 +40,7 @@ class ListTasksAuthBase(unittest.TestCase):
             config,
             TASKS_DIR=tasks_dir,
             RESULT_DIR=self.tmp,
-            CONFIGURE_DIR=self.tmp,
+            STATE_DIR=self.tmp,
             ADMIN_TOKEN=FIXTURE_TOKEN,
         )
         self.cfg_patch.start()

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for services/audit.py — admin operation audit trail.
 
-The audit log is append-only JSONL at CONFIGURE_DIR/admin_audit.jsonl.
+The audit log is append-only JSONL at STATE_DIR/admin_audit.jsonl.
 It records:
 
   - admin login attempts (success + failure)
@@ -40,7 +40,7 @@ from pmet_backend.services import audit  # noqa: E402
 class AuditTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="pmet_audit_test_"))
-        self.cfg_patch = patch.object(config, "CONFIGURE_DIR", self.tmp)
+        self.cfg_patch = patch.object(config, "STATE_DIR", self.tmp)
         self.cfg_patch.start()
 
     def tearDown(self):
@@ -78,11 +78,11 @@ class AuditTests(unittest.TestCase):
     def test_emit_never_raises_on_disk_failure(self):
         """If the audit file can't be written we must NOT crash the
         action being audited. We simulate a permission error by
-        pointing CONFIGURE_DIR at a path we can't create children in.
+        pointing STATE_DIR at a path we can't create children in.
         """
         # On macOS / Linux, /dev/null/anything is guaranteed to be a
         # write-denied path.
-        with patch.object(config, "CONFIGURE_DIR", Path("/dev/null/cannot-write")):
+        with patch.object(config, "STATE_DIR", Path("/dev/null/cannot-write")):
             # No exception → contract met. We don't assert *what* happened.
             audit.emit(action="login_ok", ok=True, ip="1.2.3.4")
 

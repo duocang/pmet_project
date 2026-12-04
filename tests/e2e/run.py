@@ -21,7 +21,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GOLDEN = Path(__file__).with_name("expected.json")
 OUT = Path("results/tests/e2e")
-DEMO = "data/demos/promoters/pairing/demo"
+DEMO = "data/examples/pair"
 TAIR10 = REPO / "data/reference/TAIR10.fasta"
 
 CASES = {

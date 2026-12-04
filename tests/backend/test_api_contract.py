@@ -75,8 +75,8 @@ def _meta(task_id: str, status: str, **extra) -> dict:
         "utr5": "No",
         "promoters_overlap": "NoOverlap",
         "genes_file": f"results/{task_id}/upload/peaks.txt",
-        "fasta_file": "data/demos/a.fa",
-        "meme_file": "data/demos/a.meme",
+        "fasta_file": "data/examples/a.fa",
+        "meme_file": "data/examples/a.meme",
         **extra,
     }
 
@@ -133,17 +133,16 @@ def _build_fixture(root: Path) -> dict:
     _write(root / "data" / "app" / "motifdbs.json", json.dumps({"franco": "http://x"}))
     _write(motifs / "franco.meme", "MOTIF a\n")
     for name in ("peaks.txt", "intervals.fa", "motif.meme"):
-        _write(root / "data" / "demos" / "intervals" / "indexing" / name, "c1\tG1\n")
+        _write(root / "data" / "examples" / "intervals" / name, "c1\tG1\n")
     for name in ("a.fa", "a.meme"):
-        _write(root / "data" / "demos" / name, "x\n")
+        _write(root / "data" / "examples" / name, "x\n")
     _write(conf / "admin_token.txt", TOKEN + "\n")
-    _write(conf / "cpu_configuration.txt", "2\n")
 
     return dict(
         PROJECT_ROOT=root,
         RESULT_DIR=results,
         TASKS_DIR=tasks,
-        CONFIGURE_DIR=conf,
+        STATE_DIR=conf,
         PRECOMPUTED_INDEXING_DIR=idx,
         PRECOMPUTED_INDEXING_METADATA=root / "data" / "app" / "indexing.json",
         GENOME_METADATA=root / "data" / "app" / "genomes.json",
@@ -222,9 +221,9 @@ def collect() -> dict:
 
             call("tasks.create", "POST", "/api/tasks", json={
                 "email": "bob@example.com", "mode": "intervals", "task_id": sid,
-                "session_token": tok, "genes_file": "data/demos/intervals/indexing/peaks.txt",
-                "fasta_file": "data/demos/intervals/indexing/intervals.fa",
-                "meme_file": "data/demos/intervals/indexing/motif.meme"})
+                "session_token": tok, "genes_file": "data/examples/intervals/peaks.txt",
+                "fasta_file": "data/examples/intervals/intervals.fa",
+                "meme_file": "data/examples/intervals/motif.meme"})
             (config.TASKS_DIR / f"{sid}.json").unlink(missing_ok=True)
 
             for label, task_id in (("done", DONE), ("failed", FAILED), ("running", RUNNING)):

@@ -26,6 +26,7 @@ main() {
     fi
     export PMET_TAG
 
+    bash deploy/migrate.sh
     # A missing image (CI still running or failed) stops here, before
     # anything is restarted.
     "${compose[@]}" pull

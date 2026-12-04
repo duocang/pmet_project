@@ -382,7 +382,7 @@ class UploadRouteTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.json()
         self.assertEqual(payload["filename"], "motif.meme")
-        self.assertEqual(payload["path"], "data/demos/intervals/indexing/motif.meme")
+        self.assertEqual(payload["path"], "data/examples/intervals/motif.meme")
         self.assertTrue((config.PROJECT_ROOT / payload["path"]).is_file())
         self.assertFalse(
             (config.RESULT_DIR / session["session_id"] / "upload" / payload["filename"]).exists()

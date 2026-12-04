@@ -25,7 +25,7 @@ from check import BACKGROUND, sample
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 MANIFEST = HERE / "golden" / "pairing.json"
-PAIR_DEMO = ROOT / "data" / "demos" / "promoters" / "pairing" / "demo"
+PAIR_DEMO = ROOT / "data" / "examples" / "pair"
 MEME = ROOT / "data" / "motifs" / "Franco-Zorrilla_et_al_2014.meme"
 
 OPTIONS = {"default": [], "poisson": ["-x", "1"], "minhash": ["-m", "20"], "ic2": ["-i", "2"]}

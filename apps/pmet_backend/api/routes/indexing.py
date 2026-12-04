@@ -31,7 +31,7 @@ def _load_metadata() -> dict:
     """Load the per-species fixed-parameter record.
 
     Re-read on every request so operators can edit
-    data/app/indexing_metadata.json live without restarting the API.
+    metadata/indexing_metadata.json live without restarting the API.
     Missing file, bad JSON, or non-dict values are all tolerated — we
     just return an empty map and the UI shows no Fixed-parameter panel.
     """
@@ -49,7 +49,7 @@ def _load_metadata() -> dict:
 
 
 def _load_genome_metadata() -> dict:
-    """Load data/app/genome_annotation.json with the same live-reload
+    """Load metadata/genome_annotation.json with the same live-reload
     semantics as the indexing metadata loader."""
     path = config.GENOME_METADATA
     if not path.exists():
@@ -62,7 +62,7 @@ def _load_genome_metadata() -> dict:
 
 
 def _load_motif_databases() -> dict:
-    """Load data/app/motif_databases.json — global motif_db -> source URL
+    """Load metadata/motif_databases.json — global motif_db -> source URL
     catalog, species-agnostic. Underscore-prefixed keys (e.g. ``_note``)
     are skipped so the file can carry inline documentation."""
     path = config.MOTIF_DATABASES_METADATA

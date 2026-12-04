@@ -300,7 +300,7 @@ class SequenceTests(unittest.TestCase):
 
 @unittest.skipUnless((REPO / "build" / "pmet_index").exists(), "needs 'make build'")
 class WorkflowTests(unittest.TestCase):
-    MOTIFS = "data/demos/intervals/indexing/motif.meme"
+    MOTIFS = "data/examples/intervals/motif.meme"
 
     @classmethod
     def setUpClass(cls):

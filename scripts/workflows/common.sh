@@ -275,6 +275,9 @@ draw_heatmaps() {  # <motif_output.txt> <plot_dir>
 finish_pairing() {  # <workflow> <index_dir> <pairing_dir> [key=value | input:key=path ...]
     local workflow=$1 index=$2 out=$3
     shift 3
+    local poisson=No
+    [[ ! -f $index/poisson_model ]] || poisson=Yes
     draw_heatmaps "$out/motif_output.txt" "$out/plot"
-    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" run_seconds="$SECONDS" "$@"
+    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" run_seconds="$SECONDS" \
+        minhash_min="$(resolve_minhash_min "$index/fimohits")" poisson="$poisson" "$@"
 }

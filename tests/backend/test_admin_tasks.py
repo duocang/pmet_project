@@ -59,7 +59,7 @@ class AdminTasksBase(unittest.TestCase):
             config,
             RESULT_DIR=self.result_dir,
             TASKS_DIR=self.tasks_dir,
-            CONFIGURE_DIR=self.configure_dir,
+            STATE_DIR=self.configure_dir,
             PROJECT_ROOT=self.project_root,
             ADMIN_TOKEN=ADMIN_TOKEN_FIXTURE,
         )

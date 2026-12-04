@@ -18,6 +18,7 @@ Needs Docker with Compose v2.
 ```bash
 git clone https://github.com/duocang/pmet_project.git && cd pmet_project
 ./pmet fetch                             # reference and pre-computed indexes, about 16 GB
+cp deploy/.env.example deploy/.env       # then fill it in: address of the site, emails, ...
 make admin-token                         # optional: enables /admin
 docker login ghcr.io -u <github-user>    # a GitHub token with read:packages
 make deploy
@@ -25,7 +26,18 @@ make deploy
 
 For result emails, see [email-setup.md](email-setup.md).
 
-A server that still runs an older checkout needs `git pull --ff-only` before its first `make deploy`. Note the old commit and copy `deploy/configure/` first; `git checkout <old-commit> && make up` goes back.
+### From an older version
+
+Settings used to be files in `deploy/configure/`. The first `make deploy` copies them to the new places, passwords included, and leaves the old folder alone:
+
+```bash
+git rev-parse HEAD                                    # note it, to be able to go back
+cp -a deploy/configure deploy/configure.bak
+git checkout -- deploy/configure && git pull --ff-only
+make deploy
+```
+
+`git checkout <old-commit> && cp -a deploy/configure.bak/. deploy/configure/ && make up` goes back. When all is well, delete both old folders: they contain passwords.
 
 ## Updating
 
@@ -51,11 +63,10 @@ Never run `make up` or `make rebuild` on a server: they replace the published im
 
 | To change | Do this |
 | --- | --- |
-| tasks at a time | `PMET_WORKERS=4` in `deploy/.env`, then `make deploy` or `make up` |
-| threads per task | `deploy/configure/cpu_configuration.txt`, then restart the api and the worker |
+| site address, emails, tasks at a time, threads per task | `deploy/.env` ([all settings](../deploy/.env.example)), then `make deploy` or `make up` |
 | nginx | edit `deploy/nginx/nginx.conf`; on a server, commit it and run `make deploy` once CI is done |
 
-Back up `results/app/` (tasks and results) and `deploy/configure/` (contains passwords).
+Back up `results/app/` (tasks and results), `deploy/state/` (admin token, settings, logs) and `deploy/.env` (contains passwords).
 
 ## When something is wrong
 
@@ -87,6 +98,7 @@ Back up `results/app/` (tasks and results) and `deploy/configure/` (contains pas
 ```bash
 git clone https://github.com/duocang/pmet_project.git && cd pmet_project
 ./pmet fetch                             # 参考基因组和预计算索引，约 16 GB
+cp deploy/.env.example deploy/.env       # 然后填写：网站地址、邮件等
 make admin-token                         # 可选：启用 /admin
 docker login ghcr.io -u <github-user>    # 带 read:packages 权限的 GitHub token
 make deploy
@@ -94,7 +106,18 @@ make deploy
 
 结果邮件的设置见 [email-setup.md](email-setup.md)。
 
-仍在运行旧版本的服务器，首次 `make deploy` 之前要先 `git pull --ff-only`。先记下旧提交号，并备份 `deploy/configure/`；需要退回时运行 `git checkout <旧提交> && make up`。
+### 从旧版本升级
+
+以前的设置是 `deploy/configure/` 里的一组文件。第一次 `make deploy` 会把它们（包括密码）复制到新位置，旧目录保持不动：
+
+```bash
+git rev-parse HEAD                                    # 记下来，以便退回
+cp -a deploy/configure deploy/configure.bak
+git checkout -- deploy/configure && git pull --ff-only
+make deploy
+```
+
+需要退回时运行 `git checkout <旧提交> && cp -a deploy/configure.bak/. deploy/configure/ && make up`。确认一切正常后，删掉这两个旧目录：里面有密码。
 
 ## 更新
 
@@ -120,11 +143,10 @@ docker compose exec worker bash
 
 | 要改什么 | 怎么改 |
 | --- | --- |
-| 同时运行的任务数 | 在 `deploy/.env` 写 `PMET_WORKERS=4`，再运行 `make deploy` 或 `make up` |
-| 每个任务的线程数 | 改 `deploy/configure/cpu_configuration.txt`，再重启 api 和 worker |
+| 网站地址、邮件、同时运行的任务数、每个任务的线程数 | 改 `deploy/.env`（[全部设置](../deploy/.env.example)），再运行 `make deploy` 或 `make up` |
 | nginx | 改 `deploy/nginx/nginx.conf`；服务器上要先提交，等 CI 完成后运行 `make deploy` |
 
-需要备份 `results/app/`（任务和结果）和 `deploy/configure/`（含密码）。
+需要备份 `results/app/`（任务和结果）、`deploy/state/`（管理员 token、设置、日志）和 `deploy/.env`（含密码）。
 
 ## 出问题时
 

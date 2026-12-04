@@ -34,7 +34,7 @@ class Base(unittest.TestCase):
         self.token_file = self.tmp / "admin_token.txt"
         self.token_file.write_text(TOKEN + "\n")
         patcher = patch.multiple(
-            config, CONFIGURE_DIR=self.tmp, TASKS_DIR=self.tmp / "tasks", RESULT_DIR=self.tmp,
+            config, STATE_DIR=self.tmp, TASKS_DIR=self.tmp / "tasks", RESULT_DIR=self.tmp,
             ADMIN_TOKEN=TOKEN, PRECOMPUTED_INDEXING_DIR=self.tmp / "idx",
             PRECOMPUTED_INDEXING_METADATA=self.tmp / "indexing.json",
             GENOME_METADATA=self.tmp / "genomes.json")

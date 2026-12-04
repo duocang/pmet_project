@@ -106,16 +106,16 @@ def _summarize_error(msg: str) -> str:
 
 
 def _log_runtime_history(task_meta: dict) -> None:
-    """Append one JSON line to CONFIGURE_DIR/runtime_history.jsonl with the
+    """Append one JSON line to STATE_DIR/runtime_history.jsonl with the
     features needed to fit a future empirical runtime model. Best-effort —
     failure here must not block result delivery to the user.
     """
     try:
         from datetime import datetime as _dt
 
-        # CONFIGURE_DIR is writable in docker (data/ is mounted read-only) and,
+        # STATE_DIR is writable in docker (data/ is mounted read-only) and,
         # unlike the results dir, never served by nginx.
-        history_path = config.CONFIGURE_DIR / "runtime_history.jsonl"
+        history_path = config.STATE_DIR / "runtime_history.jsonl"
         history_path.parent.mkdir(parents=True, exist_ok=True)
 
         started = task_meta.get("started_at")
@@ -216,7 +216,7 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
         task_file.write_text(json.dumps(task_meta, indent=2))
 
         # Notify admin + user that task has started. Both switches are
-        # hot-reloaded from deploy/configure/admin_settings.json.
+        # hot-reloaded from deploy/state/admin_settings.json.
         if self.request.retries == 0:
             config.reload()
             if config.NOTIFY_ON_SUBMIT:
@@ -254,7 +254,7 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
                 heartbeat.unlink(missing_ok=True)
 
             # Build the public link from the configured deployment URL
-            # (deploy/configure/public_base_url.txt) and persist it to
+            # (PMET_PUBLIC_URL in deploy/.env) and persist it to
             # task_meta so both the email and later GET /tasks/{id} return
             # the same URL. Points at the frontend task-detail page, which
             # exposes the actual zip Download button.

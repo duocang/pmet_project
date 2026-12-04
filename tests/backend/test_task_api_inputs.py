@@ -34,28 +34,21 @@ from pmet_backend.worker.tasks import pmet as worker  # noqa: E402
 
 
 class _TmpLayout(unittest.TestCase):
-    """PROJECT_ROOT and CONFIGURE_DIR in a scratch tree."""
+    """PROJECT_ROOT and STATE_DIR in a scratch tree."""
 
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="pmet_inputs_test_"))
-        self.configure = self.tmp / "deploy" / "configure"
+        self.configure = self.tmp / "deploy" / "state"
         self.configure.mkdir(parents=True)
-        p = patch.multiple(config, PROJECT_ROOT=self.tmp, CONFIGURE_DIR=self.configure)
+        p = patch.multiple(config, PROJECT_ROOT=self.tmp, STATE_DIR=self.configure)
         p.start()
         self.addCleanup(p.stop)
         self.addCleanup(shutil.rmtree, self.tmp, True)
 
 
 class RuntimeFileTests(_TmpLayout):
-    def test_calibration_is_read_from_configure_dir(self):
-        (self.configure / "runtime_calibration.json").write_text(
-            json.dumps({"intervals": {"base_seconds": 4242}})
-        )
-
-        self.assertEqual(
-            tasks_route._load_runtime_calibration(),
-            {"intervals": {"base_seconds": 4242}},
-        )
+    def test_calibration_ships_with_the_backend(self):
+        self.assertIn("base_seconds", tasks_route._load_runtime_calibration()["intervals"])
 
     @unittest.skipIf(hasattr(os, "geteuid") and os.geteuid() == 0, "root ignores chmod")
     def test_history_is_recorded_when_data_is_read_only(self):
@@ -137,7 +130,7 @@ class TaskCreateConstraintTests(unittest.TestCase):
 
     def test_shipped_precomputed_params_are_accepted(self):
         """promoters_pre submits the index's fixed_params verbatim."""
-        metadata = json.loads((REPO / "data" / "app" / "indexing_metadata.json").read_text())
+        metadata = json.loads((config.METADATA_DIR / "indexing_metadata.json").read_text())
         for species, entry in metadata.items():
             if species.startswith("_"):
                 continue

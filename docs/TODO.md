@@ -12,7 +12,7 @@
 - 上传会话存在进程内存里（[upload_sessions.py](../apps/pmet_backend/api/upload_sessions.py)），API 只能跑一个进程；要用 `uvicorn --workers N`，先把会话移到 Redis。
 - [results.py](../apps/pmet_backend/api/routes/results.py) 把所有匹配行读进内存再排序，百万行的结果约占 250 MB。改用 `heapq.nsmallest` 可以只保留需要的行。
 - 失败任务的部分结果可能接近 1 GB，下载时没有压缩。先看线上文件的实际大小，再决定是否值得用 gzip。
-- 提交页的预计时间按旧引擎估算，明显偏长：拟南芥启动子示例实际 17 秒，页面写 4–9 分钟。系数在 `deploy/configure/runtime_calibration.json`。
+- 提交页的预计时间按旧引擎估算，明显偏长：拟南芥启动子示例实际 17 秒，页面写 4–9 分钟。系数在 `apps/pmet_backend/metadata/runtime_calibration.json`。
 
 ## 流程
 

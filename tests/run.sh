@@ -7,7 +7,11 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 python=python3
 [[ -x /tmp/pmet_test_venv/bin/python ]] && python=/tmp/pmet_test_venv/bin/python
 log=$(mktemp)
-trap 'rm -f "${log:?}"' EXIT
+# The backend writes tasks, logs and settings while it is tested: not into the real ones.
+scratch=results/tests/unit
+rm -rf "${scratch:?}"; mkdir -p "$scratch/state"
+export PMET_RESULT_DIR_REL=$scratch/app PMET_STATE_DIR=$PWD/$scratch/state
+trap 'rm -rf "${log:?}" "${scratch:?}"' EXIT
 total=0 failed=()
 
 run() {  # <name> <command...>

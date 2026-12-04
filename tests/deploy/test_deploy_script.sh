@@ -5,7 +5,7 @@ repo=$(cd -- "$(dirname "$0")/../.." && pwd)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/deploy" "$tmp/results/app/tasks" "$tmp/bin"
-cp "$repo/deploy/deploy.sh" "$tmp/deploy/"
+cp "$repo/deploy/deploy.sh" "$repo/deploy/migrate.sh" "$tmp/deploy/"
 
 cat > "$tmp/bin/docker" <<'EOF'
 #!/bin/sh

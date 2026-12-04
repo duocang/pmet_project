@@ -8,10 +8,10 @@ usage() {
     cat <<'EOF'
 Usage: ./pmet intervals [options]
 
-  -s, --sequences <file>  interval sequences, FASTA or .gz  [data/demos/intervals/indexing/intervals.fa]
-  -m, --motifs <file>     MEME motif library  [data/demos/intervals/indexing/motif_more.meme]
+  -s, --sequences <file>  interval sequences, FASTA or .gz  [data/examples/intervals/intervals.fa]
+  -m, --motifs <file>     MEME motif library  [data/examples/intervals/motif_more.meme]
   -g, --genes <file>      interval list, "interval" or "cluster<TAB>interval" per line
-                          [data/demos/intervals/indexing/peaks.txt]
+                          [data/examples/intervals/peaks.txt]
   -k, --max-hits <int>    max hits per interval  [5]
   -n, --top <int>         intervals kept per motif, at most a fifth of them all  [5000]
   -f, --pvalue <num>      p-value threshold of a motif hit  [0.05]
@@ -22,9 +22,9 @@ Usage: ./pmet intervals [options]
 EOF
 }
 
-fasta=data/demos/intervals/indexing/intervals.fa
-meme=data/demos/intervals/indexing/motif_more.meme
-genes=data/demos/intervals/indexing/peaks.txt
+fasta=data/examples/intervals/intervals.fa
+meme=data/examples/intervals/motif_more.meme
+genes=data/examples/intervals/peaks.txt
 maxk=5 topn=5000 fimo=0.05 ic=4 threads=4
 root=results/cli/intervals
 

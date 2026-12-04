@@ -4,7 +4,9 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -54,7 +56,7 @@ class EntryPointTests(unittest.TestCase):
     def test_paths_are_relative_to_the_callers_folder(self):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "my genes.txt").write_text("c\tAT1G05680\nc\tAT2G20120\n")
-        subprocess.run([REPO / "pmet", "pair", "-d", "data/demos/promoters/pairing/demo",
+        subprocess.run([REPO / "pmet", "pair", "-d", "data/examples/pair",
                         "-g", "my genes.txt", "-o", "out"], cwd=tmp, check=True, capture_output=True)
         self.assertTrue((tmp / "out" / "motif_output.txt").exists())
 
@@ -205,7 +207,7 @@ class OutputSafetyTests(unittest.TestCase):
 @unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "run 'make build' first")
 class ThreadCountTests(unittest.TestCase):
     def test_more_threads_than_comparisons_changes_nothing(self):
-        demo = "data/demos/promoters/pairing/demo"
+        demo = "data/examples/pair"
         tables = []
         for threads in ("1", "64"):
             out = Path(tempfile.mkdtemp()) / "run"
@@ -216,7 +218,7 @@ class ThreadCountTests(unittest.TestCase):
         self.assertEqual(tables[0], tables[1])
 
     def test_bonferroni_columns_count_the_tests(self):
-        demo = "data/demos/promoters/pairing/demo"
+        demo = "data/examples/pair"
         out = Path(tempfile.mkdtemp()) / "run"
         subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", f"{demo}/gene.txt", "-o", str(out)],
                        cwd=REPO, check=True, capture_output=True)
@@ -241,6 +243,17 @@ class RunRecordTests(unittest.TestCase):
         self.assertEqual(data["parameters"], {"ic_threshold": "4"})
         self.assertEqual(len(data["inputs"]["genes"]["sha256"]), 64)
         json.dumps(data)
+
+    @unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "needs 'make build'")
+    def test_switches_that_change_results_are_recorded(self):
+        tmp = Path(tempfile.mkdtemp())
+        shutil.copytree(REPO / "data/examples/pair", tmp / "index")
+        (tmp / "index" / "poisson_model").write_text("x\n")
+        for env, index, expected in (({}, "data/examples/pair", ("0", "No")), ({"PMET_MINHASH_MIN": "20"}, tmp / "index", ("20", "Yes"))):
+            subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", str(index), "-g", "data/examples/pair/gene.txt",
+                            "-o", str(tmp / "out")], cwd=REPO, env={**os.environ, **env}, check=True, capture_output=True)
+            parameters = json.loads((tmp / "out" / "run.json").read_text())["parameters"]
+            self.assertEqual((parameters.get("minhash_min"), parameters.get("poisson")), expected)
 
 
 if __name__ == "__main__":

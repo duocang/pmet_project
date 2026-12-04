@@ -28,7 +28,7 @@ There is no separate build step: the first `./pmet` run compiles the engines.
 The repository contains a small example, so this works right away:
 
 ```bash
-./pmet pair -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt
+./pmet pair -d data/examples/pair -g data/examples/pair/gene.txt
 ```
 
 It ends with a summary line, and the table is in `results/cli/pair/motif_output.txt`:
@@ -131,9 +131,9 @@ The same for sequences you supply, such as ATAC-seq or ChIP-seq peaks. The list 
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-s`, `--sequences` | sequences, FASTA or `.gz` | `data/demos/intervals/indexing/intervals.fa` |
-| `-m`, `--motifs` | motifs | `data/demos/intervals/indexing/motif_more.meme` |
-| `-g`, `--genes` | list of sequence names | `data/demos/intervals/indexing/peaks.txt` |
+| `-s`, `--sequences` | sequences, FASTA or `.gz` | `data/examples/intervals/intervals.fa` |
+| `-m`, `--motifs` | motifs | `data/examples/intervals/motif_more.meme` |
+| `-g`, `--genes` | list of sequence names | `data/examples/intervals/peaks.txt` |
 | `-o`, `--output` | folder for the results | `results/cli/intervals` |
 | `-k`, `--max-hits` | most hits counted per motif and sequence | `5` |
 | `-n`, `--top` | sequences kept per motif, at most a fifth of them all | `5000` |
@@ -310,7 +310,7 @@ cd pmet_project
 仓库自带一份小示例，可以直接运行：
 
 ```bash
-./pmet pair -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt
+./pmet pair -d data/examples/pair -g data/examples/pair/gene.txt
 ```
 
 最后一行是结果摘要，表格在 `results/cli/pair/motif_output.txt`：
@@ -413,9 +413,9 @@ heat_up AT5G12020
 
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
-| `-s`, `--sequences` | 序列，FASTA 或 `.gz` | `data/demos/intervals/indexing/intervals.fa` |
-| `-m`, `--motifs` | motif | `data/demos/intervals/indexing/motif_more.meme` |
-| `-g`, `--genes` | 序列名列表 | `data/demos/intervals/indexing/peaks.txt` |
+| `-s`, `--sequences` | 序列，FASTA 或 `.gz` | `data/examples/intervals/intervals.fa` |
+| `-m`, `--motifs` | motif | `data/examples/intervals/motif_more.meme` |
+| `-g`, `--genes` | 序列名列表 | `data/examples/intervals/peaks.txt` |
 | `-o`, `--output` | 结果目录 | `results/cli/intervals` |
 | `-k`, `--max-hits` | 每个 motif 在每条序列中最多计入的命中数 | `5` |
 | `-n`, `--top` | 每个 motif 保留的序列数，最多为总数的五分之一 | `5000` |

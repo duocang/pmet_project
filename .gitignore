@@ -46,6 +46,8 @@ logs/
 # Secrets — never commit
 email_credential.txt
 admin_token.txt
+deploy/state/
+deploy/configure*/
 *.pem
 *.key
 
@@ -64,6 +66,7 @@ apps/pmet_frontend/playwright-report/
 # the comparison and is rewritten on every check)
 .env
 .env.*
+!.env.example
 
 # Large reference genomes / annotations (keep demo only)
 TAIR10.fasta
@@ -73,10 +76,6 @@ TAIR10.gff3
 # Server-side indexing cache (16G of regenerated species data)
 pmet_shiny_app/data/indexing/
 data/precomputed_indexes/
-
-# Bench-scale data (not demo)
-**/data/demos/promoters/indexing/bench/
-**/data/demos/promoters/pairing/bench/
 
 # Vendored heavy archives (typical in legacy/)
 **/meme-*/

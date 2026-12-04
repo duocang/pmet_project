@@ -152,7 +152,7 @@ class PMETExecutor:
         if task_id:
             env["PROGRESS_FILE"] = str(config.RESULT_DIR / task_id / "progress.json")
 
-        # Admin-configurable MinHash threshold (see deploy/configure/
+        # Admin-configurable MinHash threshold (see deploy/state/
         # admin_settings.json). When set, this overrides the container
         # env / hardcoded default that scripts/workflows/common.sh would
         # otherwise see. Unset / None falls back to the env value, so

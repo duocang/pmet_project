@@ -48,7 +48,7 @@ class CorsTests(unittest.TestCase):
 class CookieTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp(prefix="pmet_sec_test_"))
-        self.patch = patch.multiple(config, CONFIGURE_DIR=self.tmp, ADMIN_TOKEN=TOKEN,
+        self.patch = patch.multiple(config, STATE_DIR=self.tmp, ADMIN_TOKEN=TOKEN,
                                     PUBLIC_BASE_URL="https://pmet.example")
         self.patch.start()
         admin_mod._reset_login_state_for_tests()

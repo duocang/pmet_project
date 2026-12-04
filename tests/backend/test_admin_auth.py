@@ -14,7 +14,7 @@ Login throttle contract:
 Token rotation contract:
   1. Requires admin auth (401 anonymous)
   2. Returns a freshly-generated 256-bit hex token in the body, once
-  3. Writes the new value to ``CONFIGURE_DIR/admin_token.txt``
+  3. Writes the new value to ``STATE_DIR/admin_token.txt``
   4. config.ADMIN_TOKEN reloads in-process so the old cookie
      immediately stops working
   5. The new token can be used to log in
@@ -47,7 +47,7 @@ class AdminAuthBase(unittest.TestCase):
         self.tmp = Path(tempfile.mkdtemp(prefix="pmet_admin_auth_test_"))
         self.cfg_patch = patch.multiple(
             config,
-            CONFIGURE_DIR=self.tmp,
+            STATE_DIR=self.tmp,
             ADMIN_TOKEN=FIXTURE_TOKEN,
         )
         self.cfg_patch.start()

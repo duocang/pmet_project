@@ -243,7 +243,7 @@ class SmtpErrorHandlingTests(unittest.TestCase):
         # local binding that mock cannot resolve through string paths.
         import pmet_backend.services.mail as mail_mod
         self._mail_mod = mail_mod
-        # CI (act) runs without email_credential.txt (gitignored), so
+        # CI (act) runs without SMTP settings, so
         # MailService.__init__ leaves server / username / password empty.
         # Set dummy values so _send_email doesn't short-circuit at the
         # "smtp not configured" guard and we can exercise the except path.

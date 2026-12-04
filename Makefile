@@ -26,7 +26,7 @@ help:
 	@echo "  restart-worker     after editing worker or service code"
 	@echo "  restart-nginx      after editing deploy/nginx/nginx.conf"
 	@echo "  deploy             on a server: pull the prebuilt images and restart"
-	@echo "  admin-token        create deploy/configure/admin_token.txt if missing"
+	@echo "  admin-token        create the token for the /admin page, if missing"
 	@echo "  destroy            stop the stack, delete its volumes and results/app"
 	@echo "Tests (tests/README.md)"
 	@echo "  test               test-core + test-unit + test-e2e"
@@ -91,8 +91,9 @@ api-types-check: api-types
 # ---- web application ----------------------------------------------------------
 
 up:
-	@[ -s deploy/configure/admin_token.txt ] || echo "note: no admin token (make admin-token); /admin is disabled"
-	@[ -s deploy/configure/email_credential.txt ] || echo "note: no email_credential.txt; no result emails"
+	@bash deploy/migrate.sh
+	@[ -s deploy/state/admin_token.txt ] || echo "note: no admin token (make admin-token); /admin is disabled"
+	@grep -qs "^SMTP_HOST=.*[a-z0-9]" deploy/.env || echo "note: no SMTP settings in deploy/.env (see .env.example); no result emails"
 	$(COMPOSE) up -d --build
 	@echo "PMET: http://localhost:5960"
 
@@ -133,7 +134,7 @@ deploy:
 	@bash deploy/deploy.sh
 
 admin-token:
-	@f=deploy/configure/admin_token.txt; \
+	@bash deploy/migrate.sh; f=deploy/state/admin_token.txt; \
 	if [ -s $$f ]; then echo "$$f already exists"; \
 	else openssl rand -hex 32 > $$f && echo "wrote $$f; paste its contents at /admin/login"; fi
 

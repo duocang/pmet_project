@@ -1,5 +1,6 @@
 # The stack, from published images (make deploy). make up adds compose.dev.yml.
-# State on the host: ../data, ./configure and ../results/app.
+# Settings come from .env (see .env.example). State on the host: ../data, ./state
+# and ../results/app.
 x-backend: &backend
   image: ghcr.io/duocang/pmet-backend:${PMET_TAG:-latest}
   restart: unless-stopped
@@ -7,11 +8,18 @@ x-backend: &backend
     REDIS_URL: redis://redis:6379/0
     PMET_WORKERS: ${PMET_WORKERS:-2}  # tasks at a time
     PMET_RESULT_DIR_REL: results
-    PMET_CONFIGURE_DIR: /app/deploy/configure
+    PMET_STATE_DIR: /app/state
+    PMET_THREADS: ${PMET_THREADS:-2}  # threads per task
+    PMET_PUBLIC_URL: ${PMET_PUBLIC_URL:-}
+    SMTP_HOST: ${SMTP_HOST:-}
+    SMTP_PORT: ${SMTP_PORT:-}
+    SMTP_USER: ${SMTP_USER:-}
+    SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    SMTP_FROM: ${SMTP_FROM:-}
     PMET_VERSION: ${PMET_TAG:-}  # recorded in run.json
   volumes:
     - ../data:/app/data:ro
-    - ./configure:/app/deploy/configure
+    - ./state:/app/state
     - ../results/app:/app/results
 
 services:

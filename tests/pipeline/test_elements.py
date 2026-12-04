@@ -214,7 +214,7 @@ class WorkflowTests(unittest.TestCase):
             out = tmp / f"out{suffix}"
             done = subprocess.run(["bash", "scripts/workflows/elements.sh", "-e", "exon", "-o", str(out),
                                    "-s", f"{tmp}/g.fa{suffix}", "-a", f"{tmp}/a.gff3{suffix}",
-                                   "-m", "data/demos/intervals/indexing/motif.meme", "-g", str(tmp / "list.txt")],
+                                   "-m", "data/examples/intervals/motif.meme", "-g", str(tmp / "list.txt")],
                                   cwd=REPO, capture_output=True, text=True)
             self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
             self.assertIn("-n 5000 lowered to 5", done.stderr)
