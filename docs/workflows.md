@@ -28,7 +28,7 @@ Four pipelines and a sweep, all under `scripts/workflows/`. Each lists its optio
                   plot/                 heatmap.png, heatmap_overlap*.png, histogram/
 ```
 
-`intervals.sh` keeps at most a fifth of the intervals per motif: with fewer intervals than `-n`, every motif would match all of them and no pair could be enriched. `run.json` records the number used. Intervals with fewer than 20 known bases are left out.
+`promoter.sh` and `intervals.sh` keep at most a fifth of the promoters or intervals per motif: with fewer than `-n`, every motif would match all of them and no pair could be enriched. `run.json` records the number used. `intervals.sh` also leaves out intervals with fewer than 20 known bases.
 
 `elements.sh` writes one `pairing/<gene list>/` per list. Command-line runs default to `results/cli/<workflow>/`; the web application writes the same two folders under `results/app/<task id>/`.
 

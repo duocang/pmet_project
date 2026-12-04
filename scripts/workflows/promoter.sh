@@ -22,7 +22,7 @@ Promoters
   -u <yn>     include the 5' UTR, up to its first intron  [Yes]
 Motif scan and pairing
   -k <int>    max hits per promoter     [5]
-  -n <int>    promoters kept per motif  [5000]
+  -n <int>    promoters kept per motif, at most a fifth of them all  [5000]
   -f <num>    FIMO p-value threshold    [0.05]
   -P          Poisson binomial thresholds
   -c <int>    information content threshold  [4]
@@ -102,6 +102,7 @@ if [[ -z $index_only ]]; then
     run_pairing "$index" "$genes" "$out" "$ic" "$threads"
 
     stage heatmaps 3 3 "Generating heatmaps"
+    topn=$(python3 scripts/indexing/top_n.py "$topn" "$index/universe.txt" 2>/dev/null)     # as indexed
     finish_pairing promoter "$index" "$out" \
         promoter_length="$length" gap="$gap" overlap="$overlap" utr5="$utr" gff3_id_key="$gff_key" \
         gene_features="$features" max_match="$maxk" promoter_num="$topn" fimo_threshold="$fimo" \

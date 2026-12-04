@@ -43,6 +43,7 @@ for p in "${lengths[@]}"; do
             bash scripts/workflows/promoter.sh -I -p "$p" -k "$k" -n "$n" -t "$threads" \
                 -o "$root/index" "$@" > "$root/logs/$combo.log" 2>&1 \
                 || die "indexing failed: $root/logs/$combo.log"
+            grep 'lowered to' "$root/logs/$combo.log" || true       # the folder name still says N$n
             for genes in "${lists[@]}"; do
                 name=$(basename "$genes" .txt)
                 summary=$(bash scripts/workflows/pair.sh -d "$root/index" -g "$genes" -t "$threads" \

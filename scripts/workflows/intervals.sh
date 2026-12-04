@@ -67,15 +67,7 @@ awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$tmp/motifs.meme"
 python3 scripts/indexing/interval_lengths.py "$sequences" "$tmp/intervals.fa" "$index/promoter_lengths.txt"
 cut -f1 "$index/promoter_lengths.txt" > "$index/universe.txt"
 
-# Keeping every interval for every motif leaves nothing to enrich: the pairing
-# test needs a background without the motif. A fifth is about what -n 5000 is
-# to a plant genome's promoters.
-total=$(($(wc -l < "$index/universe.txt")))
-most=$((total < 5 ? 1 : total / 5))
-if (( topn > most )); then
-    log "-n $topn lowered to $most, a fifth of $total intervals"
-    topn=$most
-fi
+topn=$(python3 scripts/indexing/top_n.py "$topn" "$index/universe.txt")
 
 fasta-get-markov "$tmp/intervals.fa" > "$index/genome.bg"
 python3 scripts/indexing/calculate_ic_from_meme.py "$meme" "$index/IC.txt"

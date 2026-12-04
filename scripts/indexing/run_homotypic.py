@@ -41,6 +41,7 @@ import subprocess
 import sys
 from pathlib import Path
 
+from top_n import top_n
 
 PY_DIR = Path(__file__).resolve().parent
 REPO_ROOT = PY_DIR.parent.parent
@@ -156,7 +157,7 @@ def main() -> int:
             "--thresh", str(args.fimothresh),
             "--verbosity", "1",
             "--bgfile", str(promoters_bg),
-            "--topn", str(args.topn),
+            "--topn", str(top_n(args.topn, universe_txt)),
             "--topk", str(args.maxk),
             "--oc", str(out),
             str(meme_upper), str(promoters_fa), str(lengths_txt),

@@ -58,7 +58,7 @@ class IntervalTests(unittest.TestCase):
     def test_a_motif_keeps_at_most_a_fifth_of_the_intervals(self):
         kept = json.loads((self.out / "run.json").read_text())["parameters"]["interval_num"]
         self.assertEqual(kept, "40")
-        self.assertIn("-n 5000 lowered to 40", self.run_.stdout)
+        self.assertIn("-n 5000 lowered to 40", self.run_.stderr)
 
     def intervals(self, name, fasta, *args):
         return workflow("intervals.sh", "-s", fasta, "-m", MOTIFS, "-g", self.list,

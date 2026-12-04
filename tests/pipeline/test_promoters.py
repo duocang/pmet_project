@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import gzip
+import json
+import os
 import random
 import shutil
 import subprocess
@@ -299,26 +301,47 @@ class SequenceTests(unittest.TestCase):
 @unittest.skipUnless((REPO / "build" / "pmet_index").exists() and shutil.which("fasta-get-markov"),
                      "needs 'make build' and the MEME suite")
 class WorkflowTests(unittest.TestCase):
-    def test_gz_genome_and_annotation_give_the_same_index(self):
-        tmp = Path(tempfile.mkdtemp())
-        self.addCleanup(shutil.rmtree, tmp)
+    MOTIFS = "data/demos/intervals/indexing/motif.meme"
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp())
+        cls.addClassCleanup(shutil.rmtree, cls.tmp)
         rng = random.Random(1)
-        (tmp / "g.fa").write_text(">chr1\n" + "".join(rng.choices("ACGT", k=60000)) + "\n")
-        (tmp / "a.gff3").write_text("".join(
-            f"chr1\tx\tgene\t{i}\t{i + 500}\t.\t+\t.\tID=g{i};gene_id=g{i}\n" for i in range(2000, 60000, 2000)))
+        names = [f"g{i}" for i in range(2000, 60000, 2000)]     # 29 promoters
+        (cls.tmp / "g.fa").write_text(">chr1\n" + "".join(rng.choices("ACGT", k=60000)) + "\n")
+        (cls.tmp / "a.gff3").write_text("".join(
+            f"chr1\tx\tgene\t{n[1:]}\t{int(n[1:]) + 500}\t.\t+\t.\tID={n};gene_id={n}\n" for n in names))
+        (cls.tmp / "genes.txt").write_text("".join(f"c\t{n}\n" for n in names[:9]))
+
+    def run_script(self, script, *args, **env):
+        done = subprocess.run(["bash", f"scripts/workflows/{script}", *map(str, args)], cwd=REPO,
+                              env={**os.environ, **env}, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        return done.stdout + done.stderr
+
+    def test_gz_genome_and_annotation_give_the_same_index(self):
         for name in ("g.fa", "a.gff3"):
-            (tmp / f"{name}.gz").write_bytes(gzip.compress((tmp / name).read_bytes()))
+            (self.tmp / f"{name}.gz").write_bytes(gzip.compress((self.tmp / name).read_bytes()))
         indexes = []
         for suffix in ("", ".gz"):
-            out = tmp / f"index{suffix}"
-            done = subprocess.run(["bash", "scripts/workflows/promoter.sh", "-I", "-o", str(out), "-n", "10",
-                                   "-s", f"{tmp}/g.fa{suffix}", "-a", f"{tmp}/a.gff3{suffix}",
-                                   "-m", "data/demos/intervals/indexing/motif.meme"],
-                                  cwd=REPO, capture_output=True, text=True)
-            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            out = self.tmp / f"index{suffix}"
+            self.run_script("promoter.sh", "-I", "-o", out, "-m", self.MOTIFS,
+                            "-s", f"{self.tmp}/g.fa{suffix}", "-a", f"{self.tmp}/a.gff3{suffix}")
             indexes.append([(out / f).read_text() for f in ("universe.txt", "promoter_lengths.txt", "binomial_thresholds.txt")])
         self.assertEqual(len(indexes[0][0].splitlines()), 29)
         self.assertEqual(indexes[0], indexes[1])
+
+    def test_a_motif_keeps_at_most_a_fifth_of_the_promoters(self):
+        inputs = ("-s", self.tmp / "g.fa", "-a", self.tmp / "a.gff3", "-m", self.MOTIFS)
+        out = self.run_script("promoter.sh", *inputs, "-g", self.tmp / "genes.txt",
+                              "-o", self.tmp / "index", "-x", self.tmp / "pairs")
+        self.assertIn("-n 5000 lowered to 5", out)
+        self.assertEqual(json.loads((self.tmp / "pairs" / "run.json").read_text())["parameters"]["promoter_num"], "5")
+        # A sweep names its folders after -n, so it has to say so too.
+        out = self.run_script("sweep.sh", "-o", self.tmp / "sweep", "-t", "2", "--", *inputs,
+                              LENGTHS="500", MAXKS="5", TOPNS="5000", GENES=str(self.tmp / "genes.txt"))
+        self.assertIn("-n 5000 lowered to 5", out)
 
 
 if __name__ == "__main__":
