@@ -34,7 +34,7 @@ void Output::printMe(long globalBonferroniFactor, std::ofstream& outFile,
   for (GeneId geneId : genesInClusterWithBothMotifs)
     outFile << geneNamesById[geneId] << ';';
 
-  outFile << std::endl;
+  outFile << '\n'; // flushing every row would dominate the export
 }
 
 void Output::writeHeaders(std::ofstream& of) {

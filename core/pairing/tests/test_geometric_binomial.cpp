@@ -2,7 +2,7 @@
 //
 // What it does, briefly: for one motif on one promoter, walk the
 // kept hits sorted by p-value, accumulate the geometric mean of p
-// incrementally, and ask binomialCDF (or poissonCDF when isPoisson)
+// incrementally, and ask binomialTail (or poissonTail when isPoisson)
 // whether any prefix-of-k-hits + that prefix's geometric mean beats
 // the motif's own per-motif threshold. Returns true if the lowest
 // such score over any prefix is ≤ threshold.
@@ -14,7 +14,7 @@
 //   - log-sum vs sum-of-log mix-up
 //   - "lowest score" tracking taking min/max in the wrong direction
 //   - off-by-one between numpVals (count of true) and the index `n`
-//     used in the binomialCDF call
+//     used in the binomialTail call
 // Integration baselines see only motif_output.txt drift; a unit test
 // names the function in seconds.
 
@@ -59,7 +59,7 @@ TEST_CASE("geometricBinomialTest: empty kept-mask returns false") {
 
 TEST_CASE("geometricBinomialTest: single low-p hit + lax threshold → true") {
   // 1 hit p=0.0001 in a 100-bp promoter, motifLen 5, possibleLocations
-  // = 2 * (100 - 5 + 1) = 192. binomP = 1 - binomialCDF(1, 192, 0.0001)
+  // = 2 * (100 - 5 + 1) = 192. binomP = 1 - binomialTail(1, 192, 0.0001)
   //   = 1 - (1-p)^192 = 1 - 0.9999^192 ≈ 1 - 0.981 ≈ 0.019.
   // With threshold 0.05 → 0.019 ≤ 0.05 → true.
   auto m = buildMotifWithHits({0.0001}, 5);
@@ -86,9 +86,9 @@ TEST_CASE("geometricBinomialTest: kept mask filters out a high-p hit") {
   auto m = buildMotifWithHits({0.5, 0.0001}, 5);
   m.setThreshold(0.025);  // see commentary below
 
-  // "Both kept": prefix-1 score uses gm=0.5, n=1 → binomialCDF(1, 192,
+  // "Both kept": prefix-1 score uses gm=0.5, n=1 → binomialTail(1, 192,
   // 0.5) ≈ ~0 → binomP ≈ 1 (very high). Prefix-2 score uses
-  // gm=√(0.5×0.0001)≈0.00707, n=2 → binomialCDF(2, 192, 0.00707) ≈
+  // gm=√(0.5×0.0001)≈0.00707, n=2 → binomialTail(2, 192, 0.00707) ≈
   // (1-p)^192 + 192·p·(1-p)^191 ≈ 0.255 + 0.345 ≈ 0.6 → binomP ≈ 0.4.
   // lowest = 0.4 > 0.025 → false.
   std::vector<bool> bothKept = {true, true};
@@ -115,8 +115,8 @@ TEST_CASE("geometricBinomialTest: lowest-score tracking picks min over all prefi
 
 TEST_CASE("geometricBinomialTest: poisson and binomial paths produce different scores") {
   // Identical inputs, isPoisson flag flipped. The Poisson path uses
-  // poissonCDF(gm * possibleLocations, k) where k counts kept hits;
-  // the Binomial path uses binomialCDF(n, possibleLocations, gm).
+  // poissonTail(gm * possibleLocations, k) where k counts kept hits;
+  // the Binomial path uses binomialTail(n, possibleLocations, gm).
   // For small p × n they agree to leading order but the values
   // aren't byte-identical, so a function that returned the same
   // verdict regardless of `isPoisson` would be a bug.
@@ -133,15 +133,14 @@ TEST_CASE("geometricBinomialTest: poisson and binomial paths produce different s
 }
 
 TEST_CASE("geometricBinomialTest: threshold at exact boundary is ≤, not <") {
-  // The production check is `lowestScore <= threshold`. If a refactor
-  // changes that to `<` the boundary case fails. Pin the inequality.
+  // A promoter scoring exactly the threshold stays in: the recount must not
+  // reject the very promoter that set it.
   auto m = buildMotifWithHits({0.0001}, 5);
   std::vector<bool> mask = {true};
-  // Compute the actual score so we can set threshold == score.
-  // 1 - binomialCDF(1, 192, 0.0001) using the production helpers
-  // — same path the function takes — guarantees byte-identity.
-  double actualScore =
-      1.0 - motifComparison::binomialCDF(1, 2 * (100 - 5 + 1), 0.0001);
+  // Compute the actual score so we can set threshold == score, with the
+  // production helpers: same path, same rounding.
+  const double gm = motifComparison::round10(0.0001);
+  double actualScore = motifComparison::round10(motifComparison::binomialTail(1, 2 * (100 - 5 + 1), gm));
   m.setThreshold(actualScore);  // boundary
   REQUIRE(motifComparison::geometricBinomialTest(mask, kTestGene, 100, m, false) == true);
   // Just below boundary → fails.

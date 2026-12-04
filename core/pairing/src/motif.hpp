@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -38,6 +39,13 @@ private:
 
 bool sortHits(const motifInstance& a, const motifInstance& b);
 
+// The hits of one motif in one gene, in the order the recount walks them
+// (ascending p-value for loaded files).
+struct HitSpan {
+  const motifInstance* data;
+  std::size_t count;
+};
+
 class motif {
   // represents the content of 1 fimo file
 
@@ -63,6 +71,29 @@ public:
   long getNumInstances(GeneId geneID) const;
 
   const motifInstance& getInstance(GeneId gene, long idx) const;
+  HitSpan hitsFor(GeneId gene) const; // empty span if the gene has no hit
+
+  // Gene membership as a bit set (bit g of word g / 64). A gene's position in
+  // getSortedGeneIDs(), its "slot", is the number of set bits before it.
+  const std::vector<std::uint64_t>& geneBits() const { return bits; }
+  std::size_t slotAt(std::size_t word, std::uint64_t bit) const {
+    return wordRank[word] + static_cast<std::size_t>(__builtin_popcountll(bits[word] & (bit - 1)));
+  }
+  HitSpan hitsAt(std::size_t slot) const { return {hits.data() + offsets[slot], offsets[slot + 1] - offsets[slot]}; }
+
+  // Remembered recount verdicts. Whether the hits of `mask` still reach the
+  // threshold depends on this motif and gene only, and many partners drop the
+  // same hits. Two bits per subset, so genes with up to five hits fit a word;
+  // +1 pass, -1 fail, 0 unknown. Safe to call from any thread: a race only
+  // computes the same verdict twice.
+  int recalledRecount(std::size_t slot, unsigned mask, bool poisson) const {
+    const std::uint64_t word = __atomic_load_n(&memo[poisson][slot], __ATOMIC_RELAXED);
+    const unsigned two = static_cast<unsigned>(word >> (2 * mask)) & 3u;
+    return two == 1 ? 1 : two == 2 ? -1 : 0;
+  }
+  void rememberRecount(std::size_t slot, unsigned mask, bool poisson, bool passed) const {
+    __atomic_fetch_or(&memo[poisson][slot], std::uint64_t{passed ? 1u : 2u} << (2 * mask), __ATOMIC_RELAXED);
+  }
 
   // Build the MinHash sketch over `sortedGeneIDs`. Call once after the gene
   // set is finalized.
@@ -87,16 +118,21 @@ public:
   // Test-only: append one motifInstance under the given gene. Lets
   // tests that exercise per-gene logic (geometricBinomialTest, etc.)
   // assemble a motif's hit list without going through fimohits I/O.
-  void addInstanceForTest(GeneId gene, const motifInstance& inst) {
-    instances[gene].push_back(inst);
-  }
+  void addInstanceForTest(GeneId gene, const motifInstance& inst);
 
 private:
-  // Shared post-load step for both readFimoFile (text) and readBinaryFimoFile:
-  // sort each gene's hits by p-value, materialize sortedGeneIDs, build the
-  // MinHash sketch, and emit the "Motif X has N occurrences ..." log line.
-  // Caller passes `totalHits` which it counted while populating `instances`.
-  void finalizeAfterLoad(long totalHits);
+  struct Row {
+    GeneId gene;
+    motifInstance hit;
+  };
+
+  // Shared post-load step for both readers: group the rows by gene, build the
+  // lookup structures and the MinHash sketch.
+  void assemble(std::vector<Row>& rows);
+  static void sortRows(std::vector<Row>& rows);
+  void indexGenes(); // bits and wordRank from sortedGeneIDs
+  // Check one hit and remember the motif width; false (with a message) if bad.
+  bool acceptHit(const std::string& filename, long start, long stop, char strand, double pValue);
 
   // Shared metadata lookup for both readers: given the parsed motifName and
   // motifLength, look up IC values and the binomial threshold from the
@@ -107,15 +143,20 @@ private:
                             std::unordered_map<std::string, double>& topNthreshold, bool* missingValues);
 
   std::string motifName;
-  int motifLength;
+  int motifLength = 0;
   std::vector<double> IC;
   std::vector<double> ICPrefixSum; // prefix sum for O(1) range IC queries
-  std::vector<GeneId> sortedGeneIDs;
-  double binomialThreshold;
+  double binomialThreshold = 0;
   long totalInstances = 0;
 
-  // key is gene ID, value is list of positions found in that gene
-  std::unordered_map<GeneId, std::vector<motifInstance>> instances;
+  // Compressed rows: the hits of sortedGeneIDs[slot] are
+  // hits[offsets[slot], offsets[slot + 1]).
+  std::vector<GeneId> sortedGeneIDs;
+  std::vector<std::size_t> offsets{0};
+  std::vector<motifInstance> hits;
+  std::vector<std::uint64_t> bits;
+  std::vector<std::uint32_t> wordRank;
+  mutable std::vector<std::uint64_t> memo[2]; // per slot; binomial, Poisson
 
   // MinHash sketch over `sortedGeneIDs`. Filled by buildMinHashSketch().
   std::array<std::uint64_t, kMinHashK> minhash{};

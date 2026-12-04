@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstdio>
 #include <cstring>
@@ -49,7 +50,8 @@ struct Config {
 };
 
 void printUsage();
-bool parseCommandLineArgs(int argc, const char* argv[], Config& config);
+enum class ParseResult { run, help, error };
+ParseResult parseCommandLineArgs(int argc, const char* argv[], Config& config);
 
 bool loadFiles(const std::string& path, const std::string& genesFile, const std::string& promotersFile,
                const std::string& binThreshFile, const std::string& ICFile, const std::string& fimoDir,
@@ -109,7 +111,7 @@ void printUsage() {
       << "  -h                             Show this help message\n";
 }
 
-bool parseCommandLineArgs(int argc, const char* argv[], Config& config) {
+ParseResult parseCommandLineArgs(int argc, const char* argv[], Config& config) {
   // -h is the only zero-arg flag; everything else takes a value, so most
   // branches need argv[i+1]. Do bounds + numeric-parse error reporting in
   // one place via these helpers instead of exploding the parse loop.
@@ -152,21 +154,21 @@ bool parseCommandLineArgs(int argc, const char* argv[], Config& config) {
     const char* flag = argv[i];
     if (!strcmp(flag, "-h")) {
       printUsage();
-      return false;
+      return ParseResult::help;
     }
     const char* value = needValue(i);
     if (!value)
-      return false;
+      return ParseResult::error;
 
     if (!strcmp(flag, "-i")) {
       if (!parseDouble(flag, value, config.ICthreshold))
-        return false;
+        return ParseResult::error;
     } else if (!strcmp(flag, "-t")) {
       if (!parseInt(flag, value, config.numThreads))
-        return false;
+        return ParseResult::error;
     } else if (!strcmp(flag, "-m")) {
       if (!parseInt(flag, value, config.minhashMinIntersection))
-        return false;
+        return ParseResult::error;
     } else if (!strcmp(flag, "-d")) {
       config.inputDir = value;
     } else if (!strcmp(flag, "-g")) {
@@ -184,23 +186,33 @@ bool parseCommandLineArgs(int argc, const char* argv[], Config& config) {
     } else if (!strcmp(flag, "-s")) {
       config.progressFile = value;
     } else if (!strcmp(flag, "-x")) {
-      config.isPoisson = (value[0] != '0');
+      if (strcmp(value, "0") && strcmp(value, "1")) {
+        std::cerr << "Error: option '-x' expects 0 or 1." << std::endl;
+        return ParseResult::error;
+      }
+      config.isPoisson = value[0] == '1';
     } else {
       std::cerr << "Error: Unknown command line switch '" << flag << "'" << std::endl;
       printUsage();
-      return false;
+      return ParseResult::error;
     }
   }
-  return true;
+  if (config.numThreads < 1 || config.minhashMinIntersection < 0 || !std::isfinite(config.ICthreshold)) {
+    std::cerr << "Error: -t must be at least 1, -m at least 0 and -i a finite number." << std::endl;
+    return ParseResult::error;
+  }
+  return ParseResult::run;
 }
 
 int main(int argc, const char* argv[]) {
   Config config;
 
   // Parse command line arguments
-  if (!parseCommandLineArgs(argc, argv, config)) {
-    return 0; // Exit gracefully for -h or on error
-  }
+  const ParseResult parsed = parseCommandLineArgs(argc, argv, config);
+  if (parsed != ParseResult::run)
+    return parsed == ParseResult::help ? 0 : 1;
+
+  config.numThreads = std::min(config.numThreads, 256);
 
   constexpr float PROGRESS_INCREMENT = 0.01f;
   float inc = PROGRESS_INCREMENT;
@@ -229,6 +241,9 @@ int main(int argc, const char* argv[]) {
   std::cout << "Fimo files:\t\t\t\t" << config.fimoDir << std::endl;
   std::cout << "Output directory:\t\t\t" << config.outputDirName << std::endl;
   std::cout << "------------------------------------" << std::endl << std::endl;
+
+  // A result file left from an earlier run must not survive a failed one.
+  std::remove((config.outputDirName + config.outputFileName).c_str());
 
   // Data structures for input data
   std::vector<int> promSizes;
@@ -261,13 +276,36 @@ int main(int argc, const char* argv[]) {
   long totalComparisons = (numFimoFiles * numFimoFiles - numFimoFiles) / 2;
 
   std::vector<motif> allMotifs(numFimoFiles, motif());
-  bool missingValues = false;
 
-  for (long m = 0; m < numFimoFiles; ++m) {
-    allMotifs[m].readFimoFile(config.fimoDir + fimoFiles[m], geneNameToId, ICvalues, topNthreshold, &missingValues);
+  // Motifs load independently of each other; the lookup tables are only read.
+  std::atomic<long> nextFile{0};
+  std::atomic<bool> loadFailed{false};
+  auto loadWorker = [&]() {
+    for (long m; (m = nextFile++) < numFimoFiles;) {
+      bool missingValues = false;
+      try {
+        if (!allMotifs[m].readFimoFile(config.fimoDir + fimoFiles[m], geneNameToId, ICvalues, topNthreshold,
+                                       &missingValues) ||
+            missingValues) {
+          std::cerr << "Error: Failed to read " << config.fimoDir + fimoFiles[m] << std::endl;
+          loadFailed = true;
+        }
+      } catch (const std::exception& e) {
+        std::cerr << "Error: " << config.fimoDir + fimoFiles[m] << ": " << e.what() << std::endl;
+        loadFailed = true;
+      }
+    }
+  };
+  {
+    std::vector<std::thread> loaders;
+    for (int i = 1; i < config.numThreads; ++i)
+      loaders.emplace_back(loadWorker);
+    loadWorker();
+    for (auto& thread : loaders)
+      thread.join();
   }
 
-  if (missingValues) {
+  if (loadFailed) {
     std::cerr << "Error: Missing values detected in FIMO files" << std::endl;
     return 1;
   }
@@ -276,6 +314,18 @@ int main(int argc, const char* argv[]) {
   motifNamesByIndex.reserve(allMotifs.size());
   for (const motif& motifEntry : allMotifs)
     motifNamesByIndex.push_back(motifEntry.getMotifName());
+
+  // Rows are labelled and ordered by name, so names must be unique (a stale
+  // .txt next to a .bin of the same motif would otherwise count twice).
+  {
+    std::vector<std::string> sorted = motifNamesByIndex;
+    std::sort(sorted.begin(), sorted.end());
+    const auto twice = std::adjacent_find(sorted.begin(), sorted.end());
+    if (twice != sorted.end()) {
+      std::cerr << "Error: motif " << *twice << " appears in more than one fimohits file" << std::endl;
+      return 1;
+    }
+  }
 
   // Initialize pairwise comparison tracking
   long numComplete = 0;
@@ -294,7 +344,10 @@ int main(int argc, const char* argv[]) {
                                 static_cast<long long>(allMotifs[i].getTotalInstances());
     motifWorkWeights[i] = remainingComparisons * motifMass;
   }
-  std::vector<std::vector<int>> motifsInThread = fairDivision(motifIndices, motifWorkWeights, config.numThreads);
+  // One group = all motifs, heaviest first. Threads take one at a time, so a
+  // slow core or a bad estimate cannot leave the others idle.
+  const std::vector<int> schedule = fairDivision(motifIndices, motifWorkWeights, 1).front();
+  std::atomic<std::size_t> nextMotif{0};
 
   // Launch parallel computation threads. Wrap each worker so an uncaught
   // exception just sets a flag and logs the message — without this, a throw
@@ -303,11 +356,12 @@ int main(int argc, const char* argv[]) {
   // worker died.
   std::atomic<bool> workerFailed{false};
   std::mutex stderrMutex;
-  auto runWorker = [&](int threadIdx, const std::vector<int>& motifsForThread) {
+  auto runWorker = [&](int threadIdx) {
     try {
-      outputParallel(motifsForThread, &allMotifs, clusters, mComp, &results[threadIdx], config.ICthreshold, promSizes,
-                     numComplete, totalComparisons, config.outputDirName, config.isPoisson,
-                     config.minhashMinIntersection);
+      for (std::size_t at; !workerFailed && (at = nextMotif++) < schedule.size();)
+        outputParallel({schedule[at]}, &allMotifs, clusters, mComp, &results[threadIdx], config.ICthreshold, promSizes,
+                       numComplete, totalComparisons, config.outputDirName, config.isPoisson,
+                       config.minhashMinIntersection);
     } catch (const std::exception& e) {
       workerFailed = true;
       std::lock_guard<std::mutex> lk(stderrMutex);
@@ -324,12 +378,12 @@ int main(int argc, const char* argv[]) {
 
   for (int i = 0; i < config.numThreads - 1; ++i) {
     std::cout << "Starting Thread " << (i + 1) << std::endl;
-    threads.emplace_back(runWorker, i, std::cref(motifsInThread[i]));
+    threads.emplace_back(runWorker, i);
   }
 
   // Execute last partition in main thread
   std::cout << "Starting Thread " << config.numThreads << " (main thread)" << std::endl;
-  runWorker(config.numThreads - 1, motifsInThread[config.numThreads - 1]);
+  runWorker(config.numThreads - 1);
 
   // Wait for all worker threads to complete
   for (auto& thread : threads) {
@@ -347,8 +401,9 @@ int main(int argc, const char* argv[]) {
     for (const auto& clusterPair : results[0]) {
       const std::string& clusterName = clusterPair.first;
       auto& mainResults = results[0][clusterName];
-      const auto& threadResults = results[i][clusterName];
-      mainResults.insert(mainResults.end(), threadResults.begin(), threadResults.end());
+      auto& threadResults = results[i][clusterName];
+      mainResults.insert(mainResults.end(), std::make_move_iterator(threadResults.begin()),
+                         std::make_move_iterator(threadResults.end()));
     }
   }
   // Keep only results[0], discard others
@@ -382,7 +437,9 @@ int main(int argc, const char* argv[]) {
   std::vector<std::string> shardFiles;  // in output order
 
   // Process each cluster: sort results and apply Benjamini-Hochberg FDR correction
-  for (std::map<std::string, std::vector<Output>>::iterator cl = results[0].begin(); cl != results[0].end(); cl++) {
+  long clusterNumber = 0; // names the shards: cluster names need not be file-safe
+  for (std::map<std::string, std::vector<Output>>::iterator cl = results[0].begin(); cl != results[0].end();
+       cl++, clusterNumber++) {
     std::sort((cl->second).begin(), (cl->second).end(), [&motifNamesByIndex](const Output& a, const Output& b) {
       return sortComparisons(a, b, motifNamesByIndex);
     });
@@ -396,7 +453,7 @@ int main(int argc, const char* argv[]) {
       const size_t begin = rows * i / config.numThreads;
       const size_t end = rows * (i + 1) / config.numThreads;
 
-      const std::string tempFileName = config.outputDirName + "temp_result_" + cl->first + "_" + std::to_string(i) +
+      const std::string tempFileName = config.outputDirName + "temp_result_" + std::to_string(clusterNumber) + "_" + std::to_string(i) +
                                        ".txt";
 
       shardFiles.push_back(tempFileName);
@@ -413,8 +470,11 @@ int main(int argc, const char* argv[]) {
   }
 
   // Merge temporary files and create final output
+  // Written under another name first: a failed run leaves no result file that
+  // looks complete.
   const std::string finalOutputPath = config.outputDirName + config.outputFileName;
-  std::ofstream outputFile(finalOutputPath, std::ios_base::out);
+  const std::string partialPath = finalOutputPath + ".partial";
+  std::ofstream outputFile(partialPath, std::ios_base::out);
 
   if (!outputFile.is_open()) {
     std::cerr << "Error: Failed to open output file '" << finalOutputPath << "'" << std::endl;
@@ -430,11 +490,15 @@ int main(int argc, const char* argv[]) {
       return 1;
     }
     if (in.peek() != std::ifstream::traits_type::eof()) outputFile << in.rdbuf();
+    if (in.bad() || !outputFile) {
+      std::cerr << "Error: Failed to merge result shard '" << shard << "'" << std::endl;
+      return 1;
+    }
     in.close();
     std::remove(shard.c_str());
   }
   outputFile.close();
-  if (!outputFile) {
+  if (!outputFile || std::rename(partialPath.c_str(), finalOutputPath.c_str()) != 0) {
     std::cerr << "Error: Failed to write '" << finalOutputPath << "'" << std::endl;
     return 1;
   }

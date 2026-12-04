@@ -42,16 +42,20 @@ public:
   // can call them directly without spinning up a motifComparison
   // instance. Internal callers (geometricBinomialTest below) pick them
   // up the same way.
-  static double binomialCDF(long numPVals, long numLocations, double gm);
-  static double poissonCDF(double lambda, int k);
+  // P(X >= m): small tails are summed directly, never as 1 - CDF.
+  static double binomialTail(long m, long n, double p);
+  static double poissonTail(long m, double lambda);
+  static int boundBinomialTail(long m, long n, double p, double limit);
+  // 10 significant digits, as indexing rounds its promoter scores.
+  static double round10(double v);
   // True if the two instances overlap enough that we should drop them
   // (per-side IC over the overlap region exceeds the threshold). No
   // `this`; reads only the supplied motifs and instances.
   static bool motifInstancesOverlap(const motif& m1, const motif& m2, const motifInstance& m1Instance,
                                     const motifInstance& m2Instance, double ICthreshold);
   // Per-promoter binomial recount: walk the kept hits in p-value order,
-  // accumulate the geometric-mean p, and ask binomialCDF (or
-  // poissonCDF when isPoisson) whether any prefix beats the motif's
+  // accumulate the geometric-mean p, and ask binomialTail (or
+  // poissonTail when isPoisson) whether any prefix beats the motif's
   // own threshold. Returns true if the lowest-scoring prefix passes.
   // No `this`; pure read of `mt` plus the kept-mask.
   static bool geometricBinomialTest(const std::vector<bool>& motifLocationsToKeep, GeneId gene,
@@ -70,12 +74,12 @@ public:
 
 private:
   void reset();
-  // For one shared gene: walk every (m1 hit, m2 hit) pair whose positions
-  // overlap (cheap two-pointer sweep over position-sorted indices) and mark
-  // pairs that fail the IC overlap rule as "to drop" in keep1/keep2.
-  // Updates kept1/kept2 to reflect how many entries survived.
-  void detectOverlappingPositions(const motif& m1, const motif& m2, GeneId gene, double ICthreshold,
-                                  std::vector<bool>& keep1, std::vector<bool>& keep2, long& kept1, long& kept2);
+  static bool recountPasses(const HitSpan& hits, const std::vector<bool>& keep, int promoterLength, const motif& mt,
+                            bool isPoisson);
+  static bool rememberedPass(const motif& mt, std::size_t slot, const std::vector<bool>& keep, int promoterLength,
+                             bool isPoisson);
+  // P(X >= k) for the hypergeometric table (N, K, n); needs logf up to N.
+  double hypergeometricTail(long k, long K, long n, long N) const;
 
   double pval;
   long clusterSize;
@@ -83,6 +87,7 @@ private:
   std::vector<double> logf; // precomputed log factorial table
   std::vector<GeneId> genesInClusterWithBothMotifs;
   std::vector<GeneId> genesInUniverseWithBothMotifs;
+  std::vector<bool> keep1, keep2; // scratch, reused across genes
 };
 
 #endif /* motifComparison_hpp */

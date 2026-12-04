@@ -5,8 +5,11 @@
 #include <sys/types.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <iomanip>
 #include <iostream>
+#include <iterator>
 #include <numeric>
 #include <queue>
 #include <sstream>
@@ -41,6 +44,8 @@ void exportResultParallel(std::string cluster, std::vector<Output>::iterator beg
   }
 
   outputFile.close();
+  if (!outputFile)
+    throw std::runtime_error("Error writing results file " + outFile);
 }
 
 void writeProgress(const std::string& fname, const std::string& message, float inc) {
@@ -65,6 +70,36 @@ void writeProgress(const std::string& fname, const std::string& message, float i
   }
 }
 
+namespace {
+// Calls fn(fields) for every non-blank line of a text file; false if the file
+// cannot be read or fn rejects a line.
+template <typename Fn> bool forEachRow(const std::string& filename, Fn fn) {
+  std::stringstream content;
+  if (!fastFileRead(filename, content))
+    return false;
+  std::string line;
+  std::vector<std::string> fields;
+  while (std::getline(content, line)) {
+    std::istringstream tokens(line);
+    fields.clear();
+    for (std::string field; tokens >> field;)
+      fields.push_back(field);
+    if (!fields.empty() && !fn(fields)) {
+      std::cerr << "Error: bad line in " << filename << ": " << line << std::endl;
+      return false;
+    }
+  }
+  return true;
+}
+
+// The whole string as a double; thresholds must not pass through float.
+bool toDouble(const std::string& text, double& out) {
+  char* end = nullptr;
+  out = std::strtod(text.c_str(), &end);
+  return end != text.c_str() && !*end && std::isfinite(out);
+}
+} // namespace
+
 bool loadFiles(const std::string& path, const std::string& genesFile, const std::string& promotersFile,
                const std::string& binThreshFile, const std::string& ICFile, const std::string& fimoDir,
                std::vector<int>& promSizes, std::unordered_map<std::string, double>& topNthreshold,
@@ -74,15 +109,16 @@ bool loadFiles(const std::string& path, const std::string& genesFile, const std:
                std::vector<std::string>& fimoFiles, std::vector<std::map<std::string, std::vector<Output>>>& results) {
   std::cout << "Reading input files..." << std::endl;
 
-  // get promoter lengths. These are stored in tsv file "Name  length"
-  std::stringstream promFileContent;
-  if (!fastFileRead(path + promotersFile, promFileContent))
-    return false;
-
-  std::string geneID, len;
+  // promoter lengths: "name length". Gene ids follow the byte order of names.
   std::vector<std::pair<std::string, int>> promoterEntries;
-  while (promFileContent >> geneID >> len)
-    promoterEntries.emplace_back(geneID, stoi(len));
+  if (!forEachRow(path + promotersFile, [&](const std::vector<std::string>& f) {
+        double length = 0;
+        if (f.size() < 2 || !toDouble(f[1], length) || length < 1 || length > 1e9 || length != std::floor(length))
+          return false;
+        promoterEntries.emplace_back(f[0], static_cast<int>(length));
+        return true;
+      }))
+    return false;
 
   std::sort(promoterEntries.begin(), promoterEntries.end(),
             [](const auto& a, const auto& b) { return a.first < b.first; });
@@ -96,74 +132,52 @@ bool loadFiles(const std::string& path, const std::string& genesFile, const std:
 
   for (const auto& entry : promoterEntries) {
     GeneId geneId = static_cast<GeneId>(geneNamesById.size());
-    geneNameToId.emplace(entry.first, geneId);
+    if (!geneNameToId.emplace(entry.first, geneId).second) {
+      std::cerr << "Error: gene listed twice in the promoter lengths file: " << entry.first << std::endl;
+      return false;
+    }
     geneNamesById.push_back(entry.first);
     promSizes.push_back(entry.second);
   }
 
   std::cout << "Universe size is " << promSizes.size() << std::endl;
 
-  std::stringstream binFileContent;
-  // same for binomial thresholds
-  if (!fastFileRead(path + binThreshFile, binFileContent))
+  if (!forEachRow(path + binThreshFile, [&](const std::vector<std::string>& f) {
+        double threshold = 0;
+        return f.size() >= 2 && toDouble(f[1], threshold) && topNthreshold.emplace(f[0], threshold).second;
+      }))
     return false;
 
-  std::string motifID, threshold;
-
-  while (binFileContent >> motifID >> threshold)
-    topNthreshold.emplace(motifID, stof(threshold));
-
-  // Information Content values. Here there is a float value for each position in the motif
-
-  std::ifstream ifs(path + ICFile);
-
-  if (!ifs) {
-    std::cerr << "Error: Cannot open file " << path + ICFile << std::endl;
-    return false;
-  }
-
-  std::string line;
-  while (std::getline(ifs, line)) {
-    std::istringstream ics(line);
-    double score;
-    ics >> motifID;
-
-    ICvalues.emplace(motifID, std::vector<double>());
-
-    while (ics >> score)
-      ICvalues[motifID].push_back(score);
-  }
-
-  // gene clusters
-
-  std::stringstream geneFileContent;
-  std::string clusterID;
-
-  if (!fastFileRead(genesFile, geneFileContent))
+  // Information Content: one value per motif position
+  if (!forEachRow(path + ICFile, [&](const std::vector<std::string>& f) {
+        std::vector<double> values(f.size() - 1);
+        for (std::size_t i = 1; i < f.size(); ++i)
+          if (!toDouble(f[i], values[i - 1]))
+            return false;
+        return ICvalues.emplace(f[0], std::move(values)).second;
+      }))
     return false;
 
+  // gene clusters: "cluster gene"
   long genesFound = 0;
+  if (!forEachRow(genesFile, [&](const std::vector<std::string>& f) {
+        if (f.size() < 2 || f[0].find('/') != std::string::npos)
+          return false;
+        auto geneIt = geneNameToId.find(f[1]);
+        if (geneIt == geneNameToId.end()) {
+          std::cerr << "Error : Gene ID " << f[1] << " not found in promoter lengths file!" << std::endl;
+          return false;
+        }
+        auto cluster = clusters.emplace(f[0], std::vector<GeneId>());
+        if (cluster.second)
+          for (auto& perThread : results)
+            perThread.emplace(f[0], std::vector<Output>());
+        cluster.first->second.push_back(geneIt->second);
+        genesFound++;
+        return true;
+      }))
+    return false;
 
-  std::map<std::string, std::vector<GeneId>>::iterator got;
-  while (geneFileContent >> clusterID >> geneID) {
-    auto geneIt = geneNameToId.find(geneID);
-    if (geneIt == geneNameToId.end()) {
-      std::cerr << "Error : Gene ID " << geneID << " not found in promoter lengths file!" << std::endl;
-      return false;
-    }
-
-    // vector of genes for each cluster
-    if ((got = clusters.find(clusterID)) == clusters.end()) {
-      clusters.emplace(clusterID, std::vector<GeneId>());
-
-      for (int i = 0; i < results.size(); i++) {
-        // initialise results vector for this cluster
-        results[i].emplace(clusterID, std::vector<Output>());
-      }
-    }
-    clusters[clusterID].push_back(geneIt->second);
-    genesFound++;
-  }
   long uniqueGenesFound = 0;
   // Cluster membership is a set: sort for set_intersection, then discard
   // duplicate input rows before they can inflate the hypergeometric n.
@@ -187,65 +201,49 @@ bool loadFiles(const std::string& path, const std::string& genesFile, const std:
   }
 
   struct dirent* fp;
-  while ((fp = readdir(pDir))) // exclude "." and ".."
-    if (fp->d_name[0] != '.')
-      fimoFiles.push_back(fp->d_name);
+  bool recognised = true;
+  while ((fp = readdir(pDir))) { // exclude "." and ".."
+    const std::string name = fp->d_name;
+    if (name[0] == '.')
+      continue;
+    const std::string extension = name.size() > 4 ? name.substr(name.size() - 4) : "";
+    if (extension != ".txt" && extension != ".bin") {
+      std::cerr << "Error: unexpected file in the fimohits directory: " << name << std::endl;
+      recognised = false;
+    }
+    fimoFiles.push_back(name);
+  }
 
   closedir(pDir);
+  if (!recognised)
+    return false;
 
   // sort, excluding .txt part
   std::sort(fimoFiles.begin(), fimoFiles.end(), [](const std::string& a, const std::string& b) {
-    return (a.compare(0, a.size() - 4, b, 0, b.size() - 4) < 0);
+    const int stem = a.compare(0, a.size() - 4, b, 0, b.size() - 4);
+    return stem != 0 ? stem < 0 : a < b;
   });
 
   return true;
 }
 
 bool fastFileRead(const std::string& filename, std::stringstream& results) {
-  // fast way to read a text file into memory
-  // reads entire file into results and returns number of lines
-
-  long flength;
-  long numLines = 0;
-  bool success = false;
-
   std::ifstream ifs(filename, std::ifstream::binary);
-
   if (!ifs) {
     std::cerr << "Error: Cannot open file " << filename << std::endl;
     return false;
   }
-
-  ifs.seekg(0, ifs.end);
-  flength = ifs.tellg();
-  ifs.seekg(0, ifs.beg);
-
-  std::string buffer(flength, '\0');
-
-  if (!ifs.read(&buffer[0], flength))
+  // Streamed rather than sized by seeking, so pipes work too.
+  std::string content((std::istreambuf_iterator<char>(ifs)), std::istreambuf_iterator<char>());
+  if (ifs.bad()) {
     std::cerr << "Error reading file " << filename << std::endl;
-  else {
-    results.str(buffer);
-    success = true;
-  }
-
-  ifs.close();
-
-  if (!success)
     return false;
-
-  // count number of lines read
-  numLines = std::count(std::istreambuf_iterator<char>(results), std::istreambuf_iterator<char>(), '\n');
-  // in case no \n on last line
-  results.unget();
-  if (results.get() != '\n')
-    numLines++;
-  // reset iterator
-  results.seekg(0);
-
-  // Return type is bool; callers only care about success vs. failure (the
-  // line count is informational and never consumed).
-  (void)numLines;
+  }
+  if (content.find('\0') != std::string::npos) {
+    std::cerr << "Error: NUL byte in " << filename << std::endl;
+    return false;
+  }
+  results.str(content);
   return true;
 }
 

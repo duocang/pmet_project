@@ -3,12 +3,14 @@
 
 #include "motif.hpp"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
 #include <cstring>
 #include <fstream>
 #include <iostream>
 #include <limits>
-#include <sstream>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -130,45 +132,56 @@ bool motif::readBinaryFimoFile(const std::string& filename, const std::unordered
   }
 
   // One read for the entire SoA hit array — no parsing required.
-  std::vector<BinHit> hits(num_hits);
+  std::vector<BinHit> hits_(num_hits);
   if (num_hits > 0 &&
-      !ifs.read(reinterpret_cast<char*>(hits.data()), static_cast<std::streamsize>(num_hits) * sizeof(BinHit))) {
+      !ifs.read(reinterpret_cast<char*>(hits_.data()), static_cast<std::streamsize>(num_hits) * sizeof(BinHit))) {
     std::cerr << "Error: Truncated hits in " << filename << std::endl;
     return false;
   }
   ifs.close();
 
   motifName = motifNameStr;
-
-  // motifLength: derived from first hit (start/stop are inclusive 1-based, matches text path)
-  motifLength = (num_hits > 0) ? static_cast<int>(hits[0].stopPos) - static_cast<int>(hits[0].startPos) + 1 : 0;
-
-  lookupICAndThreshold(filename, ICvalues, topNthreshold, missingValues);
-
-  // Convert SoA hits -> per-gene `instances` map. Skip hits whose gene isn't in
-  // the universe (data-quality issue); flag missingValues but keep going so the
-  // caller can collect every problem in one pass.
-  long totalHits = 0;
-  for (const BinHit& h : hits) {
-    const char strand = static_cast<char>(h.strand);
-    if (strand != '+' && strand != '-') {
-      std::cerr << "Error: Invalid strand byte in binary fimo file " << filename << std::endl;
-      return false;
-    }
-    const char* gene_name = namePool.data() + h.seq_name_offset;
-    auto geneIt = geneNameToId.find(gene_name);
-    if (geneIt == geneNameToId.end()) {
-      std::cerr << "Error : Gene " << gene_name << " from motif " << motifName << " not found in promoter lengths file!"
-                << std::endl;
-      *missingValues = true;
-      continue;
-    }
-    instances[geneIt->second].emplace_back(static_cast<int>(h.startPos), static_cast<int>(h.stopPos), h.score, h.pVal,
-                                           strand);
-    ++totalHits;
+  motifLength = 0;
+  if (num_hits == 0 || namePool.empty() || namePool.back() != '\0') {
+    std::cerr << "Error: No hits (or an unterminated name pool) in " << filename << std::endl;
+    return false;
   }
 
-  finalizeAfterLoad(totalHits);
+  std::vector<Row> rows;
+  rows.reserve(num_hits);
+  // Consecutive hits share a gene, so remember the last name looked up.
+  std::uint32_t lastOffset = std::numeric_limits<std::uint32_t>::max();
+  GeneId lastGene = -1;
+  for (const BinHit& h : hits_) {
+    const char strand = static_cast<char>(h.strand);
+    if (!acceptHit(filename, h.startPos, h.stopPos, strand, h.pVal))
+      return false;
+    if (h.seq_name_offset >= namePool.size()) {
+      std::cerr << "Error: Gene name offset out of range in " << filename << std::endl;
+      return false;
+    }
+    if (h.seq_name_offset != lastOffset) {
+      lastOffset = h.seq_name_offset;
+      const char* name = namePool.data() + h.seq_name_offset;
+      auto geneIt = geneNameToId.find(name);
+      if (geneIt == geneNameToId.end()) {
+        // Flag but keep going so the caller collects every problem in one pass.
+        std::cerr << "Error : Gene " << name << " from motif " << motifName << " not found in promoter lengths file!"
+                  << std::endl;
+        *missingValues = true;
+        lastGene = -1;
+      } else {
+        lastGene = geneIt->second;
+      }
+    }
+    if (lastGene >= 0)
+      rows.push_back({lastGene, motifInstance(static_cast<int>(h.startPos), static_cast<int>(h.stopPos), h.score,
+                                              h.pVal, strand)});
+  }
+
+  lookupICAndThreshold(filename, ICvalues, topNthreshold, missingValues);
+  sortRows(rows);
+  assemble(rows);
   return true;
 }
 
@@ -237,21 +250,82 @@ void motif::lookupICAndThreshold(const std::string& filename,
   }
 }
 
-void motif::finalizeAfterLoad(long totalHits) {
-  for (auto& kv : instances) {
-    std::sort(kv.second.begin(), kv.second.end(), sortHits);
+bool motif::acceptHit(const std::string& filename, long start, long stop, char strand, double pValue) {
+  const long width = stop - start + 1;
+  if (strand != '+' && strand != '-') {
+    std::cerr << "Error: Invalid strand in fimo file " << filename << std::endl;
+    return false;
   }
+  if (start < 1 || width < 1 || stop > std::numeric_limits<int>::max() || (motifLength && width != motifLength)) {
+    std::cerr << "Error: Inconsistent hit coordinates in " << filename << std::endl;
+    return false;
+  }
+  if (!(pValue > 0 && pValue <= 1)) {
+    std::cerr << "Error: Hit p-value outside (0, 1] in " << filename << std::endl;
+    return false;
+  }
+  motifLength = static_cast<int>(width);
+  return true;
+}
+
+// By gene, then ascending p-value. Indexers already write each gene's hits
+// together and in that order, which makes this cheap.
+void motif::sortRows(std::vector<Row>& rows) {
+  std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) {
+    return a.gene != b.gene ? a.gene < b.gene : sortHits(a.hit, b.hit);
+  });
+}
+
+// `rows` arrive grouped by gene in ascending id.
+void motif::assemble(std::vector<Row>& rows) {
   sortedGeneIDs.clear();
-  sortedGeneIDs.reserve(instances.size());
-  for (const auto& kv : instances)
-    sortedGeneIDs.push_back(kv.first);
-  std::sort(sortedGeneIDs.begin(), sortedGeneIDs.end());
-  totalInstances = totalHits;
-
+  offsets.clear();
+  hits.clear();
+  hits.reserve(rows.size());
+  for (const Row& row : rows) {
+    if (sortedGeneIDs.empty() || sortedGeneIDs.back() != row.gene) {
+      sortedGeneIDs.push_back(row.gene);
+      offsets.push_back(hits.size());
+    }
+    hits.push_back(row.hit);
+  }
+  offsets.push_back(hits.size());
+  totalInstances = static_cast<long>(hits.size());
+  indexGenes();
   buildMinHashSketch();
+}
 
-  std::cout << "Motif " << motifName << " has " << totalHits << " occurrences in " << instances.size() << "  genes"
-            << std::endl;
+void motif::indexGenes() {
+  for (auto& verdicts : memo)
+    verdicts.assign(sortedGeneIDs.size(), 0);
+  bits.assign(sortedGeneIDs.empty() ? 0 : static_cast<std::size_t>(sortedGeneIDs.back()) / 64 + 1, 0);
+  for (GeneId g : sortedGeneIDs)
+    bits[static_cast<std::size_t>(g) / 64] |= std::uint64_t{1} << (g % 64);
+  wordRank.assign(bits.size(), 0);
+  std::uint32_t seen = 0;
+  for (std::size_t w = 0; w < bits.size(); ++w) {
+    wordRank[w] = seen;
+    seen += static_cast<std::uint32_t>(__builtin_popcountll(bits[w]));
+  }
+}
+
+HitSpan motif::hitsFor(GeneId gene) const {
+  const auto it = std::lower_bound(sortedGeneIDs.begin(), sortedGeneIDs.end(), gene);
+  if (it == sortedGeneIDs.end() || *it != gene || offsets.size() != sortedGeneIDs.size() + 1)
+    return {nullptr, 0};
+  return hitsAt(static_cast<std::size_t>(it - sortedGeneIDs.begin()));
+}
+
+void motif::addInstanceForTest(GeneId gene, const motifInstance& inst) {
+  std::vector<Row> rows;
+  if (offsets.size() == sortedGeneIDs.size() + 1)
+    for (std::size_t slot = 0; slot < sortedGeneIDs.size(); ++slot)
+      for (std::size_t i = offsets[slot]; i < offsets[slot + 1]; ++i)
+        rows.push_back({sortedGeneIDs[slot], hits[i]});
+  rows.push_back({gene, inst});
+  // keep the order of insertion within a gene
+  std::stable_sort(rows.begin(), rows.end(), [](const Row& a, const Row& b) { return a.gene < b.gene; });
+  assemble(rows);
 }
 
 int motif::minhashMatchCount(const motif& other) const {
@@ -280,6 +354,8 @@ motif motif::makeForTestWithGenes(const std::string& name, const std::vector<dou
   motif m = makeForTest(name, ic);
   m.sortedGeneIDs = geneIds;
   std::sort(m.sortedGeneIDs.begin(), m.sortedGeneIDs.end());
+  m.offsets.assign(m.sortedGeneIDs.size() + 1, 0);
+  m.indexGenes();
   m.buildMinHashSketch();
   return m;
 }
@@ -294,6 +370,8 @@ std::string motif::getMotifName() const {
 
 void motif::setThreshold(double thresh) {
   binomialThreshold = thresh;
+  for (auto& verdicts : memo)
+    std::fill(verdicts.begin(), verdicts.end(), 0);
 }
 
 double motif::getThreshold() const {
@@ -303,20 +381,14 @@ double motif::getThreshold() const {
 bool motif::readFimoFile(const std::string filename, const std::unordered_map<std::string, GeneId>& geneNameToId,
                          std::unordered_map<std::string, std::vector<double>>& ICvalues,
                          std::unordered_map<std::string, double>& topNthreshold, bool* missingValues) {
-  instances.clear();
-  sortedGeneIDs.clear();
-  totalInstances = 0;
-
-  // get size of file
-  long flength;
-  bool success = false;
-
   std::ifstream ifs(filename, std::ifstream::binary);
-
   if (!ifs) {
     std::cerr << "Error: Cannot open fimo file " << filename << std::endl;
-    return success;
+    return false;
   }
+
+  motifName.clear();
+  motifLength = 0;
 
   // Auto-detect binary fimohits via magic header
   if (isBinaryFimohits(ifs)) {
@@ -325,95 +397,94 @@ bool motif::readFimoFile(const std::string filename, const std::unordered_map<st
   }
 
   ifs.seekg(0, ifs.end);
-  flength = ifs.tellg();
+  const std::streamoff size = ifs.tellg();
   ifs.seekg(0, ifs.beg);
-
-  // read all file in to memory
-
-  std::string buffer(flength, '\0');
-  std::stringstream results;
-
-  if (!ifs.read(&buffer[0], flength))
+  std::string buffer(static_cast<std::size_t>(size < 0 ? 0 : size), '\0');
+  if (size < 0 || (size > 0 && !ifs.read(&buffer[0], size))) {
     std::cerr << "Error reading fimo file " << filename << std::endl;
-  else {
-    results.str(buffer);
-    success = true;
+    return false;
+  }
+  ifs.close();
+  if (std::memchr(buffer.data(), '\0', buffer.size())) {
+    std::cerr << "Error: NUL byte in text fimo file " << filename << std::endl;
+    return false;
   }
 
-  ifs.close();
+  // motif gene start stop strand score p-value [matched sequence ...]
+  std::vector<Row> rows;
+  std::string gene, lastGeneName;
+  GeneId lastGene = -1;
+  char* cursor = buffer.empty() ? nullptr : &buffer[0];
+  while (cursor && *cursor) {
+    char* end = std::strchr(cursor, '\n');
+    if (end)
+      *end = '\0';
+    char* field[7];
+    int count = 0;
+    for (char* p = cursor; count < 7;) {
+      while (*p == ' ' || *p == '\t' || *p == '\r')
+        ++p;
+      if (!*p)
+        break;
+      field[count++] = p;
+      while (*p && *p != ' ' && *p != '\t' && *p != '\r')
+        ++p;
+      if (*p)
+        *p++ = '\0';
+    }
+    cursor = end ? end + 1 : nullptr;
+    if (count == 0)
+      continue;
 
-  if (success) {
-    std::string motif, gene;
-    std::string strand;
-    int first, last;
-    double p1, p2;
-
-    auto appendInstance = [&](const std::string& geneName) {
-      auto geneIt = geneNameToId.find(geneName);
+    bool ok = count == 7 && std::strlen(field[4]) == 1;
+    long start = 0, stop = 0;
+    double pValue = 0;
+    if (ok) {
+      char* rest = nullptr;
+      start = std::strtol(field[2], &rest, 10);
+      ok = ok && !*rest;
+      stop = std::strtol(field[3], &rest, 10);
+      ok = ok && !*rest;
+      pValue = std::strtod(field[6], &rest);
+      ok = ok && !*rest;
+    }
+    if (!ok) {
+      std::cerr << "Error parsing fimo file " << filename << std::endl;
+      return false;
+    }
+    if (motifName.empty()) {
+      motifName = field[0]; // the content, not the file name, names the motif
+    } else if (motifName != field[0]) {
+      std::cerr << "Error: More than one motif in fimo file " << filename << std::endl;
+      return false;
+    }
+    if (!acceptHit(filename, start, stop, field[4][0], pValue))
+      return false;
+    if (lastGeneName != field[1]) {
+      lastGeneName = field[1];
+      auto geneIt = geneNameToId.find(lastGeneName);
       if (geneIt == geneNameToId.end()) {
-        std::cerr << "Error : Gene " << geneName << " from motif " << motifName
+        std::cerr << "Error : Gene " << lastGeneName << " from motif " << motifName
                   << " not found in promoter lengths file!" << std::endl;
         *missingValues = true;
-        return;
+        lastGene = -1;
+      } else {
+        lastGene = geneIt->second;
       }
-
-      auto iter = instances.emplace(geneIt->second, std::vector<motifInstance>());
-      iter.first->second.emplace_back(first, last, p1, p2, strand[0]);
-    };
-
-    std::string line;
-    if (!std::getline(results, line)) {
-      return false;
     }
-
-    auto parseLine = [&](const std::string& rawLine) {
-      std::istringstream lineStream(rawLine);
-      std::string ignoredSequence;
-      if (!(lineStream >> motif >> gene >> first >> last >> strand >> p1 >> p2)) {
-        std::cerr << "Error parsing fimo file " << filename << std::endl;
-        success = false;
-        return false;
-      }
-      if (strand.size() != 1 || (strand[0] != '+' && strand[0] != '-')) {
-        std::cerr << "Error: Invalid strand '" << strand << "' in fimo file " << filename << std::endl;
-        success = false;
-        return false;
-      }
-      (void)(lineStream >> ignoredSequence); // optional matched_sequence column
-      return true;
-    };
-
-    while (line.find_first_not_of(" \t\r") == std::string::npos && std::getline(results, line)) {}
-    if (line.find_first_not_of(" \t\r") == std::string::npos || !parseLine(line)) {
-      return false;
-    }
-
-    // These parts will be same fo revery line
-    motifName = motif; // in case different from file name
-    motifLength = last - first + 1;
-
-    lookupICAndThreshold(filename, ICvalues, topNthreshold, missingValues);
-
-    appendInstance(gene);
-
-    // reads rest of file
-    while (std::getline(results, line)) {
-      if (line.find_first_not_of(" \t\r") == std::string::npos)
-        continue;
-      if (!parseLine(line)) {
-        return false;
-      }
-      appendInstance(gene);
-    }
-
-    long totalHits = 0;
-    for (const auto& kv : instances)
-      totalHits += static_cast<long>(kv.second.size());
-    finalizeAfterLoad(totalHits);
+    if (lastGene >= 0)
+      rows.push_back({lastGene, motifInstance(static_cast<int>(start), static_cast<int>(stop), 0.0, pValue,
+                                              field[4][0])});
+  }
+  if (motifName.empty()) {
+    std::cerr << "Error: No hits in fimo file " << filename << std::endl;
+    return false;
   }
 
-  return success; // will be true as long as this fimo file read ok but if missingValues set then program will stop
-                  // after all fimo files read
+  lookupICAndThreshold(filename, ICvalues, topNthreshold, missingValues);
+  sortRows(rows);
+  assemble(rows);
+  return true;
 }
 
 void motif::getListofGenes(std::vector<GeneId>& genes) const {
@@ -425,11 +496,14 @@ const std::vector<GeneId>& motif::getSortedGeneIDs() const {
 }
 
 long motif::getNumInstances(GeneId geneID) const {
-  return instances.at(geneID).size();
+  return static_cast<long>(hitsFor(geneID).count);
 }
 
 const motifInstance& motif::getInstance(GeneId gene, long idx) const {
-  return instances.at(gene)[idx];
+  const HitSpan span = hitsFor(gene);
+  if (idx < 0 || static_cast<std::size_t>(idx) >= span.count)
+    throw std::out_of_range("motif " + motifName + ": no such hit");
+  return span.data[idx];
 }
 
 double motif::getForwardICScore(int overlapLength) const {
