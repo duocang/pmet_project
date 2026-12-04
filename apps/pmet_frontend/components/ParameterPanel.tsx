@@ -53,112 +53,108 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
   const showUtrOverlap = mode === 'promoters' || isPre;
 
   return (
-    <div className="card">
-      <h3 className="text-lg font-semibold mb-4">{t('params.heading')}</h3>
+    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+      {mode !== 'intervals' && (
+        <div>
+          <label className="label">{t('params.promoter_length')}</label>
+          <select
+            className={`select-field ${DISABLED_CLASS}`}
+            value={promoterLengthValue}
+            onChange={(e) => onChange({ promoter_length: parseInt(e.target.value) })}
+            disabled={isPre}
+          >
+            {promoterLengthOptions.map((n) => (
+              <option key={n} value={n}>{n} bp</option>
+            ))}
+          </select>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-        {mode !== 'intervals' && (
+      <div>
+        <label className="label">{t('params.max_match')}</label>
+        <select
+          className={`select-field ${DISABLED_CLASS}`}
+          value={maxMatchValue}
+          onChange={(e) => onChange({ max_match: parseInt(e.target.value) })}
+          disabled={isPre}
+        >
+          {maxMatchOptions.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="label">{t('params.promoter_num')}</label>
+        <select
+          className={`select-field ${DISABLED_CLASS}`}
+          value={promoterNumValue}
+          onChange={(e) => onChange({ promoter_num: parseInt(e.target.value) })}
+          disabled={isPre}
+        >
+          {promoterNumOptions.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="label">{t('params.fimo_threshold')}</label>
+        <select
+          className={`select-field ${DISABLED_CLASS}`}
+          value={fimoThresholdValue}
+          onChange={(e) => onChange({ fimo_threshold: parseFloat(e.target.value) })}
+          disabled={isPre}
+        >
+          {fimoOptions.map((v) => (
+            <option key={v} value={v}>{fimoLabel(v)}</option>
+          ))}
+        </select>
+      </div>
+
+      <div>
+        <label className="label">{t('params.ic_threshold')}</label>
+        <select
+          className={`select-field ${DISABLED_CLASS}`}
+          value={icThresholdValue}
+          onChange={(e) => onChange({ ic_threshold: parseInt(e.target.value) })}
+          disabled={isPre}
+        >
+          {icOptions.map((n) => (
+            <option key={n} value={n}>{n}</option>
+          ))}
+        </select>
+      </div>
+
+      {showUtrOverlap && (
+        <>
           <div>
-            <label className="label">{t('params.promoter_length')}</label>
+            <label className="label">{t('params.utr5')}</label>
             <select
               className={`select-field ${DISABLED_CLASS}`}
-              value={promoterLengthValue}
-              onChange={(e) => onChange({ promoter_length: parseInt(e.target.value) })}
+              value={utr5Value}
+              onChange={(e) => onChange({ utr5: e.target.value as ModeParams['utr5'] })}
               disabled={isPre}
             >
-              {promoterLengthOptions.map((n) => (
-                <option key={n} value={n}>{n} bp</option>
-              ))}
+              <option value="Yes">{t('params.utr5.yes')}</option>
+              <option value="No">{t('params.utr5.no')}</option>
             </select>
           </div>
-        )}
 
-        <div>
-          <label className="label">{t('params.max_match')}</label>
-          <select
-            className={`select-field ${DISABLED_CLASS}`}
-            value={maxMatchValue}
-            onChange={(e) => onChange({ max_match: parseInt(e.target.value) })}
-            disabled={isPre}
-          >
-            {maxMatchOptions.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="label">{t('params.promoter_num')}</label>
-          <select
-            className={`select-field ${DISABLED_CLASS}`}
-            value={promoterNumValue}
-            onChange={(e) => onChange({ promoter_num: parseInt(e.target.value) })}
-            disabled={isPre}
-          >
-            {promoterNumOptions.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="label">{t('params.fimo_threshold')}</label>
-          <select
-            className={`select-field ${DISABLED_CLASS}`}
-            value={fimoThresholdValue}
-            onChange={(e) => onChange({ fimo_threshold: parseFloat(e.target.value) })}
-            disabled={isPre}
-          >
-            {fimoOptions.map((v) => (
-              <option key={v} value={v}>{fimoLabel(v)}</option>
-            ))}
-          </select>
-        </div>
-
-        <div>
-          <label className="label">{t('params.ic_threshold')}</label>
-          <select
-            className={`select-field ${DISABLED_CLASS}`}
-            value={icThresholdValue}
-            onChange={(e) => onChange({ ic_threshold: parseInt(e.target.value) })}
-            disabled={isPre}
-          >
-            {icOptions.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </div>
-
-        {showUtrOverlap && (
-          <>
-            <div>
-              <label className="label">{t('params.utr5')}</label>
-              <select
-                className={`select-field ${DISABLED_CLASS}`}
-                value={utr5Value}
-                onChange={(e) => onChange({ utr5: e.target.value as ModeParams['utr5'] })}
-                disabled={isPre}
-              >
-                <option value="Yes">{t('params.utr5.yes')}</option>
-                <option value="No">{t('params.utr5.no')}</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="label">{t('params.overlap')}</label>
-              <select
-                className={`select-field ${DISABLED_CLASS}`}
-                value={overlapValue}
-                onChange={(e) => onChange({ promoters_overlap: e.target.value as ModeParams['promoters_overlap'] })}
-                disabled={isPre}
-              >
-                <option value="NoOverlap">{t('params.overlap.no')}</option>
-                <option value="AllowOverlap">{t('params.overlap.allow')}</option>
-              </select>
-            </div>
-          </>
-        )}
-      </div>
+          <div>
+            <label className="label">{t('params.overlap')}</label>
+            <select
+              className={`select-field ${DISABLED_CLASS}`}
+              value={overlapValue}
+              onChange={(e) => onChange({ promoters_overlap: e.target.value as ModeParams['promoters_overlap'] })}
+              disabled={isPre}
+            >
+              <option value="NoOverlap">{t('params.overlap.no')}</option>
+              <option value="AllowOverlap">{t('params.overlap.allow')}</option>
+            </select>
+          </div>
+        </>
+      )}
     </div>
   );
 }

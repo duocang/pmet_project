@@ -45,7 +45,7 @@ export function ActivityPanel() {
               key={tk}
               onClick={() => setTab(tk)}
               className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                tab === tk ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
+                tab === tk ? 'bg-surface text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
               {t(tk === 'admin' ? 'admin.audit.tab.admin' : 'admin.audit.tab.mail')}

@@ -114,7 +114,7 @@ export default function TaskQuickLook({ taskId }: Props) {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
           {t('quicklook.title')}
         </h2>
-        <span className="text-xs text-slate-400">{t('quicklook.subtitle')}</span>
+        <span className="text-xs text-slate-500">{t('quicklook.subtitle')}</span>
       </div>
 
       {/* Headline numbers */}

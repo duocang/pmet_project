@@ -65,7 +65,7 @@ export function CleanupCard() {
           <button
             onClick={run}
             disabled={running || eligible === 0 || eligible == null}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            className="rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
             {running ? t('admin.cleanup.running') : t('admin.cleanup.run')}
           </button>

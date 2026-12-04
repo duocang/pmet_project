@@ -139,12 +139,12 @@ export default function FilePreview({ title, content, sourceUrl, note, triggerLa
       {open && (
         <>
           <div
-            className="fixed inset-0 z-40 bg-slate-900/30 transition-opacity"
+            className="fixed inset-0 z-40 bg-black/40 transition-opacity"
             onClick={() => setOpen(false)}
             aria-hidden
           />
           <aside
-            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-slate-200 bg-white shadow-2xl"
+            className="fixed inset-y-0 right-0 z-50 flex w-full max-w-lg flex-col border-l border-slate-200 bg-surface shadow-2xl"
             role="dialog"
             aria-modal="true"
             aria-label={title}
@@ -157,7 +157,7 @@ export default function FilePreview({ title, content, sourceUrl, note, triggerLa
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
+                className="text-slate-500 hover:text-slate-600"
                 aria-label={closeLabel}
               >
                 ✕
@@ -170,7 +170,7 @@ export default function FilePreview({ title, content, sourceUrl, note, triggerLa
             <div ref={containerRef} className="flex-1 overflow-hidden p-5">
               <pre
                 ref={preRef}
-                className="whitespace-pre overflow-x-auto rounded bg-slate-900 px-3 py-2 font-mono text-[12px] leading-relaxed text-slate-100"
+                className="whitespace-pre overflow-x-auto rounded bg-[#0c1a1a] px-3 py-2 font-mono text-[12px] leading-relaxed text-[#eef4f1]"
               >
                 {display}
                 {loading && sourceUrl && fetched === null && '\n\n…'}

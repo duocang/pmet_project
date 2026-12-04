@@ -60,7 +60,7 @@ export function StatsPanel() {
               onClick={() => setDays(r.days)}
               className={`rounded px-2.5 py-1 text-xs font-medium transition-colors ${
                 days === r.days
-                  ? 'bg-white text-slate-900 shadow-sm'
+                  ? 'bg-surface text-slate-900 shadow-sm'
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >

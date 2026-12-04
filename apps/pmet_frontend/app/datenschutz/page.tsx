@@ -150,6 +150,10 @@ export default function DatenschutzPage() {
             <code>pmet_locale</code> (LocalStorage) — speichert die gewählte Anzeigesprache
             (en oder zh). Wird nicht an den Server übermittelt.
           </li>
+          <li>
+            <code>pmet_theme</code> (LocalStorage) — speichert die gewählte Darstellung (hell oder
+            dunkel). Wird nicht an den Server übermittelt.
+          </li>
         </ul>
 
         <h2>9. Änderungen dieser Erklärung</h2>
@@ -293,6 +297,10 @@ export default function DatenschutzPage() {
                 <code>pmet_locale</code> (localStorage) — stores the chosen display language
                 (en or zh). Not transmitted to the server.
               </li>
+              <li>
+                <code>pmet_theme</code> (localStorage) — stores the chosen light or dark theme. Never
+                transmitted to the server.
+              </li>
             </ul>
 
             <h3>9. Changes</h3>
@@ -424,6 +432,9 @@ export default function DatenschutzPage() {
               <li>
                 <code>pmet_locale</code>（localStorage） —— 保存所选显示语言（en 或 zh），
                 **不**向服务器传输。
+              </li>
+              <li>
+                <code>pmet_theme</code>（localStorage） —— 保存所选的浅色或深色主题，不会发送到服务器。
               </li>
             </ul>
 

@@ -1,31 +1,20 @@
 'use client';
 
 import { processPmetResult } from '@/lib/pmetSelection';
-import { useState, useMemo, useCallback, useRef, useEffect, Suspense } from 'react';
-import dynamic from 'next/dynamic';
+import { useState, useMemo, useCallback, useEffect, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
+import StartView from '@/components/StartView';
 import { useTranslation } from '@/lib/i18n';
+import { buildHeatmap, clusterColours, Entry, fills, logP, overlapColour, savePng } from '@/lib/pairHeatmap';
+import { useDark } from '@/lib/theme';
 import { apiUrl, resultsApi } from '@/lib/api';
 
-const Plot = dynamic(() => import('react-plotly.js'), { ssr: false });
-
-interface ClickedCell {
-  cluster?: string;
+interface OpenPair {
   motif1: string;
   motif2: string;
-  logp: number;
-  pAdj: number;
-  genes: string[];
-  cellColor: string;
-  // When set, the cell is an overlap: one entry per contributing cluster so
-  // the modal can show them separately (tabs) instead of merging.
-  overlapEntries?: Array<{
-    cluster: string;
-    color: string;
-    logp: number;
-    pAdj: number;
-    genes: string[];
-  }>;
+  /** Several when the pair is significant in several clusters. */
+  entries: Entry[];
 }
 
 interface MotifResult {
@@ -43,36 +32,7 @@ interface MotifResult {
   motif_pair: string;
 }
 
-type ActiveTab = 'heatmap' | 'motifs' | 'data';
-
 const PAGE_SIZE = 20;
-
-// Cluster identity colors — same palette as scripts/plotting/process_pmet_result.R's
-// COLORS constant. Each entry is the "dark" end of the per-cluster gradient
-// pair below; using one palette keeps the per-cluster heatmap, the Overlap
-// legend, and the Motifs tab visually consistent with the R PNG output.
-const CLUSTER_COLORS = [
-  '#ed3333', // red
-  '#1a94bc', // blue
-  '#40a070', // green
-  '#fc6315', // orange
-  '#f9a633', // mustard
-  '#8b2671', // purple
-  '#2f2f35', // near-black
-];
-
-// Light → dark gradient pairs for the per-cluster heatmap, mirrored from
-// GRADIENTS in scripts/plotting/heatmaps.py. Indexed by the
-// cluster's alphabetical position; modulo wraps for >7 clusters.
-const R_COLOR_PAIRS: Array<[string, string]> = [
-  ['#fac3c3', '#ed3333'],
-  ['#a2d5f5', '#1a94bc'],
-  ['#baeed3', '#40a070'],
-  ['#fda67a', '#fc6315'],
-  ['#f9cb8b', '#f9a633'],
-  ['#bb7fa9', '#8b2671'],
-  ['#47484c', '#2f2f35'],
-];
 
 // `|| fallback` is wrong for numeric parsing because 0 is a perfectly
 // valid result value (a literal-zero p-value would be the *most*
@@ -123,124 +83,6 @@ function parsePmetFile(text: string): MotifResult[] {
   return results;
 }
 
-// Cached 2d context for measuring label widths in real pixels. Falls back to
-// a font-width ratio if the canvas is unavailable (e.g. during SSR).
-let _measureCtx: CanvasRenderingContext2D | null = null;
-function measureLabelPx(label: string, fontSize: number): number {
-  if (typeof document === 'undefined') return label.length * fontSize * 0.7;
-  if (!_measureCtx) {
-    const c = document.createElement('canvas');
-    _measureCtx = c.getContext('2d');
-  }
-  if (!_measureCtx) return label.length * fontSize * 0.7;
-  _measureCtx.font = `${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
-  return _measureCtx.measureText(label).width;
-}
-
-// Shared sizing rules for heatmap rendering — used by both the on-screen
-// Plotly layout and the hidden render used for PNG download. Returning one
-// object keeps the two paths from drifting apart (fonts, margins, label
-// clipping, etc. must match the motif count and longest label length).
-function computeHeatmapSizing(n: number, labels: string[], opts: { forDownload?: boolean; hideAxes?: boolean; availWidth?: number } = {}) {
-  const forDownload = !!opts.forDownload;
-  const hideAxes = !!opts.hideAxes;
-
-  const naturalCellPx = forDownload
-    ? n <= 10
-      ? 56
-      : n <= 20
-        ? 44
-        : n <= 35
-          ? 36
-          : n <= 60
-            ? 28
-            : 22
-    : hideAxes
-      ? n <= 5
-        ? 40
-        : n <= 10
-          ? 28
-          : n <= 20
-            ? 22
-            : n <= 35
-              ? 18
-              : n <= 60
-                ? 14
-                : 12
-      : n <= 5
-        ? 48
-        : n <= 10
-          ? 32
-          : n <= 20
-            ? 24
-            : n <= 35
-              ? 20
-              : n <= 60
-                ? 16
-                : 13;
-
-  const labelFontSize = forDownload ? (n <= 10 ? 18 : n <= 20 ? 16 : n <= 35 ? 14 : n <= 60 ? 12 : 11) : n <= 10 ? 12 : n <= 20 ? 11 : n <= 35 ? 10 : n <= 60 ? 9 : 8;
-
-  const titleFontSize = forDownload ? Math.round(labelFontSize * 1.6) : 13;
-  const cbFontSize = forDownload ? Math.max(11, labelFontSize - 2) : 9;
-
-  // Measure the real rendered width of the widest label so rotated x-axis
-  // labels and long y-axis labels never get clipped.
-  const maxLabelPx = Math.ceil(Math.max(0, ...labels.map((s) => measureLabelPx(String(s), labelFontSize))));
-  // tick mark (outside) + padding Plotly adds between plot edge and label
-  const tickBuffer = 16;
-  const labelPx = maxLabelPx + tickBuffer;
-
-  // Layout split:
-  //   forDownload=true  → title + horizontal colorbar live in the top margin
-  //                       (matches the PNG export everyone is used to).
-  //   forDownload=false → title is rendered as a JSX <div> above the Plot
-  //                       so it can wrap/overflow on narrow panels and never
-  //                       collides with the colorbar; the colorbar lives on
-  //                       the right (vertical), giving small heatmaps room
-  //                       to breathe.
-  const colorbarOrientation: 'h' | 'v' = forDownload ? 'h' : 'v';
-  const cbThickness = forDownload
-    ? Math.max(10, labelFontSize * 0.7)
-    : Math.max(10, labelFontSize);
-  const topForHeader = forDownload
-    ? Math.round(titleFontSize + cbFontSize * 2 + 32)
-    : 8;
-  const rightForColorbar = forDownload ? 16 : cbThickness + 60; // ticks + cb title
-
-  const margin = hideAxes
-    ? { t: topForHeader, b: 8, l: 8, r: rightForColorbar }
-    : { t: topForHeader, b: labelPx, l: labelPx, r: rightForColorbar };
-
-  // When an availWidth is provided (on-screen adaptive layout), shrink
-  // cellPx to fit that budget — but never below a legibility floor and
-  // never above the natural size.
-  let cellPx = naturalCellPx;
-  if (opts.availWidth && opts.availWidth > 0) {
-    const target = Math.floor((opts.availWidth - margin.l - margin.r) / Math.max(1, n));
-    const minCell = hideAxes ? 8 : 10;
-    cellPx = Math.max(minCell, Math.min(naturalCellPx, target));
-  }
-
-  const plotArea = n * cellPx;
-  const width = plotArea + margin.l + margin.r;
-  const height = plotArea + margin.t + margin.b;
-
-  return {
-    cellPx,
-    labelFontSize,
-    titleFontSize,
-    cbFontSize,
-    labelPx,
-    margin,
-    width,
-    height,
-    naturalCellPx,
-    colorbarOrientation,
-    cbThickness,
-  };
-}
-
 function discardSharedMotifs(motifsMap: Record<string, string[]>): Record<string, string[]> {
   const result: Record<string, string[]> = {};
   const clusterNames = Object.keys(motifsMap);
@@ -253,6 +95,7 @@ function discardSharedMotifs(motifsMap: Record<string, string[]>): Record<string
 
 function VisualizePageContent() {
   const { t } = useTranslation();
+  const theme = useDark() ? 'dark' : 'light';
   const [allResults, setAllResults] = useState<MotifResult[]>([]);
   const [fileName, setFileName] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -266,28 +109,28 @@ function VisualizePageContent() {
   // cap and 30 is the same default R uses everywhere else.
   const [maxMotifs, setMaxMotifs] = useState(30);
   const [pAdj, setPAdj] = useState(0.05);
-  const [activeTab, setActiveTab] = useState<ActiveTab>('heatmap');
-  const [showAxes, setShowAxes] = useState(true);
+  const [tab, setTab] = useState<'heatmap' | 'data' | 'motifs'>('heatmap');
   const [tablePage, setTablePage] = useState(0);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [searchQuery, setSearchQuery] = useState('');
   const [sortCol, setSortCol] = useState<string>('p_adj_bh');
   const [sortAsc, setSortAsc] = useState(true);
-  const [clickedCell, setClickedCell] = useState<ClickedCell | null>(null);
+  const [clickedCell, setClickedCell] = useState<OpenPair | null>(null);
+  const [hovered, setHovered] = useState<(Cell & { panel: number; x: number; y: number }) | null>(null);
   const [modalTabIdx, setModalTabIdx] = useState(0);
-  const plotRefs = useRef<Map<string, any>>(new Map());
-  const contentRef = useRef<HTMLDivElement | null>(null);
-  const [contentWidth, setContentWidth] = useState(0);
+  // How far the pair panel was dragged. It stays there for the next pair.
+  const [dragged, setDragged] = useState({ x: 0, y: 0 });
 
   useEffect(() => {
-    const el = contentRef.current;
-    if (!el) return;
-    const ro = new ResizeObserver((entries) => {
-      for (const entry of entries) setContentWidth(entry.contentRect.width);
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [allResults.length]);
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setClickedCell(null);
+    const onResize = () => setDragged({ x: 0, y: 0 }); // or it could be left outside the window
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('resize', onResize);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('resize', onResize);
+    };
+  }, []);
 
   const handleFile = useCallback((file: File) => {
     setError(null);
@@ -305,6 +148,7 @@ function VisualizePageContent() {
       }
       setAllResults(results);
       setFileName(file.name);
+      setClickedCell(null);
       setSelectedCluster('All');
       setTablePage(0);
     };
@@ -321,6 +165,7 @@ function VisualizePageContent() {
       if (results.length === 0) throw new Error(t('viz.err.example_empty'));
       setAllResults(results);
       setFileName('example_pmet_result.txt');
+      setClickedCell(null);
       setSelectedCluster('All');
       setTablePage(0);
     } catch {
@@ -397,26 +242,16 @@ function VisualizePageContent() {
   // Stable cluster → color map shared by heatmap, motifs tab, and data viewer.
   const clusterColorMap = useMemo(() => {
     const map: Record<string, string> = {};
-    clusters.forEach((c, i) => {
-      map[c] = CLUSTER_COLORS[i % CLUSTER_COLORS.length];
+    clusters.forEach((c) => {
+      map[c] = clusterColours(clusters, c, theme)[1];
     });
     return map;
-  }, [clusters]);
-
-  // Cluster → [light, dark] gradient pair for per-cluster heatmaps, in the
-  // same alphabetical-cluster-order R uses (see motif_pair_plot_homog.R).
-  const clusterPairMap = useMemo(() => {
-    const map: Record<string, [string, string]> = {};
-    clusters.forEach((c, i) => {
-      map[c] = R_COLOR_PAIRS[i % R_COLOR_PAIRS.length];
-    });
-    return map;
-  }, [clusters]);
+  }, [clusters, theme]);
 
   const clusterOptions = useMemo(() => {
     if (!processed) return [];
     if (uniquePairs) {
-      return ['Overlap', 'All', ...clusters];
+      return ['All', 'Overlap', ...clusters];
     }
     return ['All', ...clusters];
   }, [processed, uniquePairs, clusters]);
@@ -431,271 +266,11 @@ function VisualizePageContent() {
     return null;
   }, [allResults, processed, t]);
 
-  // Build heatmap data
-  const heatmapData = useMemo(() => {
-    if (!processed) return null;
-
-    const motifsMap = processed.motifs;
-
-    // Match R's TopMotifsGenerator(by.cluster=FALSE, exclusive.motifs=FALSE):
-    // axis = union of every cluster's top motifs, sorted alphabetically.
-    // Shared motifs across clusters are kept — the static plots pass
-    // exclusive_motifs=FALSE.
-    const allMotifs = [...new Set(Object.values(motifsMap).flat())].sort();
-    if (allMotifs.length === 0) return null;
-
-    const clusterColors = clusterColorMap;
-
-    // Helper: build z and hovertext matrices with lower-triangle masking.
-    // In the matrix z[yi][xi], lower triangle = yi >= xi (including diagonal).
-    // Upper triangle values are set to null so they render as blank.
-    const buildMatrices = (motifList: string[], lookup: Map<string, { p: number; genes: string[]; cluster?: string }>, showCluster = false) => {
-      const z: (number | null)[][] = [];
-      const hovertext: string[][] = [];
-      const customdata: (any | null)[][] = [];
-      for (let yi = 0; yi < motifList.length; yi++) {
-        const zRow: (number | null)[] = [];
-        const hRow: string[] = [];
-        const cdRow: (any | null)[] = [];
-        for (let xi = 0; xi < motifList.length; xi++) {
-          if (yi < xi) {
-            zRow.push(null);
-            hRow.push('');
-            cdRow.push(null);
-          } else {
-            const m1 = motifList[xi];
-            const m2 = motifList[yi];
-            const v = lookup.get(`${m1}|${m2}`) || lookup.get(`${m2}|${m1}`);
-            if (v && v.p < 1) {
-              const logp = -Math.log10(Math.max(v.p, 1e-300));
-              zRow.push(logp);
-              // Keep the hover tooltip compact — the full gene list and
-              // adjusted p-value live in the click modal. A small tooltip
-              // avoids obscuring the chart under the cursor.
-              const header = showCluster && v.cluster ? `<b>${v.cluster}</b> · ${m1} × ${m2}` : `${m1} × ${m2}`;
-              hRow.push(`${header}<br>-log10(p): ${logp.toFixed(2)}  ·  ${v.genes.length} genes`);
-              cdRow.push({
-                motif1: m1,
-                motif2: m2,
-                logp,
-                pAdj: v.p,
-                genes: v.genes,
-                cluster: showCluster ? v.cluster : undefined,
-              });
-            } else {
-              // No significant entry for this cell — render transparent so
-              // the gradient's low end isn't reused for "missing data"
-              // (matches R's na.value = "white" behaviour).
-              zRow.push(null);
-              hRow.push('');
-              cdRow.push(null);
-            }
-          }
-        }
-        z.push(zRow);
-        hovertext.push(hRow);
-        customdata.push(cdRow);
-      }
-      return { z, hovertext, customdata };
-    };
-
-    if (selectedCluster === 'Overlap') {
-      // Overlap mode:
-      //   - axes = union of each cluster's *exclusive* top motifs
-      //   - cells contributed by exactly one cluster → that cluster's color,
-      //     shaded by -log10(p.adj)
-      //   - cells contributed by 2+ clusters → uniform black ("Overlapped"),
-      //     with hover info listing every contributing cluster
-      //
-      // Implementation note: we render ONE heatmap trace so Plotly's hover
-      // always picks the correct cell (stacking multiple traces hides the
-      // hover of lower layers under null cells of higher layers). The cluster
-      // identity is encoded into the z value's integer band, and a
-      // multi-band colorscale turns each band into white→cluster_color, with
-      // the final band being a solid black for overlaps.
-      type Entry = { cluster: string; p: number; genes: string[] };
-      const cellEntries = new Map<string, Entry[]>();
-      for (const clu of clusters) {
-        for (const r of processed.filtered[clu] || []) {
-          if (allMotifs.includes(r.motif1) && allMotifs.includes(r.motif2)) {
-            const key = `${r.motif1}|${r.motif2}`;
-            const list = cellEntries.get(key) || [];
-            if (!list.some((e) => e.cluster === clu)) {
-              list.push({ cluster: clu, p: r.p_adj_bonf, genes: r.genes });
-            }
-            cellEntries.set(key, list);
-          }
-        }
-      }
-
-      // Global max -log10(p) across singly-assigned cells — drives intensity.
-      let maxLogp = 0;
-      for (const entries of cellEntries.values()) {
-        if (entries.length !== 1) continue;
-        const lp = -Math.log10(Math.max(entries[0].p, 1e-300));
-        if (lp > maxLogp) maxLogp = lp;
-      }
-      if (!(maxLogp > 0)) maxLogp = 1;
-
-      const clusterIdx: Record<string, number> = {};
-      clusters.forEach((c, i) => { clusterIdx[c] = i; });
-
-      const N = clusters.length;
-      const BANDS = N + 1;              // N cluster bands + 1 overlap band
-      const OVERLAP_BAND = N;           // last band
-      const INTENSITY_FLOOR = 0.35;     // keep weak signals visible (echoes R's alpha 0.3–1)
-
-      const z: (number | null)[][] = [];
-      const hovertext: string[][] = [];
-      const customdata: (any | null)[][] = [];
-
-      for (let yi = 0; yi < allMotifs.length; yi++) {
-        const zRow: (number | null)[] = [];
-        const hRow: string[] = [];
-        const cdRow: (any | null)[] = [];
-        for (let xi = 0; xi < allMotifs.length; xi++) {
-          if (yi < xi) { zRow.push(null); hRow.push(''); cdRow.push(null); continue; }
-          const m1 = allMotifs[xi];
-          const m2 = allMotifs[yi];
-          const entries = cellEntries.get(`${m1}|${m2}`) || cellEntries.get(`${m2}|${m1}`);
-          if (!entries || entries.length === 0) {
-            zRow.push(null); hRow.push(''); cdRow.push(null); continue;
-          }
-          if (entries.length === 1) {
-            const e = entries[0];
-            const band = clusterIdx[e.cluster];
-            const logp = -Math.log10(Math.max(e.p, 1e-300));
-            const frac = INTENSITY_FLOOR + (1 - INTENSITY_FLOOR) * 0.95 * Math.min(1, logp / maxLogp);
-            zRow.push(band + frac);
-            hRow.push(
-              `<b>${e.cluster}</b> · ${m1} × ${m2}<br>` +
-              `-log10(p): ${logp.toFixed(2)}  ·  ${e.genes.length} genes`,
-            );
-            cdRow.push({
-              motif1: m1, motif2: m2, logp, pAdj: e.p, genes: e.genes, cluster: e.cluster,
-            });
-          } else {
-            // Overlap cell: uniform black, hover lists every contributing cluster.
-            zRow.push(OVERLAP_BAND + 0.5);
-            const lines = entries.map((e) => {
-              const lp = -Math.log10(Math.max(e.p, 1e-300));
-              const col = clusterColors[e.cluster] || '#475569';
-              return `<span style="color:${col}">■</span> <b>${e.cluster}</b> — -log10(p): ${lp.toFixed(2)}, ${e.genes.length} genes`;
-            });
-            hRow.push(`<b>Overlapped</b> · ${m1} × ${m2}<br>${lines.join('<br>')}`);
-            cdRow.push({
-              motif1: m1, motif2: m2,
-              logp: Math.max(...entries.map((e) => -Math.log10(Math.max(e.p, 1e-300)))),
-              pAdj: Math.min(...entries.map((e) => e.p)),
-              genes: Array.from(new Set(entries.flatMap((e) => e.genes))),
-              cluster: `Overlapped: ${entries.map((e) => e.cluster).join(', ')}`,
-              isOverlap: true,
-              overlapEntries: entries,
-            });
-          }
-        }
-        z.push(zRow); hovertext.push(hRow); customdata.push(cdRow);
-      }
-
-      // Multi-band colorscale: each cluster band = white→cluster_color,
-      // overlap band = solid black. Adjacent stops at the same normalized
-      // value create sharp band boundaries (no bleeding between clusters).
-      const stops: Array<[number, string]> = [];
-      for (let i = 0; i < N; i++) {
-        stops.push([i / BANDS, '#ffffff']);
-        stops.push([(i + 1) / BANDS, clusterColors[clusters[i]]]);
-      }
-      stops.push([OVERLAP_BAND / BANDS, '#000000']);
-      stops.push([1, '#000000']);
-
-      const legendItems = [
-        ...clusters.map((c) => ({ cluster: c, color: clusterColors[c] })),
-        { cluster: 'Overlapped', color: '#000000' },
-      ];
-
-      return {
-        x: allMotifs, y: allMotifs,
-        z, hovertext, customdata,
-        colorscale: stops,
-        zmin: 0, zmax: BANDS,
-        legendItems,
-        // Surface the intensity range so the JSX legend can show users the
-        // -log10(p.adj) span the cell shading covers.
-        intensityMax: maxLogp,
-        intensityFloor: INTENSITY_FLOOR,
-        mode: 'overlap' as const,
-      };
-    }
-
-    if (selectedCluster === 'All') {
-      // R: respective.plot = FALSE — every cluster gets a panel on the
-      // shared `allMotifs` axis. No exclusive-motif gating, so a cluster
-      // whose top motifs are all shared with others still renders.
-      const perCluster = clusters.map((clu) => {
-        const lookup = new Map<string, { p: number; genes: string[] }>();
-        for (const r of processed.filtered[clu] || []) {
-          if (allMotifs.includes(r.motif1) && allMotifs.includes(r.motif2)) {
-            lookup.set(`${r.motif1}|${r.motif2}`, { p: r.p_adj_bonf, genes: r.genes });
-          }
-        }
-        const { z, hovertext, customdata } = buildMatrices(allMotifs, lookup);
-        return {
-          cluster: clu,
-          z,
-          hovertext,
-          customdata,
-          color: clusterColors[clu],
-          pair: clusterPairMap[clu] || R_COLOR_PAIRS[0],
-        };
-      });
-
-      // Shared color limits across every panel — matches R's
-      // motif_pair_plot_homog.R where `value.min`/`value.max` are computed
-      // from rbind'd plot_data_list and reused as `limits` for every panel.
-      let zmin = Infinity;
-      let zmax = -Infinity;
-      for (const pc of perCluster) {
-        for (const row of pc.z) {
-          for (const v of row) {
-            if (v == null) continue;
-            if (v < zmin) zmin = v;
-            if (v > zmax) zmax = v;
-          }
-        }
-      }
-      if (!isFinite(zmin) || !isFinite(zmax)) {
-        zmin = 0;
-        zmax = 1;
-      } else if (zmin === zmax) {
-        // Single-value edge case — give Plotly a non-degenerate range so
-        // the cell renders at the dark end rather than mid-gradient.
-        zmax = zmin + 1;
-      }
-
-      return { x: allMotifs, y: allMotifs, perCluster, zmin, zmax, mode: 'all' as const };
-    }
-
-    // Single cluster
-    const clu = selectedCluster;
-    const cluMotifs = [...new Set([...(motifsMap[clu] || [])])].sort();
-    if (cluMotifs.length === 0) return null;
-    const lookup = new Map<string, { p: number; genes: string[] }>();
-    for (const r of processed.filtered[clu] || []) {
-      lookup.set(`${r.motif1}|${r.motif2}`, { p: r.p_adj_bonf, genes: r.genes });
-    }
-    const { z, hovertext, customdata } = buildMatrices(cluMotifs, lookup);
-    return {
-      x: cluMotifs,
-      y: cluMotifs,
-      z,
-      hovertext,
-      customdata,
-      mode: 'single' as const,
-      color: clusterColors[clu],
-      pair: clusterPairMap[clu] || R_COLOR_PAIRS[0],
-      clusterName: clu,
-    };
-  }, [processed, selectedCluster, clusters, clusterColorMap, clusterPairMap]);
+  const heatmap = useMemo(
+    () => processed && buildHeatmap(processed.filtered, processed.motifs, selectedCluster),
+    [processed, selectedCluster],
+  );
+  const panelFills = useMemo(() => heatmap?.panels.map((_, i) => fills(heatmap, i, theme)) ?? [], [heatmap, theme]);
 
   // Motifs tab: per-cluster list + which motifs are exclusive to each cluster.
   const motifsByCluster = useMemo(() => {
@@ -776,205 +351,9 @@ function VisualizePageContent() {
   };
   const sortIcon = (col: string) => (sortCol === col ? (sortAsc ? ' ▲' : ' ▼') : '');
 
-  const downloadHeatmap = useCallback(async () => {
-    // plotRefs entries are now { gd, title, color } — older path stored the
-    // raw graph div directly, so fall back when an entry is a plain DOM node.
-    const entries = Array.from(plotRefs.current.entries())
-      .map(([k, v]) => {
-        const gd = v && v.gd ? v.gd : v;
-        const title: string | undefined = v && v.gd ? v.title : undefined;
-        const color: string | undefined = v && v.gd ? v.color : undefined;
-        return [k, { gd, title, color }] as const;
-      })
-      .filter(([, v]) => v.gd && document.body.contains(v.gd) && v.gd.data && v.gd.layout);
-    if (entries.length === 0) return;
-    const Plotly: any = (await import('plotly.js/dist/plotly' as any)).default ?? (window as any).Plotly;
-    if (!Plotly?.toImage || !Plotly?.newPlot) {
-      alert(t('viz.alert.plot_not_ready'));
-      return;
-    }
-    const base = fileName.replace(/\.(txt|tsv)$/i, '') || 'pmet';
-    const SCALE = 2; // device-pixel multiplier for the final PNG
-
-    // Render each heatmap into a hidden div with a layout sized to the
-    // motif count, so axis labels stay legible at any scale.
-    const renderTile = async (gd: any, tileTitle?: string, tileColor?: string): Promise<{ img: HTMLImageElement; w: number; h: number }> => {
-      const srcData = gd.data || [];
-      const xLabels: string[] = (srcData[0]?.x as string[]) || [];
-      const yLabels: string[] = (srcData[0]?.y as string[]) || [];
-      const n = Math.max(xLabels.length, yLabels.length, 1);
-      const s = computeHeatmapSizing(n, [...xLabels, ...yLabels], { forDownload: true });
-      const { labelFontSize, titleFontSize, cbFontSize, margin, width: w, height: h } = s;
-
-      const data = JSON.parse(JSON.stringify(srcData));
-      if (data[0]) {
-        data[0].colorbar = {
-          ...(data[0].colorbar || {}),
-          title: {
-            text: '-log10(p.adj)',
-            side: 'right',
-            font: { size: cbFontSize },
-          },
-          orientation: 'h',
-          x: 0.5,
-          xanchor: 'center',
-          y: 1.04,
-          yanchor: 'bottom',
-          len: 0.45,
-          thickness: Math.max(10, labelFontSize * 0.7),
-          tickfont: { size: cbFontSize - 1 },
-        };
-      }
-
-      const baseLayout = gd.layout || {};
-      // On-screen renders the panel title in JSX (so it can wrap on narrow
-      // panels). For the PNG we re-attach it as a Plotly annotation so the
-      // image is self-contained.
-      const baseAnnotations = (baseLayout.annotations || []).map((a: any) => ({
-        ...a,
-        font: { ...(a.font || {}), size: titleFontSize },
-        y: 1.12,
-      }));
-      const titleAnnotation = tileTitle
-        ? [{
-            text: `<b>${tileTitle}</b>`,
-            font: { size: titleFontSize, color: tileColor || '#334155' },
-            xref: 'paper' as const,
-            yref: 'paper' as const,
-            x: 0,
-            y: 1.14,
-            xanchor: 'left' as const,
-            yanchor: 'bottom' as const,
-            showarrow: false,
-          }]
-        : [];
-      const annotations = [...baseAnnotations, ...titleAnnotation];
-
-      const layout = {
-        ...baseLayout,
-        width: w,
-        height: h,
-        margin,
-        annotations,
-        xaxis: {
-          ...(baseLayout.xaxis || {}),
-          showticklabels: true,
-          ticks: 'outside',
-          tickangle: 90,
-          tickfont: { size: labelFontSize },
-          side: 'bottom',
-          automargin: false,
-          constrain: 'domain',
-        },
-        yaxis: {
-          ...(baseLayout.yaxis || {}),
-          showticklabels: true,
-          ticks: 'outside',
-          tickfont: { size: labelFontSize },
-          autorange: 'reversed',
-          scaleanchor: 'x',
-          scaleratio: 1,
-          automargin: false,
-          constrain: 'domain',
-        },
-      };
-
-      const hidden = document.createElement('div');
-      hidden.style.position = 'fixed';
-      hidden.style.left = '-100000px';
-      hidden.style.top = '0';
-      hidden.style.width = `${w}px`;
-      hidden.style.height = `${h}px`;
-      hidden.style.pointerEvents = 'none';
-      document.body.appendChild(hidden);
-
-      try {
-        await Plotly.newPlot(hidden, data, layout, { displayModeBar: false, staticPlot: true });
-        const url: string = await Plotly.toImage(hidden, {
-          format: 'png',
-          width: w,
-          height: h,
-          scale: SCALE,
-        });
-        const img = new Image();
-        await new Promise<void>((resolve, reject) => {
-          img.onload = () => resolve();
-          img.onerror = () => reject(new Error('image load failed'));
-          img.src = url;
-        });
-        return { img, w: w * SCALE, h: h * SCALE };
-      } finally {
-        try {
-          Plotly.purge(hidden);
-        } catch {
-          /* ignore */
-        }
-        if (hidden.parentNode) hidden.parentNode.removeChild(hidden);
-      }
-    };
-
-    const tiles = await Promise.all(
-      entries.map(([, v]) => renderTile(v.gd, v.title, v.color))
-    );
-
-    // Single heatmap — download the rendered tile directly
-    if (tiles.length === 1) {
-      const { img } = tiles[0];
-      const a = document.createElement('a');
-      a.href = img.src;
-      a.download = `${base}_heatmap.png`;
-      a.click();
-      return;
-    }
-
-    // Multiple heatmaps — composite into a grid on one canvas
-    const n = tiles.length;
-    const cols = n <= 3 ? n : Math.ceil(Math.sqrt(n));
-    const rows = Math.ceil(n / cols);
-    const tileW = Math.max(...tiles.map((t) => t.w));
-    const tileH = Math.max(...tiles.map((t) => t.h));
-    const gap = Math.round(24 * SCALE);
-    const outerPad = Math.round(40 * SCALE);
-    const headerH = Math.round(80 * SCALE);
-
-    const canvasW = outerPad * 2 + cols * tileW + (cols - 1) * gap;
-    const canvasH = outerPad * 2 + headerH + rows * tileH + (rows - 1) * gap;
-    const canvas = document.createElement('canvas');
-    canvas.width = canvasW;
-    canvas.height = canvasH;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(0, 0, canvasW, canvasH);
-
-    ctx.fillStyle = '#0f172a';
-    ctx.font = `bold ${Math.round(28 * SCALE)}px system-ui, -apple-system, sans-serif`;
-    ctx.textBaseline = 'top';
-    ctx.fillText('PMET Motif-Pair Enrichment Heatmaps', outerPad, outerPad);
-    ctx.fillStyle = '#64748b';
-    ctx.font = `${Math.round(16 * SCALE)}px system-ui, -apple-system, sans-serif`;
-    ctx.fillText(fileName || 'results', outerPad, outerPad + Math.round(36 * SCALE));
-
-    tiles.forEach(({ img, w, h }, i) => {
-      const r = Math.floor(i / cols);
-      const c = i % cols;
-      // Center each tile within its cell when sizes vary slightly
-      const x = outerPad + c * (tileW + gap) + Math.round((tileW - w) / 2);
-      const y = outerPad + headerH + r * (tileH + gap) + Math.round((tileH - h) / 2);
-      ctx.drawImage(img, x, y, w, h);
-    });
-
-    canvas.toBlob((blob) => {
-      if (!blob) return;
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `${base}_heatmaps.png`;
-      a.click();
-      URL.revokeObjectURL(url);
-    }, 'image/png');
-  }, [fileName, t]);
+  const downloadHeatmap = () => {
+    if (heatmap) savePng(heatmap, fileName, `${fileName.replace(/\.(txt|tsv)$/i, '') || 'pmet'}_heatmap.png`);
+  };
 
   const downloadTsv = useCallback(() => {
     if (tableData.length === 0) return;
@@ -1001,794 +380,380 @@ function VisualizePageContent() {
   // shell with no id (the SSR snapshot has no access to query params).
   const stillLoadingTask = !!taskParam && allResults.length === 0 && !error;
   if (!mounted || stillLoadingTask) {
-    const subtitle = t('viz.loading.subtitle');
-    const [subPrefix, subSuffix] = mounted && taskParam ? subtitle.split('{id}') : ['', ''];
+    const [before, after] = t('viz.loading.subtitle').split('{id}');
     return (
-      <div className="max-w-5xl mx-auto py-8">
-        <h1 className="text-2xl font-bold mb-2">{t('viz.title')}</h1>
-        <p className="text-slate-600 mb-8">{t('viz.intro')}</p>
-
-        <div className="card flex items-center gap-4">
-          <svg
-            className="h-6 w-6 shrink-0 animate-spin text-primary-700"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-          >
-            <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
-            <path
-              d="M22 12a10 10 0 0 1-10 10"
-              stroke="currentColor"
-              strokeWidth="3"
-              strokeLinecap="round"
-            />
-          </svg>
-          <div>
-            <p className="font-semibold text-slate-900">{t('viz.loading.title')}</p>
-            {mounted && taskParam ? (
-              <p className="mt-0.5 text-sm text-slate-600">
-                {subPrefix}
-                <span className="mono font-medium text-slate-800">{taskParam}</span>
-                {subSuffix}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      </div>
+      <StartView title={t('viz.title')} intro={t('viz.intro')}>
+        <Loading>
+          {mounted && taskParam && (
+            <p className="mt-1 text-sm text-slate-600">
+              {before}
+              <span className="mono font-medium text-slate-800">{taskParam}</span>
+              {after}
+            </p>
+          )}
+        </Loading>
+      </StartView>
     );
   }
 
   // Upload view
   if (allResults.length === 0) {
     return (
-      <div className="max-w-5xl mx-auto py-8">
-        <h1 className="text-2xl font-bold mb-2">{t('viz.title')}</h1>
-        <p className="text-slate-600 mb-8">{t('viz.intro')}</p>
-
-        <div className="card">
-          <h3 className="font-semibold mb-1 text-red-600">{t('viz.choose.heading')}</h3>
-          <div
-            className={`border-2 border-dashed rounded-lg p-10 text-center transition-colors ${
-              dragOver ? 'border-teal-400 bg-teal-50' : 'border-slate-300 hover:border-slate-400'
-            }`}
-            onDragOver={(e) => {
-              e.preventDefault();
-              setDragOver(true);
-            }}
-            onDragLeave={() => setDragOver(false)}
-            onDrop={onDrop}
-          >
-            <div className="space-y-3">
-              <div className="text-4xl">&#128202;</div>
-              <p className="text-slate-600">
-                {t('viz.dnd.before')}{' '}
-                <label className="text-teal-700 hover:text-teal-800 underline cursor-pointer">
-                  {t('viz.dnd.browse')}
-                  <input
-                    type="file"
-                    className="hidden"
-                    accept=".txt,.tsv"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) handleFile(f);
-                    }}
-                  />
-                </label>
-              </p>
-              <p className="text-xs text-slate-400">{t('viz.dnd.accepts')}</p>
-            </div>
-          </div>
-
-          <button onClick={loadExample} className="mt-3 text-sm text-teal-700 hover:text-teal-800 underline">
-            {t('viz.example')}
-          </button>
-
-          {error && <div className="mt-4 text-sm text-red-600 bg-red-50 rounded p-3">{error}</div>}
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="flex gap-6">
-      {/* Sidebar */}
-      <div className="w-80 shrink-0 space-y-5">
-        <div className="card">
-          <h3 className="font-semibold text-sm mb-3">{t('viz.side.file')}</h3>
-          <p className="text-sm text-slate-700 truncate" title={fileName}>
-            {fileName}
-          </p>
-          <p className="text-xs text-slate-400">{allResults.length.toLocaleString()} {t('viz.side.rows')}</p>
-          <div className="mt-3 flex gap-3">
-            <button
-              className="text-xs text-slate-500 hover:text-slate-700 underline"
-              onClick={() => {
-                setAllResults([]);
-                setFileName('');
-              }}
-            >
-              {t('viz.side.upload_another')}
-            </button>
-            <button onClick={loadExample} className="text-xs text-teal-700 hover:text-teal-800 underline">
+      <StartView title={t('viz.title')} intro={t('viz.intro')}>
+        <div
+          className={`rounded-xl border border-dashed px-6 py-14 transition-colors ${
+            dragOver ? 'border-primary-700 bg-primary-50' : 'border-slate-400 bg-surface'
+          }`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            setDragOver(true);
+          }}
+          onDragLeave={() => setDragOver(false)}
+          onDrop={onDrop}
+        >
+          <p className="text-lg font-medium text-slate-900">{t('viz.dnd.drop')}</p>
+          <p className="mt-1.5 text-sm text-slate-600">{t('viz.dnd.accepts')}</p>
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <label className="btn-primary cursor-pointer focus-within:ring-2 focus-within:ring-primary-700 focus-within:ring-offset-2 focus-within:ring-offset-canvas">
+              {t('viz.dnd.browse')}
+              <input
+                type="file"
+                className="sr-only"
+                accept=".txt,.tsv"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) handleFile(f);
+                }}
+              />
+            </label>
+            <button type="button" onClick={loadExample} className="btn-secondary">
               {t('viz.example')}
             </button>
           </div>
         </div>
+        {error && <p role="alert" className="mt-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+      </StartView>
+    );
+  }
 
-        <div className="card space-y-4">
-          {/* Help accordion — collapsible explanation of what the
-              controls below do, including the motif-selection
-              algorithm (sum-of -log10(p_adj) score per motif, with
-              cross-cluster harmonisation) and the unique-pair
-              toggle's semantics. Closed by default; one-time
-              orientation rather than something users want to read
-              every visit. */}
-          <details className="-mx-2 -mt-1 rounded-md bg-slate-50 px-3 py-2 text-xs text-slate-700">
-            <summary className="cursor-pointer select-none font-semibold text-slate-800">
-              {t('viz.help.title')}
-            </summary>
-            <div className="mt-2 space-y-2.5 leading-relaxed">
-              <p>
-                <span className="font-semibold text-teal-700">
-                  {t('viz.filter.maxMotifs')}
-                </span>{' '}
-                — {t('viz.help.maxMotifs')}
-              </p>
-              <p>
-                <span className="font-semibold text-teal-700">
-                  {t('viz.filter.padj')}
-                </span>{' '}
-                — {t('viz.help.padj')}
-              </p>
-              <p>
-                <span className="font-semibold text-teal-700">
-                  {t('viz.filter.unique')}
-                </span>{' '}
-                — {t('viz.help.unique')}
-              </p>
-              <p className="rounded bg-amber-50 px-2 py-1.5 text-amber-900">
-                <span className="font-semibold">{t('viz.help.algo.label')}</span>{' '}
-                {t('viz.help.algo.body')}
-              </p>
-            </div>
-          </details>
+  // Any change of the filters closes the pair that was open.
+  const refilter = (change: () => void) => {
+    change();
+    setTablePage(0);
+    setClickedCell(null);
+  };
+  const open = clickedCell?.entries[modalTabIdx];
+  const isOpen = (r: MotifResult) =>
+    open?.cluster === r.cluster && [r.motif1, r.motif2].every((m) => m === clickedCell?.motif1 || m === clickedCell?.motif2);
+  const openRow = (r: MotifResult) => {
+    setModalTabIdx(0);
+    setClickedCell({ motif1: r.motif1, motif2: r.motif2, entries: [{ cluster: r.cluster, pAdj: r.p_adj_bonf, genes: r.genes }] });
+  };
 
-          <div>
-            <label className="block text-sm font-semibold mb-1">{t('viz.filter.unique')}</label>
-            <select
-              className="w-full border rounded px-3 py-1.5 text-sm"
-              value={uniquePairs ? 'TRUE' : 'FALSE'}
-              onChange={(e) => {
-                setUniquePairs(e.target.value === 'TRUE');
-                setTablePage(0);
-              }}
-            >
-              <option value="TRUE">TRUE</option>
-              <option value="FALSE">FALSE</option>
-            </select>
-          </div>
+  // The cell under the pointer is marked in every panel, so clusters can be compared.
+  const openAt = clickedCell && heatmap && [clickedCell.motif1, clickedCell.motif2].map((m) => heatmap.motifs.indexOf(m));
+  const marked: Cell | null = hovered ?? (openAt && { row: Math.max(...openAt), col: Math.min(...openAt) });
+  const hoveredEntries = hovered ? heatmap?.panels.flatMap((panel) => panel.cells[cellIndex(hovered.row, hovered.col)] ?? []) : [];
 
-          <div>
-            <label className="block text-sm font-semibold mb-1">{t('viz.filter.cluster')}</label>
-            <select
-              className="w-full border rounded px-3 py-1.5 text-sm"
-              value={selectedCluster}
-              onChange={(e) => {
-                setSelectedCluster(e.target.value);
-                setTablePage(0);
-              }}
-            >
-              {clusterOptions.map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
+  const motifCount = new Set(motifsByCluster?.flatMap((c) => c.all)).size;
+  const tabs = [
+    { id: 'heatmap', label: t('viz.tabs.heatmap'), download: downloadHeatmap, button: t('viz.heat.download.button') },
+    { id: 'data', label: `${t('viz.tabs.data')} (${tableData.length.toLocaleString()})`, download: downloadTsv, button: t('viz.data.download') },
+    { id: 'motifs', label: `Motif (${motifCount})`, download: downloadMotifsTsv, button: t('viz.motifs.download') },
+  ] as const;
+  const activeTab = tabs.find(({ id }) => id === tab)!;
 
-          <div>
-            <label className="block text-sm font-semibold mb-1">{t('viz.filter.maxMotifs')}</label>
-            <input
-              type="number"
-              className="w-full border rounded px-3 py-1.5 text-sm"
-              value={maxMotifs}
-              min={3}
-              step={1}
-              onChange={(e) => {
-                const v = parseInt(e.target.value);
-                if (v >= 3) {
-                  setMaxMotifs(v);
-                  setTablePage(0);
-                }
-              }}
-            />
-          </div>
+  const startDrag = (down: React.PointerEvent<HTMLElement>) => {
+    if ((down.target as Element).closest('button')) return;
+    const handle = down.currentTarget;
+    const box = handle.parentElement!.getBoundingClientRect();
+    const within = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+    handle.setPointerCapture(down.pointerId);
+    handle.onpointermove = (move) =>
+      setDragged({
+        x: dragged.x + within(move.clientX - down.clientX, 8 - box.left, window.innerWidth - 8 - box.right),
+        // Below the navigation bar, with at least the title in view.
+        y: dragged.y + within(move.clientY - down.clientY, 72 - box.top, window.innerHeight - 60 - box.top),
+      });
+    handle.onlostpointercapture = () => {
+      handle.onpointermove = null;
+    };
+  };
 
-          <div>
-            <label className="block text-sm font-semibold mb-1">{t('viz.filter.padj')}</label>
-            <input
-              type="number"
-              className="w-full border rounded px-3 py-1.5 text-sm"
-              value={pAdj}
-              min={0}
-              max={1}
-              step={0.001}
-              onChange={(e) => {
-                const v = parseFloat(e.target.value);
-                if (v > 0 && v <= 1) {
-                  setPAdj(v);
-                  setTablePage(0);
-                }
-              }}
-            />
-            {pAdjWarning && <p className="text-xs text-red-500 mt-1">{pAdjWarning}</p>}
-          </div>
-        </div>
-      </div>
+  const numberField = 'input-field w-20 px-2.5 py-1.5';
 
-      {/* Main content with tabs */}
-      <div className="flex-1 min-w-0" ref={contentRef}>
-        {/* Tabs */}
-        <div className="border-b mb-4 flex gap-0">
-          {(
-            [
-              ['heatmap', t('viz.tabs.heatmap')],
-              ['motifs', t('viz.tabs.motifs')],
-              ['data', t('viz.tabs.data')],
-            ] as [ActiveTab, string][]
-          ).map(([key, label]) => (
+  return (
+    <div>
+      <header className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+        <div className="min-w-0">
+          <h1 className="mono break-all text-lg font-semibold">{fileName}</h1>
+          <p className="mt-1 flex flex-wrap gap-x-4 text-xs text-slate-600">
+            {allResults.length.toLocaleString()} {t('viz.side.rows')}
             <button
-              key={key}
-              onClick={() => setActiveTab(key)}
-              className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-                activeTab === key ? 'border-teal-600 text-teal-700' : 'border-transparent text-slate-500 hover:text-slate-700'
+              type="button"
+              className="underline underline-offset-4 hover:text-slate-900"
+              onClick={() => {
+                setAllResults([]);
+                setFileName('');
+                setClickedCell(null);
+              }}
+            >
+              {t('viz.side.upload_another')}
+            </button>
+          </p>
+        </div>
+        <button type="button" onClick={activeTab.download} disabled={tableData.length === 0} className="btn-primary px-4 py-2">
+          {activeTab.button}
+        </button>
+      </header>
+
+      <div className="mt-5 flex flex-wrap items-center gap-x-7 gap-y-3 rounded-lg border border-hairline bg-surface px-4 py-3 text-sm">
+        <div className="flex flex-wrap gap-1" role="group" aria-label={t('viz.filter.cluster')}>
+          {clusterOptions.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-pressed={selectedCluster === c}
+              onClick={() => refilter(() => setSelectedCluster(c))}
+              className={`rounded px-3 py-1.5 font-medium transition-colors ${
+                selectedCluster === c ? 'bg-primary-700 text-on-primary' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              {label}
+              {c === 'All' ? t('viz.cluster.all') : c === 'Overlap' ? t('viz.cluster.overlap') : c}
             </button>
           ))}
         </div>
-
-        <div key={activeTab} className="tab-panel">
-        {/* Heat map tab */}
-        {activeTab === 'heatmap' &&
-          (() => {
-            if (!heatmapData || pAdjWarning) {
-              return <div className="text-center py-12 text-slate-500">{pAdjWarning || t('viz.empty.filtered')}</div>;
+        <label className="flex items-center gap-2 whitespace-nowrap text-slate-600">
+          {t('viz.filter.padj')}
+          {/* Not controlled: a value is applied once it is valid, so half-typed ones are kept. */}
+          <input
+            type="number"
+            className={numberField}
+            defaultValue={pAdj}
+            min={0}
+            max={1}
+            step="any"
+            onChange={(e) => {
+              const v = parseFloat(e.target.value);
+              if (v > 0 && v <= 1) refilter(() => setPAdj(v));
+            }}
+          />
+        </label>
+        <label className="flex items-center gap-2 whitespace-nowrap text-slate-600">
+          {t('viz.filter.maxMotifs')}
+          <input
+            type="number"
+            className={numberField}
+            defaultValue={maxMotifs}
+            min={3}
+            onChange={(e) => {
+              const v = parseInt(e.target.value);
+              if (v >= 3) refilter(() => setMaxMotifs(v));
+            }}
+          />
+        </label>
+        <label className="flex items-center gap-2 whitespace-nowrap text-slate-600">
+          <input
+            type="checkbox"
+            className="h-4 w-4 accent-[rgb(var(--primary-700))]"
+            checked={uniquePairs}
+            onChange={(e) =>
+              refilter(() => {
+                setUniquePairs(e.target.checked);
+                // Overlap is only offered for unique pairs.
+                if (!e.target.checked && selectedCluster === 'Overlap') setSelectedCluster('All');
+              })
             }
-
-            const axisBase = {
-              constrain: 'domain' as const,
-              zeroline: false,
-              showline: false,
-              showgrid: false,
-            };
-
-            const hoverlabelCfg = {
-              bgcolor: 'rgba(255,255,255,0.82)',
-              bordercolor: 'rgba(15,23,42,0.35)',
-              font: { size: 11, color: '#1e293b', family: 'system-ui, sans-serif' },
-              align: 'left' as const,
-              namelength: -1,
-            };
-
-            const renderHeatmap = (
-              plotKey: string,
-              z: any,
-              x: string[],
-              y: string[],
-              hovertext: any,
-              customdata: any,
-              colorscale: any,
-              title?: string,
-              color?: string,
-              availWidth?: number,
-              zmin?: number,
-              zmax?: number
-            ) => {
-              const n = Math.max(x.length, y.length, 1);
-              const s = computeHeatmapSizing(n, [...x, ...y], {
-                forDownload: false,
-                hideAxes: !showAxes,
-                availWidth,
-              });
-
-              const axisStyle = showAxes
-                ? {
-                    xaxis: { ...axisBase, tickangle: 90, tickfont: { size: s.labelFontSize }, side: 'bottom' as const, ticks: 'outside' as const },
-                    yaxis: {
-                      ...axisBase,
-                      tickfont: { size: s.labelFontSize },
-                      autorange: 'reversed' as const,
-                      scaleanchor: 'x' as const,
-                      scaleratio: 1,
-                      ticks: 'outside' as const,
-                    },
-                  }
-                : {
-                    xaxis: { ...axisBase, showticklabels: false, ticks: '' as const },
-                    yaxis: { ...axisBase, showticklabels: false, autorange: 'reversed' as const, scaleanchor: 'x' as const, scaleratio: 1, ticks: '' as const },
-                  };
-
-              // Vertical colorbar on the right — fixed position relative to
-              // the plot area, decoupled from the panel title (which lives
-              // outside the Plotly canvas as a JSX node).
-              const colorbarCfg = {
-                title: { text: '-log10(p.adj)', side: 'right' as const, font: { size: s.cbFontSize + 1 } },
-                orientation: 'v' as const,
-                x: 1.02,
-                xanchor: 'left' as const,
-                y: 0.5,
-                yanchor: 'middle' as const,
-                len: 1.0,
-                thickness: s.cbThickness,
-                tickfont: { size: Math.max(8, s.cbFontSize) },
-                outlinewidth: 0,
-              };
-
-              return (
-                <div style={{ width: s.width }}>
-                  {title && (
-                    <div
-                      style={{
-                        fontSize: `${s.titleFontSize}px`,
-                        fontWeight: 600,
-                        color: color || '#334155',
-                        padding: '6px 4px 4px',
-                        textAlign: 'left',
-                        wordBreak: 'break-word',
-                        lineHeight: 1.25,
-                      }}
-                    >
-                      {title}
-                    </div>
-                  )}
-                  <div style={{ width: s.width, height: s.height }}>
-                    <Plot
-                      data={[
-                        {
-                          z,
-                          x,
-                          y,
-                          type: 'heatmap' as const,
-                          colorscale,
-                          hovertext,
-                          customdata,
-                          hoverinfo: 'text',
-                          hoverlabel: hoverlabelCfg,
-                          showscale: true,
-                          colorbar: colorbarCfg,
-                          // Apply shared limits when given (R parity: every
-                          // per-cluster panel uses the global value range).
-                          ...(zmin !== undefined && zmax !== undefined
-                            ? { zmin, zmax, zauto: false }
-                            : {}),
-                        } as any,
-                      ]}
-                      layout={{
-                        autosize: true,
-                        ...axisStyle,
-                        margin: s.margin,
-                        shapes: [
-                          {
-                            type: 'line',
-                            x0: -0.5,
-                            y0: -0.5,
-                            x1: n - 0.5,
-                            y1: n - 0.5,
-                            xref: 'x',
-                            yref: 'y',
-                            line: { color: 'rgba(0,0,0,0.12)', width: 1, dash: 'dot' },
-                          },
-                        ],
-                      }}
-                      config={{ responsive: true, displayModeBar: false }}
-                      onInitialized={(_fig, gd) => {
-                        plotRefs.current.set(plotKey, { gd, title, color });
-                      }}
-                      onUpdate={(_fig, gd) => {
-                        plotRefs.current.set(plotKey, { gd, title, color });
-                      }}
-                      onClick={(evt: any) => {
-                        const pt = evt?.points?.[0];
-                        const cd = pt?.customdata;
-                        if (!cd) return;
-                        setClickedCell({
-                          cluster: cd.cluster || title || undefined,
-                          motif1: cd.motif1,
-                          motif2: cd.motif2,
-                          logp: cd.logp,
-                          pAdj: cd.pAdj,
-                          genes: cd.genes,
-                          cellColor: color || '#0f766e',
-                        });
-                      }}
-                      style={{ width: '100%', height: '100%' }}
-                    />
-                  </div>
-                </div>
-              );
-            };
-
-            const renderOverlapHeatmap = (plotKey: string, data: any, availWidth?: number) => {
-              const { x, y, z, hovertext, customdata, colorscale, zmin, zmax, legendItems, intensityMax, intensityFloor } = data;
-              const n = Math.max(x.length, y.length, 1);
-              const s = computeHeatmapSizing(n, [...x, ...y], {
-                forDownload: false,
-                hideAxes: !showAxes,
-                availWidth,
-              });
-
-              const axisStyle = showAxes
-                ? {
-                    xaxis: { ...axisBase, tickangle: 90, tickfont: { size: s.labelFontSize }, side: 'bottom' as const, ticks: 'outside' as const },
-                    yaxis: { ...axisBase, tickfont: { size: s.labelFontSize }, autorange: 'reversed' as const, scaleanchor: 'x' as const, scaleratio: 1, ticks: 'outside' as const },
-                  }
-                : {
-                    xaxis: { ...axisBase, showticklabels: false, ticks: '' as const },
-                    yaxis: { ...axisBase, showticklabels: false, autorange: 'reversed' as const, scaleanchor: 'x' as const, scaleratio: 1, ticks: '' as const },
-                  };
-
-              // Cluster legend (JSX) — wraps naturally on narrow panels and
-              // never collides with the plot. The "Overlapped" black swatch
-              // signals cells contributed by 2+ clusters.
-              const legendNode = (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '4px 12px',
-                    padding: '6px 4px 4px',
-                    fontSize: `${s.labelFontSize + 1}px`,
-                    color: '#334155',
-                    lineHeight: 1.3,
-                  }}
-                >
-                  {legendItems.map((l: any) => (
-                    <span key={l.cluster} style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-                      <span
-                        style={{
-                          display: 'inline-block',
-                          width: '12px',
-                          height: '12px',
-                          background: l.color,
-                          border: l.color === '#000000' ? 'none' : '1px solid rgba(0,0,0,0.1)',
-                        }}
-                      />
-                      <span>{l.cluster}</span>
-                    </span>
-                  ))}
-                </div>
-              );
-
-              // Intensity scale — alpha-equivalent of R's scale_alpha(c(0.3, 1)):
-              // weak signal at the floor, strong signal at the cluster's full
-              // colour. Render as a CSS gradient using a representative cluster
-              // colour so users can read the -log10(p.adj) range every cell
-              // shade is mapped against (this is the "min/max" legend that
-              // was previously missing for overlap mode).
-              const sampleColor = legendItems.find((l: any) => l.color !== '#000000')?.color || '#334155';
-              const floorPct = Math.round((intensityFloor || 0.35) * 100);
-              const intensityNode = (
-                <div style={{ padding: '0 4px 6px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: `${s.labelFontSize}px`, color: '#475569' }}>
-                  <span style={{ whiteSpace: 'nowrap' }}>-log10(p.adj)</span>
-                  <div
-                    style={{
-                      flex: '0 1 160px',
-                      height: '10px',
-                      borderRadius: '2px',
-                      background: `linear-gradient(to right, ${sampleColor}${Math.round(floorPct * 2.55).toString(16).padStart(2, '0')}, ${sampleColor})`,
-                      border: '1px solid rgba(0,0,0,0.1)',
-                    }}
-                  />
-                  <span style={{ whiteSpace: 'nowrap', fontVariantNumeric: 'tabular-nums' }}>
-                    0 — {Number(intensityMax || 0).toFixed(2)}
-                  </span>
-                </div>
-              );
-
-              return (
-                <div style={{ width: s.width }}>
-                  {legendNode}
-                  {intensityNode}
-                  <div style={{ width: s.width, height: s.height }}>
-                    <Plot
-                      data={[
-                        {
-                          z, x, y,
-                          type: 'heatmap' as const,
-                          colorscale,
-                          zmin, zmax,
-                          zauto: false,
-                          hovertext,
-                          customdata,
-                          hoverinfo: 'text',
-                          hoverlabel: hoverlabelCfg,
-                          showscale: false,
-                        } as any,
-                      ]}
-                      layout={{
-                        autosize: true,
-                        ...axisStyle,
-                        margin: s.margin,
-                        shapes: [
-                          {
-                            type: 'line',
-                            x0: -0.5, y0: -0.5, x1: n - 0.5, y1: n - 0.5,
-                            xref: 'x', yref: 'y',
-                            line: { color: 'rgba(0,0,0,0.12)', width: 1, dash: 'dot' },
-                          },
-                        ],
-                      }}
-                      config={{ responsive: true, displayModeBar: false }}
-                      onInitialized={(_fig, gd) => { plotRefs.current.set(plotKey, { gd, title: undefined, color: undefined }); }}
-                      onUpdate={(_fig, gd) => { plotRefs.current.set(plotKey, { gd, title: undefined, color: undefined }); }}
-                      onClick={(evt: any) => {
-                        const pt = evt?.points?.[0];
-                        const cd = pt?.customdata;
-                        if (!cd) return;
-                        const accent = cd.isOverlap
-                          ? '#000000'
-                          : (clusterColorMap[cd.cluster] || '#334155');
-                        const overlapEntries = cd.isOverlap && Array.isArray(cd.overlapEntries)
-                          ? cd.overlapEntries.map((e: any) => ({
-                              cluster: e.cluster,
-                              color: clusterColorMap[e.cluster] || '#334155',
-                              logp: -Math.log10(Math.max(e.p, 1e-300)),
-                              pAdj: e.p,
-                              genes: e.genes,
-                            }))
-                          : undefined;
-                        setModalTabIdx(0);
-                        setClickedCell({
-                          cluster: cd.cluster,
-                          motif1: cd.motif1,
-                          motif2: cd.motif2,
-                          logp: cd.logp,
-                          pAdj: cd.pAdj,
-                          genes: cd.genes,
-                          cellColor: accent,
-                          overlapEntries,
-                        });
-                      }}
-                      style={{ width: '100%', height: '100%' }}
-                    />
-                  </div>
-                </div>
-              );
-            };
-
-            const isMulti = heatmapData.mode === 'all' && 'perCluster' in heatmapData;
-            const isOverlap = heatmapData.mode === 'overlap';
-
-            return (
-              <div>
-                {/* Toolbar */}
-                <div className="flex items-center justify-end gap-2 mb-2">
-                  <button
-                    onClick={() => setShowAxes(!showAxes)}
-                    className={`px-3 py-1 text-xs rounded border transition-colors ${
-                      showAxes ? 'bg-white text-slate-600 border-slate-300 hover:bg-slate-50' : 'bg-teal-50 text-teal-700 border-teal-300 hover:bg-teal-100'
-                    }`}
-                    title={showAxes ? t('viz.heat.axes.hide.tip') : t('viz.heat.axes.show.tip')}
-                  >
-                    {showAxes ? t('viz.heat.axes.hide.label') : t('viz.heat.axes.show.label')}
-                  </button>
-                  <button
-                    onClick={downloadHeatmap}
-                    className="px-3 py-1 text-xs rounded border border-teal-600 bg-teal-600 text-white hover:bg-teal-700"
-                    title={t('viz.heat.download.tip')}
-                  >
-                    {t('viz.heat.download.button')}
-                  </button>
-                </div>
-
-                {(() => {
-                  if (isOverlap) {
-                    return (
-                      <div className="flex justify-center">
-                        {renderOverlapHeatmap('main', heatmapData, contentWidth || undefined)}
-                      </div>
-                    );
-                  }
-                  if (!isMulti) {
-                    // Single-cluster panel: light → dark gradient from R's
-                    // per-cluster pair (motif_pair_plot_homog.R).
-                    const pair = (heatmapData as any).pair as [string, string] | undefined;
-                    const colorscale = pair
-                      ? [[0, pair[0]], [1, pair[1]]]
-                      : [[0, '#ffffff'], [1, (heatmapData as any).color || '#0f766e']];
-                    return (
-                      <div className="flex justify-center">
-                        {renderHeatmap(
-                          'main',
-                          (heatmapData as any).z,
-                          heatmapData.x!,
-                          heatmapData.y!,
-                          (heatmapData as any).hovertext,
-                          (heatmapData as any).customdata,
-                          colorscale,
-                          heatmapData.mode === 'single' ? (heatmapData as any).clusterName : undefined,
-                          heatmapData.mode === 'single' ? (heatmapData as any).color : undefined
-                        )}
-                      </div>
-                    );
-                  }
-                  // Adaptive cols: pick the largest cols in [1..3] whose resulting
-                  // cellPx is within 70% of natural — otherwise fall back to fewer
-                  // cols so cells stay legible.
-                  const gridGap = 12;
-                  const tiles = heatmapData.perCluster!;
-                  const nTiles = tiles.length;
-                  const xy = [...heatmapData.x, ...heatmapData.y];
-                  const n = Math.max(heatmapData.x.length, heatmapData.y.length, 1);
-                  const natural = computeHeatmapSizing(n, xy, { hideAxes: !showAxes });
-                  const cellFloor = Math.max(10, Math.ceil(natural.naturalCellPx * 0.7));
-                  const maxCols = Math.min(nTiles, 3);
-                  const W = contentWidth || 0;
-                  let cols = 1;
-                  if (W > 0) {
-                    for (let c = maxCols; c >= 1; c--) {
-                      const per = (W - gridGap * (c - 1)) / c;
-                      const probe = computeHeatmapSizing(n, xy, {
-                        hideAxes: !showAxes,
-                        availWidth: per,
-                      });
-                      if (c === 1 || probe.cellPx >= cellFloor) {
-                        cols = c;
-                        break;
-                      }
-                    }
-                  }
-                  const perWidth = cols > 0 ? (W - gridGap * (cols - 1)) / cols : natural.width;
-                  return (
-                    <div
-                      className="grid justify-center"
-                      style={{
-                        gridTemplateColumns: `repeat(${cols}, minmax(0, max-content))`,
-                        gap: `${gridGap}px`,
-                      }}
-                    >
-                      {tiles.map((item: any) => {
-                        // R parity: light → dark gradient pair per cluster
-                        // (motif_pair_plot_homog.R), shared zmin/zmax across
-                        // every panel (heatmapData.zmin / heatmapData.zmax).
-                        const pair = item.pair as [string, string] | undefined;
-                        const colorscale = pair
-                          ? [[0, pair[0]], [1, pair[1]]]
-                          : [[0, '#ffffff'], [1, item.color]];
-                        return (
-                          <div key={item.cluster}>
-                            {renderHeatmap(
-                              `cluster-${item.cluster}`,
-                              item.z,
-                              heatmapData.x,
-                              heatmapData.y,
-                              item.hovertext,
-                              item.customdata,
-                              colorscale,
-                              item.cluster,
-                              item.color,
-                              perWidth,
-                              (heatmapData as any).zmin,
-                              (heatmapData as any).zmax
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  );
-                })()}
+          />
+          {t('viz.filter.unique')}
+        </label>
+        <details className="w-full text-xs text-slate-600 open:border-t open:border-hairline open:pt-3 xl:ml-auto xl:w-auto xl:open:w-full">
+          <summary className="cursor-pointer select-none hover:text-slate-900">{t('viz.help.title')}</summary>
+          <dl className="mt-3 grid gap-x-8 gap-y-3 leading-relaxed md:grid-cols-2">
+            {(
+              [
+                ['viz.filter.padj', 'viz.help.padj'],
+                ['viz.filter.maxMotifs', 'viz.help.maxMotifs'],
+                ['viz.filter.unique', 'viz.help.unique'],
+                ['viz.help.algo.label', 'viz.help.algo.body'],
+              ] as const
+            ).map(([term, text]) => (
+              <div key={term}>
+                <dt className="font-medium text-slate-900">{t(term)}</dt>
+                <dd>{t(text)}</dd>
               </div>
-            );
-          })()}
+            ))}
+          </dl>
+        </details>
+      </div>
 
-        {/* Motifs tab */}
-        {activeTab === 'motifs' && (
-          <div className="card">
-            <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-              <div>
-                <h3 className="font-semibold">{t('viz.motifs.heading')}</h3>
-                <p className="text-xs text-slate-500 mt-0.5">{t('viz.motifs.subhead')}</p>
-              </div>
-              <button
-                onClick={downloadMotifsTsv}
-                disabled={!motifsByCluster || motifsByCluster.length === 0}
-                className="px-3 py-1.5 text-sm border rounded bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-40 whitespace-nowrap"
+      <div className="mt-5 flex flex-wrap items-center gap-x-6 border-b border-hairline text-sm">
+        {tabs.map(({ id, label }) => (
+          <button
+            key={id}
+            type="button"
+            aria-pressed={tab === id}
+            onClick={() => {
+              setTab(id);
+              setClickedCell(null);
+            }}
+            className={`-mb-px border-b-2 py-3 ${
+              tab === id ? 'border-primary-700 font-medium text-primary-700' : 'border-transparent text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+        {tab === 'data' && (
+          <input
+            type="search"
+            placeholder={t('viz.data.search')}
+            aria-label={t('viz.data.search')}
+            className="input-field my-2 ml-auto py-1.5 sm:w-64"
+            value={searchQuery}
+            onChange={(e) => {
+              setSearchQuery(e.target.value);
+              setTablePage(0);
+            }}
+          />
+        )}
+      </div>
+
+      <div className="relative mt-5">
+        {/* Over the empty upper half of the triangle, and in view while the page scrolls. */}
+        {clickedCell && open && (
+          <div className="pointer-events-none sticky top-20 z-30 h-0">
+            <section
+              role="dialog"
+              aria-label={`${clickedCell.motif1} × ${clickedCell.motif2}`}
+              style={{ translate: `${dragged.x}px ${dragged.y}px` }}
+              className="fade-in pointer-events-auto absolute right-0 top-0 w-[340px] rounded-lg border border-slate-400 bg-surface p-5 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto"
+            >
+              <div
+                onPointerDown={startDrag}
+                className="-mx-5 -mt-5 flex cursor-grab touch-none select-none items-start justify-between gap-4 px-5 pt-5 active:cursor-grabbing"
               >
-                {t('viz.motifs.download')}
-              </button>
-            </div>
-
-            {motifsByCluster && motifsByCluster.length > 0 ? (
-              <div className="space-y-4">
-                {motifsByCluster.map((c) => (
-                  <div key={c.cluster} className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className="flex items-center justify-between px-4 py-2.5 border-b" style={{ backgroundColor: `${c.color}12`, borderLeft: `4px solid ${c.color}` }}>
-                      <div className="flex items-baseline gap-3 flex-wrap">
-                        <span className="font-semibold text-sm" style={{ color: c.color }}>
-                          {c.cluster}
-                        </span>
-                        <span className="text-xs text-slate-500">
-                          {c.all.length} motif{c.all.length === 1 ? '' : 's'}
-                          {c.exclusiveCount > 0 && (
-                            <span>
-                              {' '}
-                              · <span className="font-medium text-slate-700">{c.exclusiveCount}</span> {t('viz.motifs.exclusive_suffix')}
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      <button onClick={() => copyClusterMotifs(c.all)} className="text-xs text-teal-700 hover:text-teal-800 underline whitespace-nowrap">
-                        {t('viz.motifs.copy')}
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 p-3 bg-white">
-                      {c.all.map((m) => {
-                        const excl = c.isExclusive(m);
-                        return (
-                          <span
-                            key={m}
-                            title={excl ? t('viz.motifs.tip.exclusive') : t('viz.motifs.tip.shared')}
-                            className="text-xs font-mono rounded px-2 py-0.5 border"
-                            style={
-                              excl
-                                ? {
-                                    color: c.color,
-                                    borderColor: `${c.color}55`,
-                                    backgroundColor: `${c.color}0d`,
-                                    fontWeight: 600,
-                                  }
-                                : {
-                                    color: '#94a3b8',
-                                    borderColor: '#e2e8f0',
-                                    backgroundColor: '#f8fafc',
-                                  }
-                            }
-                          >
-                            {m}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
+                <h2 className="mono break-all font-semibold">
+                  {clickedCell.motif1} × {clickedCell.motif2}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setClickedCell(null)}
+                  aria-label={t('viz.modal.close')}
+                  className="-mr-2 -mt-2 flex h-9 w-9 shrink-0 items-center justify-center text-xl leading-none text-slate-600 hover:text-slate-900"
+                >
+                  ×
+                </button>
+              </div>
+              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                {clickedCell.entries.map((entry, i) => (
+                  <button
+                    key={entry.cluster}
+                    type="button"
+                    onClick={() => setModalTabIdx(i)}
+                    aria-pressed={entry.cluster === open.cluster}
+                    className={entry.cluster === open.cluster ? 'font-medium text-slate-900' : 'text-slate-600 hover:text-slate-900'}
+                  >
+                    <i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: clusterColorMap[entry.cluster] }} />
+                    {entry.cluster}
+                  </button>
+                ))}
+              </p>
+              <p className="mt-4 flex justify-between gap-4 text-xs text-slate-600">
+                <span>
+                  {t('viz.modal.metric.padj')} <b className="mono ml-1 text-sm text-slate-900">{open.pAdj.toExponential(2)}</b>
+                </span>
+                <span>
+                  {t('viz.modal.metric.genes')} <b className="mono ml-1 text-sm text-slate-900">{open.genes.length}</b>
+                </span>
+              </p>
+              <div className="mt-3 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
+                {open.genes.map((g) => (
+                  <span key={g} className="mono rounded border border-hairline px-1.5 py-0.5 text-xs">{g}</span>
                 ))}
               </div>
-            ) : (
-              <p className="text-slate-500">{t('viz.motifs.empty')}</p>
-            )}
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(open.genes.join('\n'))}
+                className="mt-4 text-xs text-primary-700 underline underline-offset-4"
+              >
+                {t('viz.modal.copy')}
+              </button>
+            </section>
           </div>
         )}
 
-        {/* Data viewer tab */}
-        {activeTab === 'data' && (
-          <div className="card">
-            <div className="flex items-center justify-between mb-4 gap-3 flex-wrap">
-              <h3 className="font-semibold">{t('viz.data.heading_prefix')} ({tableData.length.toLocaleString()} {t('viz.data.rows_suffix')})</h3>
-              <div className="flex items-center gap-3">
-                <input
-                  type="text"
-                  placeholder={t('viz.data.search')}
-                  className="border rounded px-3 py-1.5 text-sm w-56"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value);
-                    setTablePage(0);
-                  }}
-                />
-                <button
-                  onClick={downloadTsv}
-                  disabled={tableData.length === 0}
-                  className="px-3 py-1.5 text-sm border rounded bg-teal-600 text-white hover:bg-teal-700 disabled:opacity-40 whitespace-nowrap"
-                >
-                  {t('viz.data.download')}
-                </button>
-              </div>
+        {pAdjWarning ? (
+          <p className="py-16 text-center text-slate-600">{pAdjWarning}</p>
+        ) : tab === 'heatmap' ? (
+          <div>
+            {!heatmap && <p className="py-16 text-center text-slate-600">{t('viz.empty.filtered')}</p>}
+            <div
+              className="grid gap-x-10 gap-y-12"
+              // As many side by side as fit with readable labels.
+              style={{ gridTemplateColumns: `repeat(auto-fit, minmax(min(100%, ${Math.max(340, (heatmap?.motifs.length ?? 0) * 17)}px), 1fr))` }}
+            >
+              {heatmap?.panels.map(({ title, cells }, panel) => (
+                <section key={title ?? 'together'}>
+                  <h2 className="mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+                    {(title ? [title] : clusters).map((cluster) => (
+                      <span key={cluster} className="flex items-center gap-2 font-semibold">
+                        {cluster}
+                        <i
+                          className="h-2.5 w-20 rounded-sm"
+                          style={{ background: `linear-gradient(to right, ${clusterColours(clusters, cluster, theme).join(',')})` }}
+                        />
+                      </span>
+                    ))}
+                    {!title && (
+                      <span className="flex items-center gap-2 font-semibold">
+                        {t('viz.cluster.overlap')}
+                        <i className="h-2.5 w-2.5 rounded-sm" style={{ background: overlapColour(theme) }} />
+                      </span>
+                    )}
+                    <span className="mono text-xs font-normal text-slate-600">
+                      -log10(p.adj) {heatmap.min.toFixed(1)} – {heatmap.max.toFixed(1)}
+                    </span>
+                  </h2>
+                  <PairHeatmap
+                    motifs={heatmap.motifs}
+                    fills={panelFills[panel]}
+                    active={marked}
+                    ripple={!hovered || hovered.panel === panel}
+                    onHover={(cell, e) => setHovered(cell && { ...cell, panel, x: e.clientX, y: e.clientY })}
+                    onSelect={({ row, col }) => {
+                      const entries = cells[cellIndex(row, col)];
+                      setModalTabIdx(0);
+                      setClickedCell(entries ? { motif1: heatmap.motifs[col], motif2: heatmap.motifs[row], entries } : null);
+                    }}
+                  />
+                </section>
+              ))}
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+            {hovered && heatmap && (
+              <div
+                className="pointer-events-none fixed z-40 w-max max-w-[260px] rounded border border-slate-400 bg-surface px-3 py-2 text-xs shadow-lg"
+                style={{ left: Math.min(hovered.x + 16, window.innerWidth - 270), top: hovered.y + 16 }}
+              >
+                <p className="mono font-semibold text-slate-900">
+                  {heatmap.motifs[hovered.col]} × {heatmap.motifs[hovered.row]}
+                </p>
+                {hoveredEntries?.map((entry) => (
+                  <p key={entry.cluster} className="mt-1">
+                    <i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: clusterColorMap[entry.cluster] }} />
+                    {entry.cluster} <span className="mono">{logP(entry.pAdj).toFixed(1)}</span> · {entry.genes.length} {t('viz.genes')}
+                  </p>
+                ))}
+                {hoveredEntries?.length === 0 && <p className="mt-1 text-slate-600">{t('viz.not_significant')}</p>}
+              </div>
+            )}
+          </div>
+        ) : tab === 'data' ? (
+          <div>
+            <div className="overflow-x-auto rounded-lg border border-hairline bg-surface">
+              <table className="data-table text-xs">
                 <thead>
-                  <tr className="border-b bg-slate-50">
+                  <tr>
                     {(
                       [
                         ['cluster', t('viz.data.col.cluster'), 'text-left', t('viz.data.tooltip.cluster')],
@@ -1803,7 +768,7 @@ function VisualizePageContent() {
                       <th
                         key={col}
                         title={tip || undefined}
-                        className={`${align} py-2 px-3 cursor-pointer select-none hover:text-teal-700 transition-colors whitespace-nowrap`}
+                        className={`${align} !px-3 !py-2.5 cursor-pointer select-none hover:text-primary-700 transition-colors whitespace-nowrap`}
                         onClick={() => handleSort(col)}
                       >
                         {label}
@@ -1816,21 +781,25 @@ function VisualizePageContent() {
                   {pageData.map((r, i) => {
                     const clusterColor = clusterColorMap[r.cluster] || '#64748b';
                     return (
-                      <tr key={`${tablePage}-${i}`} className="border-b hover:bg-slate-50">
-                        <td className="py-2 px-3">
+                      <tr
+                        key={`${tablePage}-${i}`}
+                        onClick={() => openRow(r)}
+                        className={`cursor-pointer ${isOpen(r) ? 'bg-slate-100' : 'hover:bg-slate-50'}`}
+                      >
+                        <td className="!px-3 !py-2.5">
                           <span className="inline-block rounded px-2 py-0.5 text-xs font-medium" style={{ color: clusterColor, backgroundColor: `${clusterColor}14` }}>
                             {r.cluster}
                           </span>
                         </td>
-                        <td className="py-2 px-3 font-mono text-xs">{r.motif1}</td>
-                        <td className="py-2 px-3 font-mono text-xs">{r.motif2}</td>
-                        <td className="py-2 px-3 text-right font-mono text-xs">
+                        <td className="!px-3 !py-2.5 font-mono text-xs whitespace-nowrap">{r.motif1}</td>
+                        <td className="!px-3 !py-2.5 font-mono text-xs whitespace-nowrap">{r.motif2}</td>
+                        <td className="!px-3 !py-2.5 text-right font-mono text-xs whitespace-nowrap">
                           <span className="font-semibold text-slate-800">{r.gene_num}</span>
-                          <span className="text-slate-400">/{r.total_genes}</span>
+                          <span className="text-slate-500">/{r.total_genes}</span>
                         </td>
-                        <td className="py-2 px-3 text-right font-mono text-xs">{r.p_value.toExponential(2)}</td>
-                        <td className="py-2 px-3 text-right font-mono text-xs">{r.p_adj_bh.toExponential(2)}</td>
-                        <td className="py-2 px-3 text-right font-mono text-xs">{r.p_adj_bonf.toExponential(2)}</td>
+                        <td className="!px-3 !py-2.5 text-right font-mono text-xs whitespace-nowrap">{r.p_value.toExponential(2)}</td>
+                        <td className="!px-3 !py-2.5 text-right font-mono text-xs whitespace-nowrap">{r.p_adj_bh.toExponential(2)}</td>
+                        <td className="!px-3 !py-2.5 text-right font-mono text-xs whitespace-nowrap">{r.p_adj_bonf.toExponential(2)}</td>
                       </tr>
                     );
                   })}
@@ -1880,118 +849,67 @@ function VisualizePageContent() {
               </div>
             </div>
           </div>
-        )}
-        </div>
-      </div>
-
-      {/* Cell detail modal */}
-      {clickedCell && (() => {
-        const overlap = clickedCell.overlapEntries;
-        const hasTabs = overlap && overlap.length > 1;
-        const view = hasTabs
-          ? overlap![Math.min(modalTabIdx, overlap!.length - 1)]
-          : { cluster: clickedCell.cluster || '', color: clickedCell.cellColor,
-              logp: clickedCell.logp, pAdj: clickedCell.pAdj, genes: clickedCell.genes };
-        const headerAccent = hasTabs ? view.color : clickedCell.cellColor;
-        return (
-          <div className="fixed inset-0 bg-black/40 z-50 flex items-center justify-center p-4" onClick={() => setClickedCell(null)}>
-            <div className="bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
-              <div
-                className="px-6 py-4 border-b flex items-start justify-between"
-                style={{ borderTopLeftRadius: '0.5rem', borderTopRightRadius: '0.5rem', borderTop: `4px solid ${headerAccent}` }}
-              >
-                <div>
-                  {hasTabs ? (
-                    <div className="text-xs uppercase tracking-wide text-slate-500 mb-1">
-                      {t('viz.modal.overlap_in')}{' '}
-                      <span className="font-semibold text-slate-700">{overlap!.length} {t('viz.modal.clusters_suffix')}</span>
+        ) : (
+          <div>
+            <p className="mb-4 text-sm text-slate-600">{t('viz.motifs.subhead')}</p>
+            {motifsByCluster && motifsByCluster.length > 0 ? (
+              <div className="space-y-4">
+                {motifsByCluster.map((c) => (
+                  <div key={c.cluster} className="border border-slate-200 rounded-lg overflow-hidden">
+                    <div className="flex items-center justify-between px-4 py-2.5 border-b" style={{ backgroundColor: `${c.color}12`, borderLeft: `4px solid ${c.color}` }}>
+                      <div className="flex items-baseline gap-3 flex-wrap">
+                        <span className="font-semibold text-sm" style={{ color: c.color }}>
+                          {c.cluster}
+                        </span>
+                        <span className="text-xs text-slate-500">
+                          {c.all.length} motif{c.all.length === 1 ? '' : 's'}
+                          {c.exclusiveCount > 0 && (
+                            <span>
+                              {' '}
+                              · <span className="font-medium text-slate-700">{c.exclusiveCount}</span> {t('viz.motifs.exclusive_suffix')}
+                            </span>
+                          )}
+                        </span>
+                      </div>
+                      <button onClick={() => copyClusterMotifs(c.all)} className="text-xs text-primary-700 hover:text-primary-800 underline whitespace-nowrap">
+                        {t('viz.motifs.copy')}
+                      </button>
                     </div>
-                  ) : view.cluster && (
-                    <div className="text-xs uppercase tracking-wide text-slate-500 mb-1">
-                      {t('viz.modal.cluster_label')}{' '}
-                      <span className="font-semibold" style={{ color: view.color }}>
-                        {view.cluster}
-                      </span>
+                    <div className="flex flex-wrap gap-1.5 p-3 bg-surface">
+                      {c.all.map((m) => {
+                        const excl = c.isExclusive(m);
+                        return (
+                          <span
+                            key={m}
+                            title={excl ? t('viz.motifs.tip.exclusive') : t('viz.motifs.tip.shared')}
+                            className="text-xs font-mono rounded px-2 py-0.5 border"
+                            style={
+                              excl
+                                ? {
+                                    color: c.color,
+                                    borderColor: `${c.color}55`,
+                                    backgroundColor: `${c.color}0d`,
+                                    fontWeight: 600,
+                                  }
+                                : {
+                                    borderColor: 'var(--hairline)',
+                                  }
+                            }
+                          >
+                            {m}
+                          </span>
+                        );
+                      })}
                     </div>
-                  )}
-                  <h3 className="font-semibold text-lg font-mono break-all">
-                    {clickedCell.motif1} <span className="text-slate-400">×</span> {clickedCell.motif2}
-                  </h3>
-                </div>
-                <button onClick={() => setClickedCell(null)} className="text-slate-400 hover:text-slate-700 text-2xl leading-none ml-4">
-                  &times;
-                </button>
+                  </div>
+                ))}
               </div>
-
-              {hasTabs && (
-                <div className="border-b bg-slate-50 px-3 overflow-x-auto">
-                  <div className="flex gap-0">
-                    {overlap!.map((e, i) => {
-                      const active = i === Math.min(modalTabIdx, overlap!.length - 1);
-                      return (
-                        <button
-                          key={e.cluster}
-                          onClick={() => setModalTabIdx(i)}
-                          className="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap"
-                          style={{
-                            color: active ? e.color : '#64748b',
-                            borderColor: active ? e.color : 'transparent',
-                          }}
-                        >
-                          <span className="inline-block w-2 h-2 rounded-sm mr-2 align-middle" style={{ backgroundColor: e.color }} />
-                          {e.cluster}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              <div className="px-6 py-4 overflow-y-auto">
-                <div className="grid grid-cols-3 gap-4 mb-5">
-                  <div className="bg-slate-50 rounded p-3">
-                    <div className="text-xs text-slate-500 mb-1">{t('viz.modal.metric.logp')}</div>
-                    <div className="text-xl font-bold text-slate-800">{view.logp.toFixed(3)}</div>
-                  </div>
-                  <div className="bg-slate-50 rounded p-3">
-                    <div className="text-xs text-slate-500 mb-1">{t('viz.modal.metric.padj')}</div>
-                    <div className="text-xl font-bold text-slate-800 font-mono">{view.pAdj.toExponential(2)}</div>
-                  </div>
-                  <div className="bg-slate-50 rounded p-3">
-                    <div className="text-xs text-slate-500 mb-1">{t('viz.modal.metric.genes')}</div>
-                    <div className="text-xl font-bold text-slate-800">{view.genes.length}</div>
-                  </div>
-                </div>
-
-                <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-semibold text-sm text-slate-700">{t('viz.modal.gene_list')}</h4>
-                    <button
-                      onClick={() => { navigator.clipboard?.writeText(view.genes.join('\n')); }}
-                      className="text-xs text-teal-700 hover:text-teal-800 underline"
-                    >
-                      {t('viz.modal.copy')}
-                    </button>
-                  </div>
-                  <div className="flex flex-wrap gap-1.5 bg-slate-50 rounded p-3 max-h-64 overflow-y-auto">
-                    {view.genes.map((g) => (
-                      <span key={g} className="text-xs font-mono bg-white border border-slate-200 rounded px-2 py-0.5 text-slate-700">
-                        {g}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-
-              <div className="px-6 py-3 border-t bg-slate-50 flex justify-end rounded-b-lg">
-                <button onClick={() => setClickedCell(null)} className="px-4 py-1.5 text-sm border rounded bg-white hover:bg-slate-100">
-                  {t('viz.modal.close')}
-                </button>
-              </div>
-            </div>
+            ) : (
+              <p className="text-slate-500">{t('viz.motifs.empty')}</p>
+            )}
           </div>
-        );
-      })()}
+        )}
+      </div>
     </div>
   );
 }
@@ -2007,21 +925,22 @@ function VisualizePageContent() {
 function VisualizeFallback() {
   const { t } = useTranslation();
   return (
-    <div className="max-w-5xl mx-auto py-8">
-      <h1 className="text-2xl font-bold mb-2">{t('viz.title')}</h1>
-      <p className="text-slate-600 mb-8">{t('viz.intro')}</p>
-      <div className="card flex items-center gap-4">
-        <svg
-          className="h-6 w-6 shrink-0 animate-spin text-primary-700"
-          viewBox="0 0 24 24"
-          fill="none"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
-          <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
-        </svg>
-        <p className="font-semibold text-slate-900">{t('viz.loading.title')}</p>
-      </div>
+    <StartView title={t('viz.title')} intro={t('viz.intro')}>
+      <Loading />
+    </StartView>
+  );
+}
+
+function Loading({ children }: { children?: React.ReactNode }) {
+  const { t } = useTranslation();
+  return (
+    <div className="card py-14">
+      <svg className="mx-auto mb-4 h-7 w-7 animate-spin text-primary-700" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" stroke="currentColor" strokeOpacity="0.2" strokeWidth="3" />
+        <path d="M22 12a10 10 0 0 1-10 10" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+      </svg>
+      <p className="font-semibold text-slate-900">{t('viz.loading.title')}</p>
+      {children}
     </div>
   );
 }

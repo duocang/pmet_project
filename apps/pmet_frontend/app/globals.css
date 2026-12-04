@@ -2,381 +2,202 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ============================================================
-   Design tokens — aligned with the concept SVGs in /public/figures/.
-   The figures define the visual language; web tokens follow.
-   ============================================================ */
+/* The colour scales (slate, primary, status colours) are in tailwind.config.js. */
 :root {
-  --foreground: #0f172a;       /* ink            — strong title    */
-  --body:       #334155;       /* ink-body       — paragraph       */
-  --muted:      #64748b;       /* ink-muted      — secondary       */
-  --faint:      #94a3b8;       /* ink-faint      — tertiary        */
+  color-scheme: light;
+  --canvas: #f8fafc;
+  --surface: #ffffff;
+  --hairline: #e2e8f0;
+  --on-primary: #ffffff;
 
-  --background:    #f4f7f8;
-  --surface:       #ffffff;
-  --surface-soft:  #f7faf9;    /* SVG card body fill #fbfefd~#f7faf9 */
-  --surface-wash:  #eef8f6;    /* SVG primary chip fill              */
-  --hairline:      #dbe5e8;    /* SVG single border colour           */
-  --hairline-soft: #b7dcd5;    /* SVG primary chip stroke            */
-
-  --primary:       #0f766e;
-  --primary-dark:  #134e4a;
-  --primary-soft:  #bdded8;
-  --accent:        #b7791f;
-  --accent-soft:   #fdf6e7;
-
-  /* Categorical hues — shared with the concept SVGs in /public/figures/. */
-  --mode-promoter:        #0f766e;
-  --mode-promoter-soft:   #bdded8;
-  --mode-intervals:       #1f6feb;
-  --mode-intervals-soft:  #d4e3fc;
-  --mode-elements:        #8a4cbe;
-  --mode-elements-soft:   #e0d4f0;
-  --mode-pair:            #64748b;
-  --mode-pair-soft:       #e2e8f0;
-
-  --motif-a:       #b7791f;
-  --motif-a-soft:  #fde9c6;
-  --motif-a-ink:   #7a4d10;
-  --motif-b:       #0f766e;
-  --motif-b-soft:  #bdded8;
-  --motif-b-ink:   #134e4a;
-  --motif-c:       #8a4cbe;
-  --motif-c-soft:  #e0d4f0;
-  --motif-c-ink:   #5e2d8c;
-  --motif-d:       #64748b;
-  --motif-d-soft:  #e2e8f0;
-  --motif-d-ink:   #334155;
-
-  --easing-out:    cubic-bezier(0.16, 1, 0.3, 1);
-  --dur-in:        180ms;
-  --dur-out:       120ms;
-
-  /* Single soft drop matching SVG cardShadow filter. */
-  --shadow-card:       0 8px 26px -8px rgba(15, 23, 42, 0.08),
-                       0 1px 2px rgba(15, 23, 42, 0.04);
-  --shadow-card-hover: 0 14px 38px -10px rgba(15, 23, 42, 0.12),
-                       0 1px 2px rgba(15, 23, 42, 0.05);
+  /* Heatmap, from weak to strong. */
+  --cell-0: #e2e8f0;
+  --cell-1: #93c5fd;
+  --cell-2: #f87171;
+  --cell-3: #dc2626;
+  --motif-a: #2563eb;
+  --motif-b: #dc2626;
+  --on-motif-a: #ffffff;
+  --on-motif-b: #ffffff;
+  --track: #0f766e;
 }
 
-html {
-  background: var(--background);
+.dark {
+  color-scheme: dark;
+  --canvas: #0c1a1a;
+  --surface: #102221;
+  --hairline: #1f3d3a;
+  --on-primary: #0c1a1a;
+
+  --cell-0: #12302e;
+  --cell-1: #1f6f63;
+  --cell-2: #7fb069;
+  --cell-3: #f2b84b;
+  --motif-a: #7fb069;
+  --motif-b: #f2b84b;
+  --on-motif-a: #0c1a1a;
+  --on-motif-b: #0c1a1a;
+  --track: #1f6f63;
 }
 
 body {
-  color: var(--body);
-  background:
-    linear-gradient(180deg, #f6fbf9 0%, #f8fafc 44%, #edf4f6 100%);
-  /* Stay on system fonts so paragraph type matches the Arial-family
-     used inside the concept SVGs — no "two fonts on one page" feel. */
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
-               'Helvetica Neue', Arial, sans-serif;
+  @apply bg-canvas font-sans text-slate-700;
   min-height: 100vh;
-  text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
 }
 
-/* Keyboard-only focus ring across all interactive elements that don't
-   ship their own (raw <a> in paragraph copy, generic <button>). */
-:where(a, button):focus-visible {
-  outline: none;
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.28);
-  border-radius: 6px;
+:where(h1, h2, h3, h4) {
+  @apply text-slate-900;
 }
 
-/* Skip-to-content link — visually hidden until focused. */
+:where(a, button, summary):focus-visible {
+  @apply outline-none ring-2 ring-primary-700 ring-offset-2 ring-offset-canvas;
+}
+
+/* Skip-to-content link: hidden until focused. */
 .skip-link {
-  position: absolute;
-  left: 0.75rem;
-  top: 0.75rem;
-  z-index: 100;
+  @apply absolute left-3 top-3 z-[100] rounded bg-primary-700 px-3.5 py-2 font-semibold text-on-primary;
   transform: translateY(-150%);
-  background: var(--primary);
-  color: #fff;
-  font-weight: 600;
-  padding: 0.5rem 0.875rem;
-  border-radius: 6px;
-  box-shadow: 0 6px 18px -4px rgba(15, 118, 110, 0.4);
-  transition: transform 140ms var(--easing-out);
 }
 .skip-link:focus-visible {
   transform: translateY(0);
-  outline: none;
 }
 
-/* ============================================================
-   Card surface — single soft drop + hairline (matches SVG).
-   ============================================================ */
+/* In a layer, so that a utility class on the element wins. */
+@layer components {
+.page-shell {
+  @apply mx-auto w-full max-w-[1328px] px-4 sm:px-6;
+}
+
+.page-title {
+  @apply text-3xl font-bold tracking-tight md:text-4xl;
+}
+
 .card {
-  background: var(--surface);
-  border: 1px solid var(--hairline);
-  border-radius: 8px;
-  padding: 1.5rem;
-  box-shadow: var(--shadow-card);
-  transition: box-shadow var(--dur-in) var(--easing-out),
-              border-color var(--dur-in) var(--easing-out);
-}
-.card:hover {
-  box-shadow: var(--shadow-card-hover);
+  @apply rounded-lg border border-hairline bg-surface p-5 md:p-6;
 }
 
-/* ============================================================
-   Buttons — calmer hover, consistent easing.
-   ============================================================ */
-.btn-primary {
-  @apply inline-flex items-center justify-center bg-primary-700 text-white px-5 py-2.5 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
-  transition: background-color var(--dur-in) var(--easing-out),
-              box-shadow var(--dur-in) var(--easing-out),
-              transform var(--dur-out) var(--easing-out);
-}
-.btn-primary:hover:not(:disabled) {
-  background-color: #115e59;
-  box-shadow: 0 4px 14px -6px rgba(15, 118, 110, 0.55);
-}
-.btn-primary:active:not(:disabled) {
-  transform: translateY(1px);
-}
-
+.btn-primary,
 .btn-secondary {
-  @apply inline-flex items-center justify-center bg-white text-slate-700 px-5 py-2.5 rounded-md font-semibold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 focus-visible:ring-offset-2 disabled:opacity-50 disabled:cursor-not-allowed;
-  border: 1px solid var(--hairline);
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: background-color var(--dur-in) var(--easing-out),
-              border-color var(--dur-in) var(--easing-out),
-              transform var(--dur-out) var(--easing-out);
+  @apply inline-flex items-center justify-center rounded px-5 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
 }
-.btn-secondary:hover:not(:disabled) {
-  background-color: var(--surface-soft);
-  border-color: #b7c5c9;
+.btn-primary {
+  @apply bg-primary-700 text-on-primary hover:opacity-90 disabled:hover:opacity-50;
 }
-.btn-secondary:active:not(:disabled) {
-  transform: translateY(1px);
+.btn-secondary {
+  @apply border border-hairline bg-surface text-slate-900 hover:border-primary-700;
 }
 
-/* ============================================================
-   Inputs — hairline border, primary-soft focus ring.
-   ============================================================ */
 .input-field,
 .select-field {
-  @apply w-full px-3.5 py-2.5 rounded-md bg-white outline-none;
-  border: 1px solid var(--hairline);
-  transition: border-color var(--dur-in) var(--easing-out),
-              box-shadow var(--dur-in) var(--easing-out);
+  @apply w-full rounded border border-slate-300 bg-surface px-3.5 py-2.5 text-sm text-slate-900 outline-none placeholder:text-slate-500 focus:border-primary-700 focus:ring-1 focus:ring-primary-700;
 }
-.input-field:focus,
-.select-field:focus {
-  border-color: var(--primary);
-  box-shadow: 0 0 0 3px rgba(15, 118, 110, 0.18);
+
+/* The browser's own arrow sits on the border. */
+.select-field {
+  appearance: none;
+  padding-right: 2.25rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%237d9790' stroke-width='1.8'%3E%3Cpath d='M4 6l4 4 4-4'/%3E%3C/svg%3E");
+  background-position: right 0.75rem center;
+  background-repeat: no-repeat;
+  background-size: 1rem;
 }
 
 .label {
-  @apply block text-sm font-semibold mb-1.5;
-  color: var(--body);
+  @apply mb-2 block text-sm font-medium text-slate-900;
 }
 
-/* ============================================================
-   File upload dropzone.
-   ============================================================ */
 .file-upload {
-  position: relative;
-  overflow: hidden;
-  border: 2px dashed var(--hairline);
-  border-radius: 8px;
-  padding: 2.5rem;
-  text-align: center;
-  cursor: pointer;
-  background: rgba(247, 250, 249, 0.6);
-  transition: border-color var(--dur-in) var(--easing-out),
-              background-color var(--dur-in) var(--easing-out);
-}
-.file-upload:hover {
-  border-color: var(--primary);
-  background: rgba(238, 248, 246, 0.7);
+  @apply relative cursor-pointer overflow-hidden rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center transition-colors hover:border-primary-700;
 }
 .file-upload-charge {
-  pointer-events: none;
-  position: absolute;
-  inset: 0 auto 0 0;
+  @apply pointer-events-none absolute inset-y-0 left-0 bg-emerald-500/25;
   transition: width 200ms ease-out;
-  background: linear-gradient(
-    to right,
-    rgba(16, 185, 129, 0.18) 0%,
-    rgba(16, 185, 129, 0.32) 70%,
-    rgba(16, 185, 129, 0.55) 100%
-  );
-  box-shadow: inset -1px 0 8px rgba(16, 185, 129, 0.45);
 }
 
-/* ============================================================
-   Layout helpers.
-   ============================================================ */
-.page-shell {
-  @apply w-full max-w-screen-2xl mx-auto px-4 sm:px-6 lg:px-10 xl:px-16;
+/* Tables: hairlines between rows, quiet header. */
+.data-table {
+  @apply w-full border-collapse text-left text-sm;
+}
+.data-table th {
+  @apply whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-600;
+}
+.data-table td {
+  @apply px-4 py-3.5 align-top;
+}
+.data-table tr {
+  @apply border-b border-hairline;
+}
+.data-table tbody tr:last-child {
+  @apply border-b-0;
 }
 
-/* eyebrow + section heading: same letter-spacing as the SVG card titles
-   ("①  FIMO  SCAN" with letter-spacing="2"). */
-.eyebrow {
-  @apply text-xs font-bold uppercase;
-  color: var(--primary);
-  letter-spacing: 0.18em;
-}
-
-.section-heading {
-  @apply text-2xl md:text-3xl font-bold;
-  color: var(--foreground);
-  letter-spacing: -0.01em;
-}
-
-/* ============================================================
-   Hero stage.
-   ============================================================ */
-.hero-stage {
-  position: relative;
-  min-height: min(48vh, 420px);
-  overflow: hidden;
-  border-radius: 12px;
-  border: 1px solid rgba(15, 118, 110, 0.16);
-  background-image:
-    linear-gradient(90deg, rgba(7, 28, 32, 0.88) 0%, rgba(7, 28, 32, 0.72) 45%, rgba(7, 28, 32, 0.16) 100%),
-    url('/figures/pmet-hero-bg.svg');
-  background-position: center;
-  background-size: cover;
-  box-shadow: 0 24px 80px rgba(15, 23, 42, 0.16);
-}
-
-.hero-stage::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    linear-gradient(rgba(255, 255, 255, 0.07) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.07) 1px, transparent 1px);
-  background-size: 36px 36px;
-  opacity: 0.16;
-}
-
-.hero-content {
-  @apply relative z-10 flex min-h-[inherit] max-w-3xl flex-col justify-center px-6 py-12 sm:px-10 lg:px-14;
-}
-
-/* ============================================================
-   Tiles & chips — pulled from the SVG vocabulary.
-   ============================================================ */
-.metric-tile {
-  border-radius: 8px;
-  border: 1px solid var(--hairline);
-  background: rgba(255, 255, 255, 0.9);
-  padding: 1rem;
-  transition: border-color var(--dur-in) var(--easing-out),
-              box-shadow var(--dur-in) var(--easing-out);
-}
-.metric-tile:hover {
-  border-color: var(--hairline-soft);
-}
-
-.mode-card {
-  @apply card flex h-full flex-col;
-}
-
-/* Mode icon chip: matches the SVG feature-row badges
-   (32×32, rx=8, fill=#eef8f6, stroke=#bdded8). */
-.mode-icon {
-  @apply mb-5 flex h-11 w-11 items-center justify-center rounded-md;
-  background: var(--surface-wash);
-  border: 1px solid var(--primary-soft);
-  color: var(--primary-dark);
-}
-
-/* Numbered step chip: round teal pill matching the
-   ① ② ③ glyphs used inside the concept SVGs. */
-.step-numeral {
-  @apply inline-flex h-7 w-7 items-center justify-center rounded-full font-semibold;
-  background: var(--surface-wash);
-  border: 1px solid var(--primary-soft);
-  color: var(--primary);
+.mono {
+  @apply font-mono;
   font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
+}
 }
 
-/* Mini data bar (4px, rx=2) lifted directly from the SVG output card. */
-.data-bar {
-  @apply block rounded-full;
-  height: 4px;
-  background: var(--primary);
+/* Plotly charts follow the theme. Saved images keep Plotly's own colours. */
+.js-plotly-plot .main-svg {
+  background: transparent !important;
 }
-.data-bar--muted { background: var(--accent); }
-.data-bar--faint { background: var(--hairline); }
-
-/* Mono treatment for IDs, sizes, p-values, command snippets. */
-.mono { font-family: theme('fontFamily.mono'); font-variant-numeric: tabular-nums; }
-
-/* ============================================================
-   Animations & micro-interactions (single easing curve).
-   ============================================================ */
-/* Calmer GitHub icon — no auto-pulse (was distracting + violated "1-2
-   animated elements per view"). Only react on hover. */
-@keyframes gh-wiggle {
-  0%, 100% { transform: rotate(0deg); }
-  25%      { transform: rotate(-10deg); }
-  75%      { transform: rotate(10deg); }
+.js-plotly-plot .bglayer .bg {
+  fill: transparent !important;
 }
-.gh-icon {
+.js-plotly-plot :is(.infolayer, .xtick, .ytick) text {
+  fill: currentColor !important;
+}
+.js-plotly-plot .infolayer .legend .bg {
+  fill: transparent !important;
+}
+.js-plotly-plot .gridlayer path {
+  stroke: var(--hairline) !important;
+}
+
+/* Legal pages. */
+.prose h1 { @apply mb-4 text-3xl font-bold; }
+.prose h2 { @apply mb-2 mt-8 text-lg font-semibold; }
+.prose p { @apply my-3 leading-relaxed; }
+.prose ul { @apply my-3 list-disc space-y-1.5 pl-5; }
+.prose a { @apply text-primary-700 underline; }
+
+/* Home page heatmap. */
+@keyframes cell-wave {
+  from { opacity: 0.8; }
+  to   { opacity: 1; }
+}
+.heat-cell {
+  transform-box: fill-box;
   transform-origin: center;
-  transition: transform var(--dur-in) var(--easing-out);
+  animation: cell-wave 2s ease-in-out infinite alternate;
 }
-.gh-icon:hover {
-  animation: gh-wiggle 0.55s ease-in-out;
+/* While someone is reading the colours, they are exact. */
+.heatmap:hover .heat-cell {
+  animation: none;
+}
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+}
+.fade-in {
+  animation: fade-in 320ms ease-out;
 }
 
 @keyframes zoom-fade-in {
   from { opacity: 0; }
-  to   { opacity: 1; }
 }
 @keyframes zoom-content-in {
   from { transform: scale(0.92); opacity: 0; }
-  to   { transform: scale(1); opacity: 1; }
 }
-.zoom-overlay {
-  animation: zoom-fade-in 180ms var(--easing-out);
-}
-.zoom-content {
-  animation: zoom-content-in 220ms var(--easing-out);
-}
+.zoom-overlay { animation: zoom-fade-in 180ms ease-out; }
+.zoom-content { animation: zoom-content-in 220ms ease-out; }
 
-@keyframes tab-fade-in {
-  from { opacity: 0; transform: translateY(2px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-.tab-panel {
-  animation: tab-fade-in var(--dur-in) var(--easing-out);
-}
-
-@keyframes hero-zoom-pulse {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.55); }
-  60%      { box-shadow: 0 0 0 12px rgba(255, 255, 255, 0); }
-  100%     { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
-}
-.hero-zoom-hint {
-  animation: hero-zoom-pulse 2.6s ease-out infinite;
-}
-.hero-zoom-hint:hover,
-.hero-zoom-hint:focus-visible {
-  animation-play-state: paused;
-}
-
-/* ============================================================
-   Respect the user's motion preference. Kills decorative
-   keyframes & cuts transitions to a near-instant fade.
-   ============================================================ */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }

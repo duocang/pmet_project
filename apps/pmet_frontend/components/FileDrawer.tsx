@@ -97,7 +97,7 @@ export default function FileDrawer({ taskId, slot, onClose }: Props) {
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 z-40 bg-slate-900/40 transition-opacity"
+        className="fixed inset-0 z-40 bg-black/40 transition-opacity"
         onClick={onClose}
         aria-hidden
       />
@@ -106,7 +106,7 @@ export default function FileDrawer({ taskId, slot, onClose }: Props) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="file-drawer-title"
-        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-white shadow-xl"
+        className="fixed inset-y-0 right-0 z-50 flex w-full max-w-2xl flex-col bg-surface shadow-xl"
       >
         {/* Header */}
         <header className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
@@ -180,7 +180,7 @@ export default function FileDrawer({ taskId, slot, onClose }: Props) {
                 <tbody className="font-mono text-slate-700">
                   {pageRows.map((cells, i) => (
                     <tr key={pageStart + i} className="border-t border-slate-100 hover:bg-slate-50">
-                      <td className="px-4 py-1 text-right tabular-nums text-slate-400">
+                      <td className="px-4 py-1 text-right tabular-nums text-slate-500">
                         {pageStart + i + 1}
                       </td>
                       {cells.map((c, j) => (

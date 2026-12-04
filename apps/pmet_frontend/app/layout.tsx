@@ -1,5 +1,6 @@
 import './globals.css';
 import type { Metadata, Viewport } from 'next';
+import localFont from 'next/font/local';
 import { Toaster } from 'react-hot-toast';
 import { I18nProvider } from '@/lib/i18n';
 import { HtmlLangSync } from '@/components/HtmlLangSync';
@@ -7,6 +8,11 @@ import { NavBar } from '@/components/NavBar';
 import { SiteFooter } from '@/components/SiteFooter';
 import { SkipLink } from '@/components/SkipLink';
 import { AdminInitializer } from '@/components/AdminInitializer';
+import { THEME_SCRIPT } from '@/lib/theme-script';
+
+// Served from this site, so visitors never contact a font provider.
+const sans = localFont({ src: './fonts/PublicSans.woff2', weight: '100 900', variable: '--font-sans' });
+const mono = localFont({ src: './fonts/JetBrainsMono.woff2', weight: '100 800', variable: '--font-mono' });
 
 export const metadata: Metadata = {
   title: 'PMET - Paired Motif Enrichment Tool',
@@ -18,16 +24,22 @@ export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f4f7f8' },
-    { media: '(prefers-color-scheme: dark)', color: '#f4f7f8' },
+    { media: '(prefers-color-scheme: light)', color: '#f8fafc' },
+    { media: '(prefers-color-scheme: dark)', color: '#0c1a1a' },
   ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className="scroll-smooth">
+    <html lang="en" className={`scroll-smooth ${sans.variable} ${mono.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="flex min-h-screen flex-col">
-        <Toaster position="bottom-right" />
+        <Toaster
+          position="bottom-right"
+          toastOptions={{ style: { background: 'var(--surface)', color: 'inherit', border: '1px solid var(--hairline)' } }}
+        />
         <I18nProvider>
           <HtmlLangSync />
           <AdminInitializer />

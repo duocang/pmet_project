@@ -94,7 +94,7 @@ function UploadIcon() {
       strokeWidth="1.5"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-slate-400"
+      className="text-slate-500"
       aria-hidden="true"
     >
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -460,12 +460,12 @@ export default function FileUpload({
               <div className="flex justify-center"><UploadIcon /></div>
               <p className="text-slate-600">{t('fileupload.drop_idle')}</p>
               {acceptedExtensions.length > 0 && (
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-slate-500">
                   {t('fileupload.drop_idle_hint')} <span className="font-mono">{acceptedExtensions.join(' · ')}</span>
                 </p>
               )}
               {sizeLimitText && (
-                <p className="text-xs text-slate-400">{sizeLimitText}</p>
+                <p className="text-xs text-slate-500">{sizeLimitText}</p>
               )}
             </>
           )}
