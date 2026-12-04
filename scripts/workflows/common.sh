@@ -17,12 +17,15 @@ yes_no() {
 }
 
 # A GFF3 that says "1" against a FASTA that says "Chr1" would index nothing
-# while every later step appears to succeed.
+# while every later step appears to succeed. A few scaffolds may be missing.
 check_chromosomes() {  # <genome.fa> <annotation.gff3>
-    local gff fasta
-    gff=$(awk -F'\t' '!/^#/ && NF>=9 {print $1; exit}' "$2")
-    fasta=$(awk '/^>/ {sub(/\r$/, ""); sub(/^>/, ""); print $1; exit}' "$1")
-    [[ "$gff" == "$fasta" ]] || die "chromosome name mismatch: GFF3 uses '$gff', FASTA uses '$fasta'"
+    local problem
+    problem=$(export LC_ALL=C; awk '
+        NR == FNR { if (NR == 1) fasta = $1; known[$1] = 1; next }
+        { total += $1; if (!($2 in known)) { missing += $1; if (gff == "") gff = $2 } }
+        END { if (missing * 2 > total) printf "GFF3 uses \047%s\047, FASTA uses \047%s\047", gff, fasta }
+    ' <(grep '^>' "$1" | tr -d '\r' | sed 's/^> *//') <(grep -v '^#' "$2" | cut -s -f1 | uniq -c))
+    [[ -z $problem ]] || die "chromosome name mismatch: $problem"
 }
 
 # ---- progress -----------------------------------------------------------------
