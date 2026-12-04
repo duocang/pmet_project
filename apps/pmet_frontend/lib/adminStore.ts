@@ -27,5 +27,7 @@ export const useAdminStore = create<AdminStore>((set) => ({
     set({ isAdmin, submissionsPaused, checked: true }),
   setSubmissionsPaused: (submissionsPaused) => set({ submissionsPaused }),
   bumpSettings: () => set((s) => ({ settingsVersion: s.settingsVersion + 1 })),
-  reset: () => set({ isAdmin: false, checked: false, submissionsPaused: false }),
+  // Logout: we know the answer (not admin), and AdminInitializer won't
+  // ask again until a full reload, so `checked` must stay true.
+  reset: () => set({ isAdmin: false, checked: true }),
 }));

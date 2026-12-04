@@ -7,8 +7,9 @@ import FileUpload from '@/components/FileUpload';
 import GeneClusterFilter from '@/components/GeneClusterFilter';
 import ParameterPanel from '@/components/ParameterPanel';
 import { EXAMPLE_FASTA, EXAMPLE_GFF3, EXAMPLE_MEME, EXAMPLE_GENE_LIST, EXAMPLE_PEAK_LIST } from '@/lib/fileExamples';
+import type { ModeParams } from '@/lib/store';
 import { AnalysisMode, EstimateResponse } from '@/lib/types';
-import { taskApi, fileApi, indexingApi, IndexingEntry, IndexingSpeciesDetail, IndexingMotifDbDetail, MotifDbCatalogEntry } from '@/lib/api';
+import { apiUrl, errorDetail, taskApi, fileApi, indexingApi, IndexingEntry, IndexingSpeciesDetail, IndexingMotifDbDetail, MotifDbCatalogEntry } from '@/lib/api';
 import { useSettingsStore, useTaskStore } from '@/lib/store';
 import { useAdminStore } from '@/lib/adminStore';
 import { useTranslation } from '@/lib/i18n';
@@ -167,7 +168,7 @@ function SubmitPageContent() {
         )
         .then((r) => setEstimate(r))
         .catch((err) => {
-          if (err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+          if (err?.name === 'AbortError') {
             // Superseded by a newer request; ignore silently.
             return;
           }
@@ -429,7 +430,11 @@ function SubmitPageContent() {
       // with — override any stale values carried over from other modes so
       // the backend gets the real build-time settings.
       const selectedFixed = indexingEntries.find((e) => e.value === files.premade_index)?.fixed_params;
-      const effectiveParams = mode === 'promoters_pre' && selectedFixed ? { ...params, ...selectedFixed } : params;
+      const effectiveParams = mode === 'promoters_pre' && selectedFixed
+        ? { ...params, ...(Object.fromEntries(
+            Object.entries(selectedFixed).filter(([, value]) => value != null),
+          ) as Partial<ModeParams>) }
+        : params;
 
       // Create task. Reuse the upload session id so the run inherits the
       // same results/app/<id>/ root that already holds upload/.
@@ -459,7 +464,7 @@ function SubmitPageContent() {
       toast.success(t('submit.toast.success'));
       router.push(`/tasks/${task.task_id}`);
     } catch (error: any) {
-      toast.error(error.response?.data?.detail || t('submit.toast.failed'));
+      toast.error(errorDetail(error) ?? t('submit.toast.failed'));
       console.error(error);
     } finally {
       setSubmitting(false);
@@ -698,24 +703,22 @@ function SubmitPageContent() {
               <div>
                 <p className="font-medium">{t('submit.upload.cli_promoter_label')}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-snug text-slate-100">
-                  <code>{`bash scripts/workflows/promoter.sh \\
+                  <code>{`./pmet promoter \\
     -s my_genome.fa \\
     -a my_annot.gff3 \\
     -m my_motifs.meme \\
     -g my_clusters.txt \\
-    -o results/cli/myrun/01_homotypic \\
-    -x results/cli/myrun/02_heterotypic`}</code>
+    -o results/cli/myrun`}</code>
                 </pre>
               </div>
               <div>
                 <p className="font-medium">{t('submit.upload.cli_intervals_label')}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-snug text-slate-100">
-                  <code>{`bash scripts/workflows/intervals.sh \\
+                  <code>{`./pmet intervals \\
     -s my_intervals.fa \\
     -m my_motifs.meme \\
     -g my_peaks.txt \\
-    -o results/cli/myrun/01_indexing \\
-    -x results/cli/myrun/02_pairing`}</code>
+    -o results/cli/myrun`}</code>
                 </pre>
               </div>
             </div>
@@ -737,7 +740,7 @@ function SubmitPageContent() {
               previewTitle={t('submit.preview.fasta_title')}
               previewNote={t('submit.preview.fasta_note')}
               previewContent={EXAMPLE_FASTA}
-              previewSourceUrl={`/api/demo/${mode}/fasta/preview?lines=80`}
+              previewSourceUrl={apiUrl.demoPreview(mode, 'fasta')}
               sizeLimitText={t('submit.upload.limit.genome')}
             />
           )}
@@ -745,7 +748,7 @@ function SubmitPageContent() {
           {mode === 'promoters' && (
             <FileUpload
               label={t('submit.upload.label.annotation')}
-              accept=".gff3,.gff,.gff3.gz,.gff.gz"
+              accept=".gff3,.gff,.gtf,.gff3.gz,.gff.gz,.gtf.gz"
               onUpload={(file, p) => handleFileUpload(file, 'gff3', p)}
               onClear={() => handleFileClear('gff3')}
               currentFile={files.gff3?.name}
@@ -755,7 +758,7 @@ function SubmitPageContent() {
               previewTitle={t('submit.preview.gff3_title')}
               previewNote={t('submit.preview.gff3_note')}
               previewContent={EXAMPLE_GFF3}
-              previewSourceUrl="/api/demo/promoters/gff3/preview?lines=80"
+              previewSourceUrl={apiUrl.demoPreview('promoters', 'gff3')}
               sizeLimitText={t('submit.upload.limit.genome')}
             />
           )}
@@ -773,7 +776,7 @@ function SubmitPageContent() {
                         .filter((db) => db.local_file)
                         .map((db) => ({
                           label: db.humanized,
-                          url: `/api/indexing/motif-databases/${encodeURIComponent(db.name)}/file`,
+                          url: apiUrl.motifDatabaseFile(db.name),
                           filename: db.local_file!.filename,
                         })),
                     }
@@ -793,7 +796,7 @@ function SubmitPageContent() {
                   previewTitle={t('submit.preview.meme_title')}
                   previewNote={t('submit.preview.meme_note')}
                   previewContent={EXAMPLE_MEME}
-                  previewSourceUrl={`/api/demo/${mode}/meme/preview?lines=80`}
+                  previewSourceUrl={apiUrl.demoPreview(mode, 'meme')}
                   sizeLimitText={t('submit.upload.limit.small')}
                 />
               );
@@ -809,12 +812,12 @@ function SubmitPageContent() {
               currentFileSize={files.genes?.size}
               helpText={t('submit.upload.help.gene_list')}
               required
-              demoUrl={`/api/demo/${mode}/genes`}
+              demoUrl={apiUrl.demoFile(mode, 'genes')}
               demoFilename={mode === 'intervals' ? 'peaks.txt' : 'genes_cell_type_treatment.txt'}
               previewTitle={t(mode === 'intervals' ? 'submit.preview.peaks_title' : 'submit.preview.gene_list_title')}
               previewNote={t(mode === 'intervals' ? 'submit.preview.peaks_note' : 'submit.preview.gene_list_note')}
               previewContent={mode === 'intervals' ? EXAMPLE_PEAK_LIST : EXAMPLE_GENE_LIST}
-              previewSourceUrl={`/api/demo/${mode}/genes/preview?lines=80`}
+              previewSourceUrl={apiUrl.demoPreview(mode, 'genes')}
               sizeLimitText={t('submit.upload.limit.small')}
             />
             {/* Cluster filter renders only when the uploaded gene list

@@ -9,6 +9,8 @@ from pathlib import Path
 from ..config import config
 
 
+SMTP_TIMEOUT_SECONDS = 15
+
 MODE_LABELS = {
     "promoters_pre": "Pre-computed promoters",
     "promoters": "Full promoters",
@@ -48,7 +50,7 @@ class MailService:
 
         from . import audit
         try:
-            with smtplib.SMTP(self.server, self.port) as server:
+            with smtplib.SMTP(self.server, self.port, timeout=SMTP_TIMEOUT_SECONDS) as server:
                 server.starttls()
                 server.login(self.username, self.password)
                 server.sendmail(self.address, to, msg.as_string())

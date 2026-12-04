@@ -7,7 +7,7 @@
 // flash the Admin nav tab to every visitor for a frame before the
 // /admin/me fetch resolved. These cases pin the contract: initial
 // state hides the tab, setStatus marks the check complete, reset
-// goes back to the initial state.
+// (logout) leaves a checked, non-admin state.
 //
 // Run: cd apps/pmet_frontend && npm run test:unit
 
@@ -93,14 +93,18 @@ test('bumpSettings does not touch isAdmin / submissionsPaused / checked', () => 
   assert.strictEqual(after.checked, before.checked);
 });
 
-test('reset returns to initial state after a successful login', () => {
+test('reset after logout leaves a checked, non-admin state', () => {
+  // AdminInitializer only queries /admin/me on mount, so nothing would
+  // ever flip checked back after a client-side logout; /tasks would then
+  // never fetch. Logout is itself the answer: checked, not admin.
   reset();
-  useAdminStore.getState().setStatus(true, false);
+  useAdminStore.getState().setStatus(true, true);
   useAdminStore.getState().reset();
   const s = useAdminStore.getState();
   assert.strictEqual(s.isAdmin, false);
-  assert.strictEqual(s.checked, false,
-    'reset is for logout — nav must hide the Admin tab until /me re-confirms');
+  assert.strictEqual(s.checked, true);
+  assert.strictEqual(s.submissionsPaused, true,
+    'logging out does not end a maintenance window');
 });
 
 // Run all and report.

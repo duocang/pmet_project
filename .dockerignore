@@ -1,0 +1,21 @@
+# Build context for apps/pmet_backend/Dockerfile (context = repo root).
+data/
+results/
+build/
+core/target/
+tests/
+docs/
+deploy/
+apps/pmet_frontend/
+
+**/__pycache__/
+**/*.pyc
+**/.pytest_cache/
+**/node_modules/
+**/.next/
+**/.env*
+**/*.log
+**/.DS_Store
+.git/
+.claude/
+*.md

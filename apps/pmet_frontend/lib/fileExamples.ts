@@ -1,6 +1,6 @@
 // Hand-crafted preview snippets for the four upload fields on the
 // 完整启动子流程 (promoters) submit form. Real demo files live under
-// data/demos/ and can run into hundreds of MB; these snippets stay
+// data/examples/ and can run into hundreds of MB; these snippets stay
 // representative-but-bounded so they fill the side drawer without
 // scrolling 100 MB through the user's browser. Lines are pulled from
 // the actual demo files so the preview matches what "Use example"
@@ -141,7 +141,7 @@ Cortex_pep1_do AT3G17600
 
 // Same two-column shape as the gene list, but the second column is a
 // genomic interval name (chr:start-end(strand)) rather than a gene ID.
-// Drawn from data/demos/intervals/indexing/peaks.txt so users see the
+// Drawn from data/examples/intervals/peaks.txt so users see the
 // exact form the indexing pipeline expects.
 export const EXAMPLE_PEAK_LIST = `U\t1:2631-3760(+)
 U\t1:8666-10130(-)

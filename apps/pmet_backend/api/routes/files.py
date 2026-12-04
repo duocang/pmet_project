@@ -5,9 +5,13 @@ import re
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Form, Header, HTTPException, Request
+from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import UploadFile
 
 from ...config import config
+from ..models.files import (
+    DeleteUploadResponse, FilePreviewResponse, UploadResponse, UploadSessionResponse,
+)
 from ..upload_sessions import (
     UPLOAD_SESSION_RE,
     issue_upload_session,
@@ -67,7 +71,7 @@ _UPLOAD_CHUNK_BYTES = 1 * 1024 * 1024            # 1 MiB per loop iteration
 ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "genes": (".txt", ".tsv"),
     "fasta": (".fa", ".fasta", ".fa.gz", ".fasta.gz"),
-    "gff3": (".gff", ".gff3", ".gff.gz", ".gff3.gz"),
+    "gff3": (".gff", ".gff3", ".gtf", ".gff.gz", ".gff3.gz", ".gtf.gz"),
     "meme": (".meme",),
 }
 
@@ -285,7 +289,7 @@ def _record_upload_or_reject(task_id: str, session_token: Optional[str], result:
     raise HTTPException(status_code=413, detail="Upload session quota exceeded")
 
 
-@router.post("/issue-session")
+@router.post("/issue-session", response_model=UploadSessionResponse)
 async def issue_session():
     """Hand the caller a fresh ``(session_id, session_token)`` pair.
 
@@ -308,7 +312,15 @@ async def issue_session():
         raise HTTPException(status_code=500, detail="Could not allocate session id")
 
 
-@router.post("/upload")
+@router.post("/upload", response_model=UploadResponse, openapi_extra={"requestBody": {
+    "required": True,
+    "content": {"multipart/form-data": {"schema": {
+        "type": "object",
+        "required": ["file", "file_type"],
+        "properties": {"file": {"type": "string", "format": "binary"},
+                       "file_type": {"type": "string"}},
+    }}},
+}})
 async def upload_file(
     request: Request,
     session_id: Optional[str] = Header(default=None, alias="X-PMET-Session-Id"),
@@ -325,12 +337,13 @@ async def upload_file(
     """
     task_id = _require_upload_session(session_id, session_token)
     file, file_type = await _parse_upload_form(request)
-    result = _save_uploaded_file(file, task_id, file_type)
+    # Copying / gunzipping up to GBs is blocking work.
+    result = await run_in_threadpool(_save_uploaded_file, file, task_id, file_type)
     _record_upload_or_reject(task_id, session_token, result)
     return result
 
 
-@router.post("/use-example")
+@router.post("/use-example", response_model=UploadResponse)
 async def use_example_file(
     task_id: str = Form(...),
     mode: str = Form(...),
@@ -377,7 +390,7 @@ async def use_example_file(
     }
 
 
-@router.get("/preview/{task_id}/{slot}")
+@router.get("/preview/{task_id}/{slot}", response_model=FilePreviewResponse)
 async def preview_uploaded_file(task_id: str, slot: str):
     """Serve a size-capped text preview of a user-uploaded input file.
 
@@ -456,7 +469,8 @@ async def preview_uploaded_file(task_id: str, slot: str):
     }
 
 
-@router.delete("/upload")
+@router.delete("/upload", response_model=DeleteUploadResponse,
+               response_model_exclude_none=True)
 async def delete_upload(
     path: str,
     session_token: Optional[str] = Header(default=None, alias="X-PMET-Session-Token"),

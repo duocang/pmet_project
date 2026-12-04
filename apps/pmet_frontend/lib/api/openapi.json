@@ -1,0 +1,4814 @@
+{
+  "components": {
+    "schemas": {
+      "AdminMeResponse": {
+        "properties": {
+          "is_admin": {
+            "title": "Is Admin",
+            "type": "boolean"
+          },
+          "submissions_paused": {
+            "title": "Submissions Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "is_admin",
+          "submissions_paused"
+        ],
+        "title": "AdminMeResponse",
+        "type": "object"
+      },
+      "AdminNote": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "title": "AdminNote",
+        "type": "object"
+      },
+      "AdminSettingsResponse": {
+        "properties": {
+          "admin_notify_email": {
+            "title": "Admin Notify Email",
+            "type": "string"
+          },
+          "notify_on_submit": {
+            "title": "Notify On Submit",
+            "type": "boolean"
+          },
+          "notify_user_on_start": {
+            "title": "Notify User On Start",
+            "type": "boolean"
+          },
+          "result_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Retention Days"
+          },
+          "submissions_paused": {
+            "title": "Submissions Paused",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "notify_on_submit",
+          "notify_user_on_start",
+          "submissions_paused",
+          "admin_notify_email",
+          "result_retention_days"
+        ],
+        "title": "AdminSettingsResponse",
+        "type": "object"
+      },
+      "AdminSettingsUpdate": {
+        "properties": {
+          "admin_notify_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Notify Email"
+          },
+          "notify_on_submit": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify On Submit"
+          },
+          "notify_user_on_start": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notify User On Start"
+          },
+          "result_retention_days": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Retention Days"
+          },
+          "submissions_paused": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Submissions Paused"
+          }
+        },
+        "title": "AdminSettingsUpdate",
+        "type": "object"
+      },
+      "AdminStatsResponse": {
+        "properties": {
+          "range_days": {
+            "title": "Range Days",
+            "type": "integer"
+          },
+          "runtime_by_mode": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/RuntimeStats"
+            },
+            "title": "Runtime By Mode",
+            "type": "object"
+          },
+          "status_distribution": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "title": "Status Distribution",
+            "type": "object"
+          },
+          "submit_trend": {
+            "items": {
+              "$ref": "#/components/schemas/TrendPoint"
+            },
+            "title": "Submit Trend",
+            "type": "array"
+          },
+          "top_errors": {
+            "items": {
+              "$ref": "#/components/schemas/TopError"
+            },
+            "title": "Top Errors",
+            "type": "array"
+          }
+        },
+        "required": [
+          "range_days",
+          "submit_trend",
+          "status_distribution",
+          "runtime_by_mode",
+          "top_errors"
+        ],
+        "title": "AdminStatsResponse",
+        "type": "object"
+      },
+      "AuditRecord": {
+        "additionalProperties": true,
+        "properties": {
+          "action": {
+            "title": "Action",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "detail": {
+            "title": "Detail"
+          },
+          "ip": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ip"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          },
+          "ts": {
+            "title": "Ts",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ts",
+          "category",
+          "action",
+          "ok"
+        ],
+        "title": "AuditRecord",
+        "type": "object"
+      },
+      "AuditResponse": {
+        "properties": {
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/AuditRecord"
+            },
+            "title": "Records",
+            "type": "array"
+          }
+        },
+        "required": [
+          "records"
+        ],
+        "title": "AuditResponse",
+        "type": "object"
+      },
+      "Body_use_example_file_api_files_use_example_post": {
+        "properties": {
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "session_token": {
+            "title": "Session Token",
+            "type": "string"
+          },
+          "slot": {
+            "title": "Slot",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "mode",
+          "slot",
+          "session_token"
+        ],
+        "title": "Body_use_example_file_api_files_use_example_post",
+        "type": "object"
+      },
+      "CancelPayload": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "title": "CancelPayload",
+        "type": "object"
+      },
+      "CancelResponse": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ok",
+          "task_id"
+        ],
+        "title": "CancelResponse",
+        "type": "object"
+      },
+      "CleanupPreviewResponse": {
+        "properties": {
+          "eligible": {
+            "title": "Eligible",
+            "type": "integer"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "retention_days",
+          "eligible"
+        ],
+        "title": "CleanupPreviewResponse",
+        "type": "object"
+      },
+      "CleanupReport": {
+        "properties": {
+          "candidates": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Candidates"
+          },
+          "dry_run": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dry Run"
+          },
+          "errors": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "removed_dirs": {
+            "title": "Removed Dirs",
+            "type": "integer"
+          },
+          "removed_metas": {
+            "title": "Removed Metas",
+            "type": "integer"
+          },
+          "removed_zips": {
+            "title": "Removed Zips",
+            "type": "integer"
+          },
+          "retention_days": {
+            "title": "Retention Days",
+            "type": "integer"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          }
+        },
+        "required": [
+          "retention_days",
+          "removed_dirs",
+          "removed_zips",
+          "removed_metas",
+          "errors"
+        ],
+        "title": "CleanupReport",
+        "type": "object"
+      },
+      "ClusterCount": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "count"
+        ],
+        "title": "ClusterCount",
+        "type": "object"
+      },
+      "DeleteUploadResponse": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "string"
+          },
+          "noop": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Noop"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "DeleteUploadResponse",
+        "type": "object"
+      },
+      "ErrorResponse": {
+        "description": "Body of every non-2xx response.",
+        "properties": {
+          "detail": {
+            "title": "Detail",
+            "type": "string"
+          },
+          "errors": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/FieldError"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Errors"
+          }
+        },
+        "required": [
+          "detail"
+        ],
+        "title": "ErrorResponse",
+        "type": "object"
+      },
+      "EstimateFactors": {
+        "properties": {
+          "fasta_size_bytes": {
+            "title": "Fasta Size Bytes",
+            "type": "integer"
+          },
+          "mode": {
+            "title": "Mode",
+            "type": "string"
+          },
+          "n_intervals": {
+            "title": "N Intervals",
+            "type": "integer"
+          },
+          "n_motifs": {
+            "title": "N Motifs",
+            "type": "integer"
+          },
+          "n_target_genes": {
+            "title": "N Target Genes",
+            "type": "integer"
+          },
+          "ncpu": {
+            "title": "Ncpu",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "mode",
+          "ncpu",
+          "n_motifs",
+          "n_target_genes",
+          "n_intervals",
+          "fasta_size_bytes"
+        ],
+        "title": "EstimateFactors",
+        "type": "object"
+      },
+      "EstimatePayload": {
+        "description": "Inputs for /api/tasks/estimate. Each field is optional; the backend\nwill read the file paths if the precomputed counts aren't passed in.",
+        "properties": {
+          "fasta_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fasta File"
+          },
+          "fasta_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fasta Size Bytes"
+          },
+          "genes_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genes File"
+          },
+          "meme_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meme File"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TaskMode"
+          },
+          "n_intervals": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Intervals"
+          },
+          "n_motifs": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Motifs"
+          },
+          "n_target_genes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "N Target Genes"
+          },
+          "ncpu": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncpu"
+          },
+          "premade_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premade Index"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "EstimatePayload",
+        "type": "object"
+      },
+      "EstimateResponse": {
+        "properties": {
+          "estimate_seconds": {
+            "title": "Estimate Seconds",
+            "type": "integer"
+          },
+          "factors": {
+            "$ref": "#/components/schemas/EstimateFactors"
+          },
+          "lower_seconds": {
+            "title": "Lower Seconds",
+            "type": "integer"
+          },
+          "upper_seconds": {
+            "title": "Upper Seconds",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "estimate_seconds",
+          "lower_seconds",
+          "upper_seconds",
+          "factors"
+        ],
+        "title": "EstimateResponse",
+        "type": "object"
+      },
+      "FieldError": {
+        "properties": {
+          "field": {
+            "title": "Field",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "message"
+        ],
+        "title": "FieldError",
+        "type": "object"
+      },
+      "FilePreviewResponse": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "line_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Line Count"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "truncated": {
+            "title": "Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "filename",
+          "size_bytes",
+          "content",
+          "truncated",
+          "line_count"
+        ],
+        "title": "FilePreviewResponse",
+        "type": "object"
+      },
+      "GenesUsedResponse": {
+        "properties": {
+          "genes_not_found": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genes Not Found",
+            "type": "array"
+          },
+          "genes_used": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genes Used",
+            "type": "array"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "genes_used",
+          "genes_not_found"
+        ],
+        "title": "GenesUsedResponse",
+        "type": "object"
+      },
+      "GenomeCatalogEntry": {
+        "properties": {
+          "annotation_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Link"
+          },
+          "annotation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "genome_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genome Link"
+          },
+          "genome_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genome Name"
+          },
+          "humanized": {
+            "title": "Humanized",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "humanized",
+          "description",
+          "genome_name",
+          "genome_link",
+          "annotation_name",
+          "annotation_link"
+        ],
+        "title": "GenomeCatalogEntry",
+        "type": "object"
+      },
+      "GenomeCatalogResponse": {
+        "properties": {
+          "species": {
+            "items": {
+              "$ref": "#/components/schemas/GenomeCatalogEntry"
+            },
+            "title": "Species",
+            "type": "array"
+          }
+        },
+        "required": [
+          "species"
+        ],
+        "title": "GenomeCatalogResponse",
+        "type": "object"
+      },
+      "HealthCheck": {
+        "properties": {
+          "detail": {
+            "additionalProperties": true,
+            "title": "Detail",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ok",
+              "warn",
+              "fail"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "status",
+          "detail"
+        ],
+        "title": "HealthCheck",
+        "type": "object"
+      },
+      "HealthResponse": {
+        "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/HealthCheck"
+            },
+            "title": "Checks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "checks"
+        ],
+        "title": "HealthResponse",
+        "type": "object"
+      },
+      "Histogram": {
+        "properties": {
+          "bin_edges": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Bin Edges",
+            "type": "array"
+          },
+          "counts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Counts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "bin_edges",
+          "counts"
+        ],
+        "title": "Histogram",
+        "type": "object"
+      },
+      "IndexingEntry": {
+        "properties": {
+          "fixed_params": {
+            "$ref": "#/components/schemas/IndexingFixedParams"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "motif_db": {
+            "title": "Motif Db",
+            "type": "string"
+          },
+          "species": {
+            "title": "Species",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "species",
+          "motif_db",
+          "label",
+          "fixed_params"
+        ],
+        "title": "IndexingEntry",
+        "type": "object"
+      },
+      "IndexingFixedParams": {
+        "additionalProperties": true,
+        "description": "Parameters a pre-computed index was built with. The metadata file is\noperator-edited, so unknown keys pass through.",
+        "properties": {
+          "fimo_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fimo Threshold"
+          },
+          "ic_threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ic Threshold"
+          },
+          "max_match": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Match"
+          },
+          "promoter_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoter Length"
+          },
+          "promoter_num": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoter Num"
+          },
+          "promoters_overlap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoters Overlap"
+          },
+          "utr5": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utr5"
+          }
+        },
+        "title": "IndexingFixedParams",
+        "type": "object"
+      },
+      "IndexingListResponse": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/IndexingEntry"
+            },
+            "title": "Entries",
+            "type": "array"
+          }
+        },
+        "required": [
+          "entries"
+        ],
+        "title": "IndexingListResponse",
+        "type": "object"
+      },
+      "LocalFile": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "size_bytes"
+        ],
+        "title": "LocalFile",
+        "type": "object"
+      },
+      "LoginPayload": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "LoginPayload",
+        "type": "object"
+      },
+      "MotifDbCatalogEntry": {
+        "properties": {
+          "humanized": {
+            "title": "Humanized",
+            "type": "string"
+          },
+          "local_file": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LocalFile"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Link"
+          }
+        },
+        "required": [
+          "name",
+          "humanized",
+          "source_link",
+          "local_file"
+        ],
+        "title": "MotifDbCatalogEntry",
+        "type": "object"
+      },
+      "MotifDbCatalogResponse": {
+        "properties": {
+          "databases": {
+            "items": {
+              "$ref": "#/components/schemas/MotifDbCatalogEntry"
+            },
+            "title": "Databases",
+            "type": "array"
+          }
+        },
+        "required": [
+          "databases"
+        ],
+        "title": "MotifDbCatalogResponse",
+        "type": "object"
+      },
+      "MotifDbDetail": {
+        "properties": {
+          "humanized": {
+            "title": "Humanized",
+            "type": "string"
+          },
+          "motif_count": {
+            "title": "Motif Count",
+            "type": "integer"
+          },
+          "motif_sample": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Motif Sample",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "source_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Source Link"
+          }
+        },
+        "required": [
+          "name",
+          "humanized",
+          "source_link",
+          "motif_count",
+          "motif_sample"
+        ],
+        "title": "MotifDbDetail",
+        "type": "object"
+      },
+      "MotifDbDetailResponse": {
+        "properties": {
+          "motif_db": {
+            "$ref": "#/components/schemas/MotifDbDetail"
+          }
+        },
+        "required": [
+          "motif_db"
+        ],
+        "title": "MotifDbDetailResponse",
+        "type": "object"
+      },
+      "MotifPairRow": {
+        "properties": {
+          "cluster": {
+            "title": "Cluster",
+            "type": "string"
+          },
+          "cluster_genes": {
+            "title": "Cluster Genes",
+            "type": "integer"
+          },
+          "gene_num": {
+            "title": "Gene Num",
+            "type": "integer"
+          },
+          "genes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Genes",
+            "type": "array"
+          },
+          "motif1": {
+            "title": "Motif1",
+            "type": "string"
+          },
+          "motif2": {
+            "title": "Motif2",
+            "type": "string"
+          },
+          "p_adj_bh": {
+            "title": "P Adj Bh",
+            "type": "number"
+          },
+          "p_adj_bonf": {
+            "title": "P Adj Bonf",
+            "type": "number"
+          },
+          "p_adj_global": {
+            "title": "P Adj Global",
+            "type": "number"
+          },
+          "p_value": {
+            "title": "P Value",
+            "type": "number"
+          },
+          "total_genes": {
+            "title": "Total Genes",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cluster",
+          "motif1",
+          "motif2",
+          "gene_num",
+          "total_genes",
+          "cluster_genes",
+          "p_value",
+          "p_adj_bh",
+          "p_adj_bonf",
+          "p_adj_global",
+          "genes"
+        ],
+        "title": "MotifPairRow",
+        "type": "object"
+      },
+      "OkResponse": {
+        "properties": {
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "OkResponse",
+        "type": "object"
+      },
+      "ResultRowsResponse": {
+        "properties": {
+          "limit": {
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "title": "Offset",
+            "type": "integer"
+          },
+          "results": {
+            "items": {
+              "$ref": "#/components/schemas/MotifPairRow"
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "sorted_by_p_adj_bh": {
+            "title": "Sorted By P Adj Bh",
+            "type": "boolean"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "total_matched": {
+            "title": "Total Matched",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "total_matched",
+          "offset",
+          "limit",
+          "sorted_by_p_adj_bh",
+          "results"
+        ],
+        "title": "ResultRowsResponse",
+        "type": "object"
+      },
+      "ResultSummaryResponse": {
+        "properties": {
+          "clusters": {
+            "items": {
+              "$ref": "#/components/schemas/ClusterCount"
+            },
+            "title": "Clusters",
+            "type": "array"
+          },
+          "histogram": {
+            "$ref": "#/components/schemas/Histogram"
+          },
+          "num_clusters": {
+            "title": "Num Clusters",
+            "type": "integer"
+          },
+          "num_unique_motifs": {
+            "title": "Num Unique Motifs",
+            "type": "integer"
+          },
+          "significant_pairs_005": {
+            "title": "Significant Pairs 005",
+            "type": "integer"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "total_pairs": {
+            "title": "Total Pairs",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "task_id",
+          "total_pairs",
+          "num_clusters",
+          "clusters",
+          "num_unique_motifs",
+          "significant_pairs_005",
+          "histogram"
+        ],
+        "title": "ResultSummaryResponse",
+        "type": "object"
+      },
+      "RotateTokenResponse": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "RotateTokenResponse",
+        "type": "object"
+      },
+      "RuntimeStats": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "p50": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P50"
+          },
+          "p95": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "P95"
+          },
+          "samples": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Samples",
+            "type": "array"
+          }
+        },
+        "required": [
+          "count",
+          "p50",
+          "p95",
+          "samples"
+        ],
+        "title": "RuntimeStats",
+        "type": "object"
+      },
+      "SpeciesDetail": {
+        "properties": {
+          "annotation_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Link"
+          },
+          "annotation_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Annotation Name"
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Description"
+          },
+          "gene_count": {
+            "title": "Gene Count",
+            "type": "integer"
+          },
+          "gene_sample": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Gene Sample",
+            "type": "array"
+          },
+          "genome_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genome Link"
+          },
+          "genome_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genome Name"
+          },
+          "humanized": {
+            "title": "Humanized",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "humanized",
+          "description",
+          "genome_name",
+          "genome_link",
+          "annotation_name",
+          "annotation_link",
+          "gene_count",
+          "gene_sample"
+        ],
+        "title": "SpeciesDetail",
+        "type": "object"
+      },
+      "SpeciesDetailResponse": {
+        "properties": {
+          "species": {
+            "$ref": "#/components/schemas/SpeciesDetail"
+          }
+        },
+        "required": [
+          "species"
+        ],
+        "title": "SpeciesDetailResponse",
+        "type": "object"
+      },
+      "TaskCreate": {
+        "properties": {
+          "email": {
+            "format": "email",
+            "title": "Email",
+            "type": "string"
+          },
+          "fasta_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fasta File"
+          },
+          "fimo_threshold": {
+            "default": 0.05,
+            "exclusiveMinimum": 0.0,
+            "maximum": 1.0,
+            "title": "Fimo Threshold",
+            "type": "number"
+          },
+          "genes_file": {
+            "title": "Genes File",
+            "type": "string"
+          },
+          "gff3_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gff3 File"
+          },
+          "ic_threshold": {
+            "default": 4,
+            "maximum": 32.0,
+            "minimum": 2.0,
+            "title": "Ic Threshold",
+            "type": "integer"
+          },
+          "max_match": {
+            "default": 5,
+            "maximum": 20.0,
+            "minimum": 2.0,
+            "title": "Max Match",
+            "type": "integer"
+          },
+          "meme_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meme File"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TaskMode"
+          },
+          "premade_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premade Index"
+          },
+          "promoter_length": {
+            "default": 1000,
+            "maximum": 100000.0,
+            "minimum": 20.0,
+            "title": "Promoter Length",
+            "type": "integer"
+          },
+          "promoter_num": {
+            "default": 5000,
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Promoter Num",
+            "type": "integer"
+          },
+          "promoters_overlap": {
+            "default": "NoOverlap",
+            "enum": [
+              "NoOverlap",
+              "AllowOverlap"
+            ],
+            "title": "Promoters Overlap",
+            "type": "string"
+          },
+          "session_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Session Token"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          },
+          "utr5": {
+            "default": "Yes",
+            "enum": [
+              "Yes",
+              "No"
+            ],
+            "title": "Utr5",
+            "type": "string"
+          }
+        },
+        "required": [
+          "email",
+          "mode",
+          "genes_file"
+        ],
+        "title": "TaskCreate",
+        "type": "object"
+      },
+      "TaskDebugResponse": {
+        "properties": {
+          "meta": {
+            "additionalProperties": true,
+            "title": "Meta",
+            "type": "object"
+          },
+          "stderr_tail": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stderr Tail"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "meta",
+          "stderr_tail"
+        ],
+        "title": "TaskDebugResponse",
+        "type": "object"
+      },
+      "TaskListResponse": {
+        "properties": {
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskResponse"
+            },
+            "title": "Tasks",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "tasks",
+          "total"
+        ],
+        "title": "TaskListResponse",
+        "type": "object"
+      },
+      "TaskMode": {
+        "enum": [
+          "promoters_pre",
+          "promoters",
+          "intervals"
+        ],
+        "title": "TaskMode",
+        "type": "string"
+      },
+      "TaskNoteResponse": {
+        "properties": {
+          "admin_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Note"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "admin_note"
+        ],
+        "title": "TaskNoteResponse",
+        "type": "object"
+      },
+      "TaskProgressResponse": {
+        "description": "Only ``running`` is present when nothing is being executed.",
+        "properties": {
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "running": {
+            "title": "Running",
+            "type": "boolean"
+          },
+          "stage": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage"
+          },
+          "stage_index": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stage Index"
+          },
+          "total_stages": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Total Stages"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "running"
+        ],
+        "title": "TaskProgressResponse",
+        "type": "object"
+      },
+      "TaskRerunResponse": {
+        "properties": {
+          "rerun_of": {
+            "title": "Rerun Of",
+            "type": "string"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "rerun_of"
+        ],
+        "title": "TaskRerunResponse",
+        "type": "object"
+      },
+      "TaskResponse": {
+        "properties": {
+          "admin_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Admin Note"
+          },
+          "completed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Completed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "effective_status": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effective Status"
+          },
+          "email": {
+            "title": "Email",
+            "type": "string"
+          },
+          "error_message": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Message"
+          },
+          "fasta_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fasta File"
+          },
+          "fimo_threshold": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fimo Threshold"
+          },
+          "genes_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Genes File"
+          },
+          "gff3_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gff3 File"
+          },
+          "ic_threshold": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ic Threshold"
+          },
+          "indexing_motif_db": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexing Motif Db"
+          },
+          "indexing_species": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Indexing Species"
+          },
+          "max_match": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Match"
+          },
+          "meme_file": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Meme File"
+          },
+          "mode": {
+            "$ref": "#/components/schemas/TaskMode"
+          },
+          "ncpu": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ncpu"
+          },
+          "partial_result_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partial Result Link"
+          },
+          "partial_result_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Partial Result Size Bytes"
+          },
+          "premade_index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Premade Index"
+          },
+          "promoter_length": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoter Length"
+          },
+          "promoter_num": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoter Num"
+          },
+          "promoters_overlap": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promoters Overlap"
+          },
+          "result_link": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Link"
+          },
+          "result_size_bytes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Result Size Bytes"
+          },
+          "runtime_estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EstimateResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "stages": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/TaskStage"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Stages"
+          },
+          "started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Started At"
+          },
+          "status": {
+            "$ref": "#/components/schemas/TaskStatus"
+          },
+          "task_id": {
+            "title": "Task Id",
+            "type": "string"
+          },
+          "utr5": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Utr5"
+          },
+          "warnings": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Warnings"
+          }
+        },
+        "required": [
+          "task_id",
+          "status",
+          "mode",
+          "email",
+          "result_link",
+          "result_size_bytes",
+          "partial_result_link",
+          "partial_result_size_bytes",
+          "created_at",
+          "started_at",
+          "completed_at",
+          "error_message",
+          "ic_threshold",
+          "max_match",
+          "promoter_num",
+          "fimo_threshold",
+          "promoter_length",
+          "utr5",
+          "promoters_overlap",
+          "genes_file",
+          "fasta_file",
+          "gff3_file",
+          "meme_file",
+          "premade_index",
+          "indexing_species",
+          "indexing_motif_db",
+          "runtime_estimate",
+          "ncpu",
+          "stages",
+          "warnings",
+          "effective_status",
+          "admin_note"
+        ],
+        "title": "TaskResponse",
+        "type": "object"
+      },
+      "TaskStage": {
+        "properties": {
+          "name": {
+            "enum": [
+              "indexing",
+              "pairing",
+              "heatmap",
+              "zip"
+            ],
+            "title": "Name",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "state": {
+            "enum": [
+              "pending",
+              "running",
+              "completed",
+              "failed",
+              "skipped",
+              "precomputed",
+              "empty"
+            ],
+            "title": "State",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "state",
+          "note"
+        ],
+        "title": "TaskStage",
+        "type": "object"
+      },
+      "TaskStatus": {
+        "enum": [
+          "pending",
+          "running",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "TaskStatus",
+        "type": "string"
+      },
+      "TopError": {
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message",
+          "count"
+        ],
+        "title": "TopError",
+        "type": "object"
+      },
+      "TrendPoint": {
+        "properties": {
+          "cancelled": {
+            "title": "Cancelled",
+            "type": "integer"
+          },
+          "completed": {
+            "title": "Completed",
+            "type": "integer"
+          },
+          "date": {
+            "title": "Date",
+            "type": "string"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "submitted": {
+            "title": "Submitted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "date",
+          "submitted",
+          "completed",
+          "failed",
+          "cancelled"
+        ],
+        "title": "TrendPoint",
+        "type": "object"
+      },
+      "UploadResponse": {
+        "properties": {
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size": {
+            "title": "Size",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "filename",
+          "path",
+          "size"
+        ],
+        "title": "UploadResponse",
+        "type": "object"
+      },
+      "UploadSessionResponse": {
+        "properties": {
+          "expires_in": {
+            "title": "Expires In",
+            "type": "integer"
+          },
+          "session_id": {
+            "title": "Session Id",
+            "type": "string"
+          },
+          "session_token": {
+            "title": "Session Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_id",
+          "session_token",
+          "expires_in"
+        ],
+        "title": "UploadSessionResponse",
+        "type": "object"
+      }
+    }
+  },
+  "info": {
+    "description": "Paired Motif Enrichment Tool - Task Submission and Management API",
+    "title": "PMET API",
+    "version": "1.0.0"
+  },
+  "openapi": "3.1.0",
+  "paths": {
+    "/api/admin/audit": {
+      "get": {
+        "description": "Return the most-recent audit records (newest first). Capped at 1000\nserver-side so an over-eager client can't make us read everything.",
+        "operationId": "get_audit_api_admin_audit_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "n",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "title": "N",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "category",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Category"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Audit",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/cleanup/preview": {
+      "get": {
+        "description": "Cheap preview \u2014 how many tasks would the next sweep delete?",
+        "operationId": "cleanup_preview_api_admin_cleanup_preview_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupPreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Cleanup Preview",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/cleanup/run": {
+      "post": {
+        "description": "Sweep once. ``retention_days`` is read from current config; the\noperator changes it via the settings card.",
+        "operationId": "cleanup_run_api_admin_cleanup_run_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CleanupReport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Cleanup Run",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/health/check": {
+      "get": {
+        "description": "Run all admin self-test probes and return the combined report.",
+        "operationId": "health_check_api_admin_health_check_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Health Check",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/login": {
+      "post": {
+        "operationId": "login_api_admin_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Login",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/logout": {
+      "post": {
+        "operationId": "logout_api_admin_logout_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OkResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Logout",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/me": {
+      "get": {
+        "description": "Used by the frontend to flip into admin mode. Returns 200 + is_admin\nrather than 401 so the frontend can render anonymously without spamming\nthe console with errors.\n\nAlso returns ``submissions_paused`` so the public /submit page can\nrender the maintenance banner without exposing a dedicated public\nendpoint. The flag isn't sensitive \u2014 anyone hitting POST /tasks\nwould learn about it anyway.",
+        "operationId": "me_api_admin_me_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Me",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/rotate-token": {
+      "post": {
+        "description": "Generate a fresh 256-bit hex token, write it to\n``admin_token.txt``, invalidate every active session, and return\nthe new token *once* so the operator can copy it to a password\nmanager.\n\nExisting sessions on other browsers / tabs are killed immediately\nbecause ``_drop_all_sessions()`` empties the session store; their cookies still carry a session_id, but that id is no\nlonger in the store, so ``require_admin`` will 401 them.",
+        "operationId": "rotate_token_api_admin_rotate_token_post",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RotateTokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Rotate Token",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/settings": {
+      "get": {
+        "operationId": "get_settings_api_admin_settings_get",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "admin"
+        ]
+      },
+      "put": {
+        "operationId": "update_settings_api_admin_settings_put",
+        "parameters": [
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminSettingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Update Settings",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/stats": {
+      "get": {
+        "operationId": "get_stats_api_admin_stats_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 365,
+              "minimum": 1,
+              "title": "Days",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminStatsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Stats",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/task/{task_id}/debug": {
+      "get": {
+        "description": "Pretty-printed metadata + stderr tail. Admin-only \u2014 exposes\nthings normal users shouldn't see (other clusters' email patterns,\nchosen IC threshold rationale, raw shell error messages).",
+        "operationId": "task_debug_api_admin_task__task_id__debug_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskDebugResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Task Debug",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/task/{task_id}/note": {
+      "put": {
+        "description": "Attach / clear an admin-authored note on a task. Visible to the\nuser as a banner on the task detail page (so the admin can say\n\"your task is delayed because the worker is rebooting\").",
+        "operationId": "task_set_note_api_admin_task__task_id__note_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdminNote"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskNoteResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Task Set Note",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/admin/task/{task_id}/rerun": {
+      "post": {
+        "description": "Duplicate the task with a fresh task_id and queue the rerun.\n\nUpload paths in the source metadata must still resolve on disk \u2014\nif a previous retention sweep deleted them the rerun would fail\ninside the workflow, so refuse upfront with 409.",
+        "operationId": "task_rerun_api_admin_task__task_id__rerun_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskRerunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Task Rerun",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/api/demo/example-result": {
+      "get": {
+        "operationId": "get_example_result_api_demo_example_result_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Example Result",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/{mode}/{kind}": {
+      "get": {
+        "operationId": "get_demo_file_api_demo__mode___kind__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Demo File",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/{mode}/{kind}/preview": {
+      "get": {
+        "description": "Stream the first ``lines`` lines of the demo file as plain text.\n\nPowers the side-drawer \"view example\" preview without forcing the\nclient to download a multi-hundred-megabyte FASTA/GFF3. ``lines`` is\nclamped to [1, _PREVIEW_LINES_CAP].\nThree-segment path so it slots in front of the two-segment download\nroute below without ordering games.",
+        "operationId": "get_demo_preview_api_demo__mode___kind__preview_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "mode",
+            "required": true,
+            "schema": {
+              "title": "Mode",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "lines",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "title": "Lines",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Demo Preview",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/files/issue-session": {
+      "post": {
+        "description": "Hand the caller a fresh ``(session_id, session_token)`` pair.\n\nThe frontend calls this once on /submit page mount and uses the pair\nfor every subsequent use-example / delete-upload during the same\nform session. Server keeps the token in a rolling in-memory map for\n``SESSION_TTL_SECONDS``; calls without a valid token are rejected\non use-example and DELETE.\n\nPer-IP rate limiting moved to nginx (``limit_req_zone`` against\n``$binary_remote_addr`` in deploy/nginx/nginx.conf). nginx sees the\nreal client IP at the connection level, which is more reliable than\nmaking the FastAPI process trust X-Forwarded-For; it also keeps the\ncap correct under multi-worker deployments where a per-process dict\nwould inflate the effective rate by N.",
+        "operationId": "issue_session_api_files_issue_session_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadSessionResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Issue Session",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/preview/{task_id}/{slot}": {
+      "get": {
+        "description": "Serve a size-capped text preview of a user-uploaded input file.\n\nStrict scope: only files inside `results/app/<task_id>/upload/` are\neligible. Server-side reference data (TAIR10 FASTA, motif libraries,\nprecomputed indexes) is *not* served \u2014 the path-confinement check\nwill 403 those even if a caller hand-crafts the slot. This keeps the\nendpoint from turning into a generic file reader and removes the\nrisk of the path-traversal class of bugs.\n\nThe cap (`_PREVIEW_BYTE_CAP`) is intentionally crude: read the first\nN bytes regardless of structure. For multi-MB FASTA / GFF3 inputs\nthe caller renders a \"showing first N MB of M MB\" banner; for a\nshort gene list the cap is never hit and the full file comes back.",
+        "operationId": "preview_uploaded_file_api_files_preview__task_id___slot__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "slot",
+            "required": true,
+            "schema": {
+              "title": "Slot",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FilePreviewResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Preview Uploaded File",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/upload": {
+      "delete": {
+        "description": "Delete a file the user previously uploaded.\n\nStrict scope: ``path`` must resolve to\n``RESULT_DIR/<upload_session_id>/upload/<filename>`` exactly. The\nX-PMET-Session-Token must be the one we issued for that session_id.\nThe token is intentionally a header rather than a query parameter so\nit does not land in browser history, access logs, or referrer-like\ntelemetry. The earlier revision only enforced the path shape, which\nlet any caller who knew (or guessed) a session_id delete that\nsession's files \u2014 fine on a closed VPN, not fine on a public domain.",
+        "operationId": "delete_upload_api_files_upload_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "path",
+            "required": true,
+            "schema": {
+              "title": "Path",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-PMET-Session-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Pmet-Session-Token"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeleteUploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Delete Upload",
+        "tags": [
+          "files"
+        ]
+      },
+      "post": {
+        "description": "Upload a file for PMET analysis.\n\nPublic-facing post-pmet.online: gated by the same session_token that\n/use-example and DELETE /upload require. The session id is a header\ninstead of a form field so we can validate it before asking Starlette\nto parse the multipart body; invalid callers are rejected before large\nuploads get spooled to /tmp. Per-request raw/decompressed caps bound a\nsingle file, and per-session quota bounds repeated use of one token.",
+        "operationId": "upload_file_api_files_upload_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "X-PMET-Session-Id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Pmet-Session-Id"
+            }
+          },
+          {
+            "in": "header",
+            "name": "X-PMET-Session-Token",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Pmet-Session-Token"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "properties": {
+                  "file": {
+                    "format": "binary",
+                    "type": "string"
+                  },
+                  "file_type": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "file",
+                  "file_type"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Upload File",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/files/use-example": {
+      "post": {
+        "description": "Return a read-only app demo file path for the user's task.\n\nSkips the wasteful \"browser fetches 116 MB FASTA, then re-uploads\nthe same 116 MB\" round-trip that the client-side Use Example flow\nused to do. Earlier revisions installed the file into upload/ via\ncopy and later symlink; the symlink avoided disk amplification but\ncreated a write-through hazard if a later same-name upload followed\nthe link. The safer model is zero install: workflow metadata points\nstraight at the immutable data/ asset, and docker mounts data/ read-only.\n\nGated by session_token (issued via /issue-session) so the submit flow\nkeeps one consistent server-issued session boundary.",
+        "operationId": "use_example_file_api_files_use_example_post",
+        "requestBody": {
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_use_example_file_api_files_use_example_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UploadResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Use Example File",
+        "tags": [
+          "files"
+        ]
+      }
+    },
+    "/api/indexing": {
+      "get": {
+        "description": "List available pre-computed indexing databases.\n\nScans data/precomputed_indexes/<species>/<motif_db>/ and returns one entry\nper (species, motif_db) pair so the submit page can populate the\npre-computed database dropdown without hard-coding.",
+        "operationId": "list_indexing_api_indexing_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexingListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "List Indexing",
+        "tags": [
+          "indexing"
+        ]
+      }
+    },
+    "/api/indexing/genomes": {
+      "get": {
+        "description": "Catalog of all documented genomes from genome_annotation.json.\n\nIndependent of which species are actually installed under\ndata/precomputed_indexes/ \u2014 this is the *catalog* the Data page\nadvertises (species, genome FASTA, annotation GFF3, description).\nPath-literal route, must be declared before \"/{species}\" so FastAPI\nmatches it before treating \"genomes\" as a species name.",
+        "operationId": "list_genomes_api_indexing_genomes_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenomeCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "List Genomes",
+        "tags": [
+          "indexing"
+        ]
+      }
+    },
+    "/api/indexing/motif-databases": {
+      "get": {
+        "description": "Catalog of motif databases (name -> source URL) from\nmotif_databases.json. Same path-literal-before-capture caveat as\nlist_genomes. Surfaces ``local_file`` so the Data page can offer a\ndirect download when ``data/motifs/<name>.meme`` is present.",
+        "operationId": "list_motif_databases_api_indexing_motif_databases_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MotifDbCatalogResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "List Motif Databases",
+        "tags": [
+          "indexing"
+        ]
+      }
+    },
+    "/api/indexing/motif-databases/{name}/file": {
+      "get": {
+        "description": "Stream the local data/motifs/<name>.meme file as a download.\n\nNo conflict with /{species}/{motif_db} since that route is two\nsegments; this is three. Still, _safe_component blocks traversal in\n`name`, and _local_meme_for re-anchors the resolved path under\nMOTIFS_DIR.",
+        "operationId": "download_motif_database_api_indexing_motif_databases__name__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "name",
+            "required": true,
+            "schema": {
+              "title": "Name",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Download Motif Database",
+        "tags": [
+          "indexing"
+        ]
+      }
+    },
+    "/api/indexing/{species}": {
+      "get": {
+        "description": "Species-level detail for the submit-form expandable panel.\n\nResolvable the moment a species is chosen \u2014 does not require the\nuser to also pick a motif database.",
+        "operationId": "get_species_detail_api_indexing__species__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "species",
+            "required": true,
+            "schema": {
+              "title": "Species",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeciesDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Species Detail",
+        "tags": [
+          "indexing"
+        ]
+      }
+    },
+    "/api/indexing/{species}/{motif_db}": {
+      "get": {
+        "description": "Motif-database-level detail (counts, source URL) for the\nsubmit-form expandable panel. Species block is served separately by\nget_species_detail so it can load the moment a species is picked.",
+        "operationId": "get_motif_db_detail_api_indexing__species___motif_db__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "species",
+            "required": true,
+            "schema": {
+              "title": "Species",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "motif_db",
+            "required": true,
+            "schema": {
+              "title": "Motif Db",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MotifDbDetailResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Motif Db Detail",
+        "tags": [
+          "indexing"
+        ]
+      }
+    },
+    "/api/results/{task_id}": {
+      "get": {
+        "description": "List motif-pair results for a task.\n\nDefault sort=true returns the most significant ``limit`` rows\n(lowest p_adj_bh first). The previous behaviour \u2014 first ``limit``\nrows in file order \u2014 silently misled callers like TaskQuickLook,\nwhich advertised \"Top 10 significant pairs\" but actually showed\n\"first 10 rows alphabetically\" because the source file is sorted by\nmotif1/motif2, not by p-value.",
+        "operationId": "get_task_results_api_results__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cluster",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cluster"
+            }
+          },
+          {
+            "description": "Max adjusted p-value (BH) filter",
+            "in": "query",
+            "name": "p_adj_max",
+            "required": false,
+            "schema": {
+              "default": 1.0,
+              "description": "Max adjusted p-value (BH) filter",
+              "title": "P Adj Max",
+              "type": "number"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 200,
+              "maximum": 5000,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "maximum": 100000,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Return rows ranked by p_adj_bh ascending. Set to false for raw file order.",
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "Return rows ranked by p_adj_bh ascending. Set to false for raw file order.",
+              "title": "Sort",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultRowsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Task Results",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/results/{task_id}/genes-used": {
+      "get": {
+        "operationId": "get_genes_used_api_results__task_id__genes_used_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GenesUsedResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Genes Used",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/results/{task_id}/raw": {
+      "get": {
+        "description": "Return the task's motif_output.txt as a plain text/tab-separated\nfile, with no row cap and no server-side filtering.\n\nWhy this exists alongside `/{task_id}`: the JSON endpoint applies a\npaginated `limit` (default 200, hard ceiling 5000) and returns\nrows in file order, which is the order pair_parallel writes them\n\u2014 basically by cluster + motif name, *not* by significance. For\ninputs with > limit rows that's enough: the visualizer's\nmotif-selection scoring needs every row to compute \u03a3 \u2212log10(p_adj)\ncorrectly, and the most significant pairs can sit anywhere in the\nfile. Truncation produced different heatmaps than the file-upload\npath for the same task (verified on pmet_04359f067bbd: 18984\nrows, only 360 Bonferroni-significant, 5000-row truncation\nsilently dropped most of those).\n\nThis endpoint hands the raw file back so the frontend can run\nparsePmetFile against the same bytes that the upload-zone path\nfeeds \u2014 single source of truth, no truncation, no parser drift.",
+        "operationId": "get_task_raw_output_api_results__task_id__raw_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/tab-separated-values": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Task Raw Output",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/results/{task_id}/summary": {
+      "get": {
+        "operationId": "get_result_summary_api_results__task_id__summary_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResultSummaryResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Result Summary",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/tasks": {
+      "get": {
+        "description": "List tasks, newest first by created_at. Filter by exact email\nmatch, by task_id, or both.\n\nAnonymous callers must supply at least one filter, and task_id must\nthen match exactly: listing everything or searching by fragment would\nexpose other users' emails and task ids. Admins may list everything\nand search task_id by substring.\n\nFiltering happens BEFORE\npagination \u2014 the prior revision sliced the file list first, which\nmade an email-filtered search silently return empty whenever the\nfirst `limit` newest files happened not to match (real matches sat\non disk further down).\n\nWhy sort on the JSON's created_at rather than the filename: task ids\nare user-supplied UUIDs (frontend generates one per submit), so\nfilename-lex order is effectively random. Sorting on created_at \u2014\nan ISO-8601 timestamp, which lex-sorts the same as chronologically\nwhen the timezone is consistent \u2014 gives the user a stable\n\"newest first\" view. mtime would be wrong because every status\nupdate rewrites the file.",
+        "operationId": "list_tasks_api_tasks_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "email",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Email"
+            }
+          },
+          {
+            "in": "query",
+            "name": "task_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Task Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "List Tasks",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "post": {
+        "description": "Create a new PMET task",
+        "operationId": "create_task_api_tasks_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaskCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Create Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/estimate": {
+      "post": {
+        "description": "Predict task runtime from input metadata. Returns a range\n[estimate, 2 \u00d7 estimate]; the upper bound is the conservative figure\nthe UI surfaces. The backend reads file paths to fill in motif /\ngene / fasta-size counts if the caller didn't precompute them.",
+        "operationId": "estimate_task_api_tasks_estimate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EstimatePayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EstimateResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Estimate Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}": {
+      "get": {
+        "description": "Get task status and details",
+        "operationId": "get_task_api_tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/cancel": {
+      "post": {
+        "description": "Admin-only: terminate a running task.\n\nThis only marks the task: the worker sees the mark, stops the workflow and\nleaves the state alone. A task still in the queue is skipped the same way.",
+        "operationId": "cancel_task_api_tasks__task_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "cookie",
+            "name": "pmet_admin",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Pmet Admin"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CancelResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Cancel Task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/partial-result": {
+      "get": {
+        "description": "Download motif_output.txt directly when the task was marked failed\nbut the pairing stage finished. Companion to the partial_result_link\nfield surfaced by GET /tasks/{id}. The task must be a known one (its\nJSON exists); we do not check status \u2014 by the time the link reaches\nthe user, get_task already gated on status==failed.",
+        "operationId": "download_partial_result_api_tasks__task_id__partial_result_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/octet-stream": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Download Partial Result",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/progress": {
+      "get": {
+        "description": "Return the live progress.json the worker writes via\nscripts/workflows/common.sh. Returns {\"running\": false} when the file is\nabsent (task not started yet, already finished, or never instrumented).\n\nDefensive: if the task JSON says completed/failed/cancelled we return\nnot-running regardless of file presence \u2014 covers the case where the\nexecutor's cleanup didn't run (worker SIGKILLed mid-write) and a\nstale progress.json would otherwise make the UI show a phantom\nprogress bar.",
+        "operationId": "get_task_progress_api_tasks__task_id__progress_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskProgressResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Task Progress",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/result": {
+      "get": {
+        "description": "Download task result as zip file",
+        "operationId": "download_result_api_tasks__task_id__result_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Download Result",
+        "tags": [
+          "tasks"
+        ]
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { TaskResponse } from './types';
+import { TaskResponse, TaskCreate } from './types';
 
 interface TaskStore {
   currentTask: TaskResponse | null;
@@ -61,25 +61,20 @@ export interface ModePaths {
 // between Use-Built-in-Species ↔ Bring-Your-Own-Genome doesn't
 // trample mode-specific tweaks (e.g. a custom IC threshold the
 // user set under one mode shouldn't follow them into another).
-export interface ModeParams {
-  ic_threshold: number;
-  max_match: number;
-  promoter_num: number;
-  fimo_threshold: number;
-  promoter_length: number;
-  utr5: string;
-  promoters_overlap: string;
-}
+export type ModeParams = Required<Pick<TaskCreate,
+  | 'ic_threshold' | 'max_match' | 'promoter_num' | 'fimo_threshold'
+  | 'promoter_length' | 'utr5' | 'promoters_overlap'
+>>;
 
 const emptyFiles: ModeFiles = { genes: null, fasta: null, gff3: null, meme: null, premade_index: '' };
 const emptyPaths: ModePaths = { genes: '', fasta: '', gff3: '', meme: '' };
 const defaultParams: ModeParams = {
-  ic_threshold: 24,
+  ic_threshold: 4,
   max_match: 5,
   promoter_num: 5000,
   fimo_threshold: 0.05,
   promoter_length: 1000,
-  utr5: 'No',
+  utr5: 'Yes',
   promoters_overlap: 'NoOverlap',
 };
 

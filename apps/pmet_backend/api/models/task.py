@@ -1,7 +1,9 @@
 from datetime import datetime
 from enum import Enum
-from typing import Optional
-from pydantic import BaseModel, EmailStr, Field
+from typing import Literal, Optional
+from pydantic import BaseModel, EmailStr, Field, model_validator
+
+from .base import ResponseModel
 
 
 class TaskMode(str, Enum):
@@ -18,6 +20,14 @@ class TaskStatus(str, Enum):
     CANCELLED = "cancelled"
 
 
+# Input files each mode's workflow reads (see services/executor.py).
+_REQUIRED_FILES = {
+    TaskMode.PROMOTERS_PRE: ("genes_file", "premade_index"),
+    TaskMode.PROMOTERS: ("genes_file", "fasta_file", "gff3_file", "meme_file"),
+    TaskMode.INTERVALS: ("genes_file", "fasta_file", "meme_file"),
+}
+
+
 class TaskCreate(BaseModel):
     email: EmailStr
     mode: TaskMode
@@ -29,15 +39,18 @@ class TaskCreate(BaseModel):
     session_token: Optional[str] = None
 
     # Common parameters
-    ic_threshold: int = Field(default=24, ge=2, le=32)
+    ic_threshold: int = Field(default=4, ge=2, le=32)
     max_match: int = Field(default=5, ge=2, le=20)
-    promoter_num: int = Field(default=5000)
-    fimo_threshold: float = Field(default=0.05)
+    # The scripts accept any positive value; the upper bounds only stop
+    # absurd input, well above what the submit form offers.
+    promoter_num: int = Field(default=5000, ge=1, le=1_000_000)
+    # A p-value cutoff.
+    fimo_threshold: float = Field(default=0.05, gt=0, le=1)
 
     # promoters mode specific
-    promoter_length: Optional[int] = Field(default=1000)
-    utr5: Optional[str] = Field(default="No")
-    promoters_overlap: Optional[str] = Field(default="NoOverlap")
+    promoter_length: int = Field(default=1000, ge=20, le=100_000)
+    utr5: Literal["Yes", "No"] = "Yes"
+    promoters_overlap: Literal["NoOverlap", "AllowOverlap"] = "NoOverlap"
 
     # File paths (relative to result dir)
     genes_file: str
@@ -46,8 +59,54 @@ class TaskCreate(BaseModel):
     meme_file: Optional[str] = None
     premade_index: Optional[str] = None
 
+    @model_validator(mode="after")
+    def _require_mode_files(self):
+        missing = [name for name in _REQUIRED_FILES[self.mode] if not getattr(self, name)]
+        if missing:
+            raise ValueError(f"mode {self.mode.value} requires: {', '.join(missing)}")
+        return self
 
-class TaskResponse(BaseModel):
+
+class TaskStage(ResponseModel):
+    name: Literal["indexing", "pairing", "heatmap", "zip"]
+    # "precomputed" = absent by mode design; "empty" = ran, nothing to show.
+    state: Literal["pending", "running", "completed", "failed", "skipped", "precomputed", "empty"]
+    note: Optional[str] = None
+
+
+class EstimateFactors(ResponseModel):
+    mode: str
+    ncpu: int
+    n_motifs: int
+    n_target_genes: int
+    n_intervals: int
+    fasta_size_bytes: int
+
+
+class EstimateResponse(ResponseModel):
+    estimate_seconds: int
+    lower_seconds: int
+    upper_seconds: int
+    factors: EstimateFactors
+
+
+class TaskProgressResponse(BaseModel):
+    """Only ``running`` is present when nothing is being executed."""
+
+    running: bool
+    stage: Optional[str] = None
+    stage_index: Optional[int] = None
+    total_stages: Optional[int] = None
+    label: Optional[str] = None
+    updated_at: Optional[str] = None
+
+
+class CancelResponse(ResponseModel):
+    ok: bool
+    task_id: str
+
+
+class TaskResponse(ResponseModel):
     task_id: str
     status: TaskStatus
     mode: TaskMode
@@ -91,10 +150,10 @@ class TaskResponse(BaseModel):
     premade_index: Optional[str] = None
     indexing_species: Optional[str] = None
     indexing_motif_db: Optional[str] = None
-    runtime_estimate: Optional[dict] = None
+    runtime_estimate: Optional[EstimateResponse] = None
 
-    # Worker thread count read from current config (deploy/configure/
-    # cpu_configuration.txt). Not historically frozen — reflects what
+    # Worker thread count read from current config (PMET_THREADS in
+    # deploy/.env). Not historically frozen — reflects what
     # the worker would use *now* if the same task were rerun.
     ncpu: Optional[int] = None
 
@@ -103,7 +162,7 @@ class TaskResponse(BaseModel):
     # adds the "WHICH stage produced output" detail that lets the UI
     # render a timeline + warnings panel without changing the persisted
     # status. Each stage entry: {name, state, note?}.
-    stages: Optional[list[dict]] = None
+    stages: Optional[list[TaskStage]] = None
     # Human-readable warnings derived from skipped stages with notes
     # (e.g. "heatmap: rendering failed; motif_output.txt is complete").
     warnings: Optional[list[str]] = None
@@ -115,10 +174,8 @@ class TaskResponse(BaseModel):
     # as a banner on the user's task detail page; null when unset.
     admin_note: Optional[str] = None
 
-    class Config:
-        from_attributes = True
 
 
-class TaskListResponse(BaseModel):
+class TaskListResponse(ResponseModel):
     tasks: list[TaskResponse]
     total: int

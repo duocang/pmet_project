@@ -1,5 +1,6 @@
 'use client';
 
+import toast from 'react-hot-toast';
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminApi } from '@/lib/api';
@@ -19,15 +20,18 @@ export default function AdminDashboardPage() {
   const [loggingOut, setLoggingOut] = useState(false);
 
   useEffect(() => {
-    if (checked && !isAdmin) router.replace('/admin/login?next=/admin');
-  }, [checked, isAdmin, router]);
+    // Explicit logout paths navigate by themselves; don't override them.
+    if (checked && !isAdmin && !loggingOut) router.replace('/admin/login?next=/admin');
+  }, [checked, isAdmin, loggingOut, router]);
 
   const logout = async () => {
     setLoggingOut(true);
     try {
       await adminApi.logout();
     } catch {
-      // Ignore — cookie may already be gone; we'll reset state anyway.
+      // This browser is signed out regardless; say that the server side
+      // may still hold the session.
+      toast.error(t('admin.dashboard.logout.unrevoked'));
     }
     reset();
     router.replace('/');
@@ -92,7 +96,7 @@ export default function AdminDashboardPage() {
         <h2 className="text-sm font-semibold uppercase tracking-wider text-slate-500">
           {t('admin.dashboard.section.danger')}
         </h2>
-        <DangerZone />
+        <DangerZone onLogout={() => setLoggingOut(true)} />
       </section>
     </div>
   );

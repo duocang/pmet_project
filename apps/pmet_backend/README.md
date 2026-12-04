@@ -10,7 +10,7 @@
 
 | | |
 |---|---|
-| [1. What this is](#en-1) | [4. Smoke test](#en-4) |
+| [1. What this is](#en-1) | [4. Tests](#en-4) |
 | [2. Quick start](#en-2) | [5. Environment variables](#en-5) |
 | [3. API endpoints](#en-3) | [6. Architecture](#en-6) |
 
@@ -18,7 +18,7 @@
 
 ## 1. What this is
 
-The server-side of the PMET web app: a FastAPI HTTP layer plus a Celery worker that does the actual heavy lifting. The HTTP layer takes task submissions from the UI, drops them on a Redis queue; the worker picks them up, runs the corresponding workflow script (under `scripts/workflows/`), tracks progress, mails the user when done. A side process (`liveness-watchdog`) kills any task that goes silent for more than 15 minutes.
+The server-side of the PMET web app: a FastAPI HTTP layer plus a Celery worker that does the actual heavy lifting. The HTTP layer takes task submissions from the UI, drops them on a Redis queue; the worker picks them up, runs the corresponding workflow script (under `scripts/workflows/`), tracks progress, mails the user when done. A side process (`liveness-watchdog`) kills any task that reports no progress for 15 minutes and uses no CPU.
 
 Production runs in docker (`make up` from the repo root). This README covers the case where you want to bypass docker — iterate on Python code with auto-reload, run the smoke test, or just look up an env var or endpoint.
 
@@ -52,7 +52,7 @@ celery -A worker.celery_app worker --loglevel=info
 | GET  | `/health`                          | Health check |
 | GET  | `/docs`                            | Swagger UI |
 | POST | `/api/tasks`                       | Create a new PMET task |
-| GET  | `/api/tasks`                       | List tasks (server-side filtered + paginated) |
+| GET  | `/api/tasks`                       | List tasks (server-side filtered + paginated). Without admin login, requires an exact `email` or exact `task_id`; admins may list all and search `task_id` by substring |
 | GET  | `/api/tasks/{id}`                  | Task detail (status, stages, partial-result link if any) |
 | GET  | `/api/tasks/{id}/result`           | Download the success-case zip |
 | GET  | `/api/tasks/{id}/partial-result`   | Stream `motif_output.txt` for failed-but-have-output tasks |
@@ -63,16 +63,12 @@ celery -A worker.celery_app worker --loglevel=info
 
 <a id="en-4"></a>
 
-## 4. Smoke test
+## 4. Tests
 
-A 5-stage import-and-load check that catches the obvious "did I break something" cases without needing docker. Hits each of the five top-level pieces (config, Pydantic models, storage service, executor, FastAPI app object) and reports per-stage PASS/FAIL.
+Backend tests run on the host, no docker needed (see [tests/README.md](../../tests/README.md)):
 
 ```bash
-# Run on the host (needs `pip install -r requirements.txt` first).
-python test_api.py
-
-# Or run inside the backend docker image (no host deps needed; image already has them).
-cd deploy && make test
+make test-unit
 ```
 
 **Needs** — `python3` plus the backend deps (`pip install -r requirements.txt`), since each stage actually imports the production module. Doesn't need Redis or a running Celery worker.
@@ -117,14 +113,12 @@ A `✗` in any stage means that stage failed; the line right after it is the act
 | Variable | Default | Description |
 |---|---|---|
 | `REDIS_URL`               | `redis://localhost:6379/0`        | Redis connection URL |
+| `PMET_CORS_ORIGINS`       | empty (same-origin only)          | Comma-separated origins allowed to call the API, e.g. `http://localhost:3000` for `next dev` |
 | `PMET_WORKERS`            | `2`                               | Number of Celery worker processes |
 | `PMET_RESULT_DIR_REL`     | `results/app`                     | Per-task output dir (relative to the backend's `RESULT_DIR` root) |
-| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                           | watchdog kills tasks idle longer than this |
+| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                           | watchdog kills tasks without progress for this long, unless they use CPU |
 | `PMET_WATCHDOG_POLL_SEC`  | `60`                              | watchdog scan period |
-| `PMET_MINHASH_MIN`        | unset                             | force MinHash prefilter K (opt-in; off by default — see [docs/perf/minhash_calibration.md](../../docs/perf/minhash_calibration.md)) |
-| `PMET_MINHASH_THRESHOLD`  | `500`                             | motif-count threshold for auto-enabling MinHash |
-| `PMET_MINHASH_DEFAULT`    | `0`                               | K used when auto-enabled (0 disables) |
-| `PUBLIC_BASE_URL`         | unset (read from `deploy/configure/public_base_url.txt`) | bare-domain deployment URL (e.g. `https://pmet.example.org`); used to build absolute links in outbound emails (task-detail page + partial-result API). Unset → emails ship without a clickable button |
+| `PMET_PUBLIC_URL`         | unset | bare-domain deployment URL (e.g. `https://pmet.example.org`); used to build absolute links in outbound emails (task-detail page + partial-result API). Unset → emails ship without a clickable button |
 
 <a id="en-6"></a>
 
@@ -154,8 +148,7 @@ pmet_backend/
 │   └── database.py          SQLite metadata store
 ├── config.py                configuration
 ├── requirements.txt
-├── Dockerfile
-└── test_api.py              5-stage smoke (run with `python test_api.py`)
+└── Dockerfile
 ```
 
 ---
@@ -166,7 +159,7 @@ pmet_backend/
 
 | | |
 |---|---|
-| [1. 这是什么](#cn-1) | [4. Smoke 测试](#cn-4) |
+| [1. 这是什么](#cn-1) | [4. 测试](#cn-4) |
 | [2. Quick start](#cn-2) | [5. 环境变量](#cn-5) |
 | [3. API 端点](#cn-3) | [6. 目录结构](#cn-6) |
 
@@ -174,7 +167,7 @@ pmet_backend/
 
 ## 1. 这是什么
 
-PMET web 应用的服务端：FastAPI 这层 HTTP 接口加一个 Celery worker 干重活。HTTP 接收前端提交的任务、扔到 Redis 队列；worker 把它捡起来、跑对应的 workflow 脚本（在 `scripts/workflows/` 下）、跟进进度、跑完给用户发邮件。一个守护进程（`liveness-watchdog`）会杀掉任何超过 15 分钟没动静的任务。
+PMET web 应用的服务端：FastAPI 这层 HTTP 接口加一个 Celery worker 干重活。HTTP 接收前端提交的任务、扔到 Redis 队列；worker 把它捡起来、跑对应的 workflow 脚本（在 `scripts/workflows/` 下）、跟进进度、跑完给用户发邮件。一个守护进程（`liveness-watchdog`）会杀掉超过 15 分钟没有进度、也不占 CPU 的任务。
 
 生产环境是 docker 栈（仓库根 `make up`）。这份 README 是给想绕开 docker 的场景看的 —— 改 Python 代码要热加载、跑 smoke、或只是查一下某个 env var、某个端点。
 
@@ -208,7 +201,7 @@ celery -A worker.celery_app worker --loglevel=info
 | GET  | `/health`                          | 健康检查 |
 | GET  | `/docs`                            | Swagger UI |
 | POST | `/api/tasks`                       | 创建新 PMET 任务 |
-| GET  | `/api/tasks`                       | 列任务（服务端过滤 + 分页） |
+| GET  | `/api/tasks`                       | 列任务（服务端过滤 + 分页）。未登录管理员时必须提供精确的 `email` 或 `task_id`；管理员可列全部、按 `task_id` 子串搜索 |
 | GET  | `/api/tasks/{id}`                  | 任务详情（status、stages、若有 partial-result link） |
 | GET  | `/api/tasks/{id}/result`           | 下载成功 case 的 zip |
 | GET  | `/api/tasks/{id}/partial-result`   | 流式下载 `motif_output.txt`（失败但有产物的任务） |
@@ -219,16 +212,12 @@ celery -A worker.celery_app worker --loglevel=info
 
 <a id="cn-4"></a>
 
-## 4. Smoke 测试
+## 4. 测试
 
-5 stage 的 import + load 检查，不用 docker 就能逮住"我是不是把什么弄坏了"这类常见问题。逐个戳后端的 5 大件（config、Pydantic 模型、存储服务、executor、FastAPI app 对象），逐 stage 报 PASS/FAIL。
+后端测试直接在 host 上跑，不用 docker（见 [tests/README.md](../../tests/README.md)）：
 
 ```bash
-# host 上跑（先 `pip install -r requirements.txt`）。
-python test_api.py
-
-# 或在后端 docker 镜像里跑（无需 host 依赖；镜像里都装了）。
-cd deploy && make test
+make test-unit
 ```
 
 **需要** —— `python3` 加后端依赖（`pip install -r requirements.txt`），因为每个 stage 都真的 import 生产模块。不需要 Redis、不需要 Celery worker 在跑。
@@ -273,14 +262,12 @@ RESULTS: 5/5 passed
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `REDIS_URL`                 | `redis://localhost:6379/0` | Redis 连接 URL |
+| `PMET_CORS_ORIGINS`         | 空（仅同源）               | 允许调用 API 的来源，逗号分隔；`next dev` 时设为 `http://localhost:3000` |
 | `PMET_WORKERS`              | `2`                        | Celery worker 进程数 |
 | `PMET_RESULT_DIR_REL`       | `results/app`              | 单任务输出目录（相对于后端 `RESULT_DIR` 根） |
-| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                      | watchdog 杀超过此秒数无 progress 的任务 |
+| `PMET_LIVENESS_TIMEOUT_SEC` | `900`                      | watchdog 杀超过此秒数无 progress 且不占 CPU 的任务 |
 | `PMET_WATCHDOG_POLL_SEC`    | `60`                       | watchdog 扫描周期 |
-| `PMET_MINHASH_MIN`          | 未设                       | 强制启用 MinHash 粗筛 K（opt-in；默认关闭，详见 [docs/perf/minhash_calibration.md](../../docs/perf/minhash_calibration.md)） |
-| `PMET_MINHASH_THRESHOLD`    | `500`                      | 自动启用 MinHash 的 motif 数门槛 |
-| `PMET_MINHASH_DEFAULT`      | `0`                        | 自动启用时使用的 K（0 即不启用） |
-| `PUBLIC_BASE_URL`           | 未设（读 `deploy/configure/public_base_url.txt`） | 部署的裸域名 URL（例如 `https://pmet.example.org`）；用来在外发邮件里拼绝对链接（任务详情页 + partial-result API）。未设 → 邮件照发，但没有可点的按钮 |
+| `PMET_PUBLIC_URL`           | 未设 | 部署的裸域名 URL（例如 `https://pmet.example.org`）；用来在外发邮件里拼绝对链接（任务详情页 + partial-result API）。未设 → 邮件照发，但没有可点的按钮 |
 
 <a id="cn-6"></a>
 
@@ -310,6 +297,5 @@ pmet_backend/
 │   └── database.py          SQLite 元数据
 ├── config.py                配置
 ├── requirements.txt
-├── Dockerfile
-└── test_api.py              5 stage smoke（`python test_api.py`）
+└── Dockerfile
 ```

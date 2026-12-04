@@ -16,7 +16,7 @@ export interface ExampleItem {
   filename: string;
 }
 
-// Same palette as GeneClusterFilter / scripts/r/process_pmet_result.R so
+// Same palette as GeneClusterFilter / scripts/plotting/process_pmet_result.R so
 // chip colours stay stable across the submit form, the gene-cluster
 // filter, and downstream visualisations. Index modulo length covers any
 // future catalog growth past 7 entries.

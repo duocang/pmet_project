@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { taskApi } from '@/lib/api';
+import { adminApi, errorDetail, taskApi } from '@/lib/api';
 import { TaskMode, TaskResponse, TaskStatus } from '@/lib/types';
 import TaskCard from '@/components/TaskCard';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -10,9 +10,9 @@ import { useAdminStore } from '@/lib/adminStore';
 
 // Search ?q= survives navigating away and back so results don't vanish on
 // tab switch. A query that contains '@' is treated as an email (exact
-// match); otherwise it's a task_id substring filter — both wired into the
-// API. For admins the same input still drives the email/id filter, but the
-// "no query → empty list" gate is dropped (admins always see everything).
+// match); otherwise it's a task_id filter. The API requires a full task ID
+// from anonymous callers; admins may search by substring and may list
+// everything without a query.
 function parseQuery(raw: string): { email?: string; task_id?: string } {
   const q = raw.trim();
   if (!q) return {};
@@ -47,6 +47,17 @@ function TasksPageInner() {
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
 
+  // Admin sessions live in API memory, so a restart or logout elsewhere can
+  // leave this tab thinking it is still admin. A filtered list request still
+  // answers 200 as anonymous then, so ask the server rather than wait for a 401.
+  const dropExpiredAdmin = useCallback(async () => {
+    const me = await adminApi.me().catch(() => null);
+    if (!me || me.is_admin) return false;
+    setTasks([]);
+    useAdminStore.getState().setStatus(false, me.submissions_paused);
+    return true;
+  }, []);
+
   // Restore last search if URL has none (covers navbar tab clicks).
   useEffect(() => {
     if (urlQuery) return;
@@ -68,14 +79,16 @@ function TasksPageInner() {
       if (showLoading) setLoading(true);
       try {
         const response = await taskApi.list(filter, 200);
+        if (isAdmin && (await dropExpiredAdmin())) return;
         setTasks(response.tasks);
       } catch (error) {
+        if (isAdmin) await dropExpiredAdmin();
         console.error('Failed to fetch tasks:', error);
       } finally {
         if (showLoading) setLoading(false);
       }
     },
-    [isAdmin],
+    [isAdmin, dropExpiredAdmin],
   );
 
   useEffect(() => {
@@ -101,13 +114,17 @@ function TasksPageInner() {
       if (q) window.sessionStorage.setItem(STORAGE_KEY, q);
       else window.sessionStorage.removeItem(STORAGE_KEY);
     }
-    router.push(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks');
+    // An unchanged query leaves the URL as it is, so refetch explicitly.
+    if (q === urlQuery.trim()) fetchTasks(urlQuery);
+    else router.push(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks');
   };
 
   // Client-side filter pass for the admin-only knobs (status / mode / date).
   // We do these client-side so the backend stays simple; with limit=200 the
   // payload is tiny and the user never sees more than a screenful at a time.
   const filteredTasks = useMemo(() => {
+    // The controls are hidden from non-admins, so their values must not apply.
+    if (!isAdmin) return tasks;
     return tasks.filter((task) => {
       if (statusFilter !== 'all' && task.status !== statusFilter) return false;
       if (modeFilter !== 'all' && task.mode !== modeFilter) return false;
@@ -124,7 +141,7 @@ function TasksPageInner() {
       }
       return true;
     });
-  }, [tasks, statusFilter, modeFilter, dateFrom, dateTo]);
+  }, [tasks, isAdmin, statusFilter, modeFilter, dateFrom, dateTo]);
 
   const handleCancel = async (taskId: string) => {
     const reason = window.prompt(t('admin.cancel.prompt')) ?? undefined;
@@ -136,7 +153,8 @@ function TasksPageInner() {
       await taskApi.cancel(taskId, reason);
       fetchTasks(urlQuery, false);
     } catch (e: any) {
-      alert(e?.response?.data?.detail || t('admin.cancel.error'));
+      await dropExpiredAdmin();
+      alert(errorDetail(e) ?? t('admin.cancel.error'));
     }
   };
 
@@ -159,7 +177,7 @@ function TasksPageInner() {
       <div className="card mb-6 space-y-4">
         <div>
           <label className="block text-sm text-slate-600 mb-2">
-            {t('tasks.search.label')}
+            {t(isAdmin ? 'tasks.search.label.admin' : 'tasks.search.label')}
           </label>
           <div className="flex gap-4">
             <input

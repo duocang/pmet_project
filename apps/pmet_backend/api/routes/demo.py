@@ -22,21 +22,21 @@ DEMO_FILES: dict[tuple[str, str], tuple[str, str]] = {
     ("promoters", "fasta"):     ("reference/TAIR10.fasta",                   "TAIR10.fasta"),
     ("promoters", "gff3"):      ("reference/TAIR10.gff3",                    "TAIR10.gff3"),
     ("promoters", "meme"):      ("motifs/Franco-Zorrilla_et_al_2014.meme",   "Franco-Zorrilla_et_al_2014.meme"),
-    ("intervals", "genes"):     ("demos/intervals/indexing/peaks.txt",       "peaks.txt"),
-    ("intervals", "fasta"):     ("demos/intervals/indexing/intervals.fa",    "intervals.fa"),
-    ("intervals", "meme"):      ("demos/intervals/indexing/motif.meme",      "motif.meme"),
+    ("intervals", "genes"):     ("examples/intervals/peaks.txt",       "peaks.txt"),
+    ("intervals", "fasta"):     ("examples/intervals/intervals.fa",    "intervals.fa"),
+    ("intervals", "meme"):      ("examples/intervals/motif.meme",      "motif.meme"),
 }
 
 
-@router.get("/example-result")
+@router.get("/example-result", response_class=FileResponse, responses={200: {"content": {"text/plain": {}}}})
 async def get_example_result():
-    full = config.PROJECT_ROOT / "data" / "demos" / "results" / "example_pmet_result.txt"
+    full = config.PROJECT_ROOT / "data" / "examples" / "example_pmet_result.txt"
     if not full.exists():
         raise HTTPException(status_code=404, detail="Example result file missing on server")
     return FileResponse(path=str(full), filename="example_pmet_result.txt", media_type="text/plain")
 
 
-@router.get("/{mode}/{kind}/preview")
+@router.get("/{mode}/{kind}/preview", response_class=PlainTextResponse)
 async def get_demo_preview(mode: str, kind: str, lines: int = 200):
     """Stream the first ``lines`` lines of the demo file as plain text.
 
@@ -64,7 +64,7 @@ async def get_demo_preview(mode: str, kind: str, lines: int = 200):
     return PlainTextResponse("".join(out))
 
 
-@router.get("/{mode}/{kind}")
+@router.get("/{mode}/{kind}", response_class=FileResponse, responses={200: {"content": {"application/octet-stream": {}}}})
 async def get_demo_file(mode: str, kind: str):
     entry = DEMO_FILES.get((mode, kind))
     if not entry:

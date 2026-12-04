@@ -1,21 +1,25 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
 import json
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
-from ..models.task import TaskCreate, TaskResponse, TaskStatus, TaskMode, TaskListResponse
+from ..models.task import (
+    CancelResponse, EstimateResponse, TaskCreate, TaskListResponse, TaskMode,
+    TaskProgressResponse, TaskResponse, TaskStatus,
+)
 from ..upload_sessions import UPLOAD_SESSION_RE, consume_upload_session, validate_upload_session
 from ...config import config
-from ...proc import kill_process_tree
+from ...task_store import task_lock, write_task_meta
 from ...services.storage import StorageService
 from ...services.mail import MailService
 from ...services.stage_status import infer_stages, derive_warnings, derive_effective_status
 from ...services import audit
-from .admin import require_admin, _client_ip
+from .admin import require_admin, is_admin, _client_ip
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 storage = StorageService()
@@ -236,7 +240,7 @@ def _premade_index_summary(premade_index: Optional[str]) -> dict:
 def _load_runtime_calibration() -> dict:
     """Hot-read coefficients on each estimate call so admins can tune without
     restarting the worker."""
-    path = config.PROJECT_ROOT / "data" / "configure" / "runtime_calibration.json"
+    path = config.METADATA_DIR / "runtime_calibration.json"
     if not path.exists():
         return {}
     try:
@@ -456,8 +460,7 @@ async def create_task(task: TaskCreate):
     task_meta["runtime_estimate"] = _runtime_estimate_response(task_meta)
     task_meta.update(_premade_index_summary(task_meta.get("premade_index")))
 
-    meta_file.parent.mkdir(parents=True, exist_ok=True)
-    meta_file.write_text(json.dumps(task_meta, indent=2))
+    write_task_meta(meta_file, task_meta)
 
     # Build result link — points at the frontend task-detail page so the
     # email is independent of any zip-download path.
@@ -493,8 +496,10 @@ async def get_task(task_id: str):
     task_data = json.loads(task_file.read_text())
     view = _compute_task_view(task_data, task_id)
 
-    runtime_estimate = task_data.get("runtime_estimate")
-    if not runtime_estimate:
+    try:
+        runtime_estimate = EstimateResponse.model_validate(task_data.get("runtime_estimate"))
+    except ValidationError:
+        # Missing, or incomplete in an old or hand-edited task file.
         runtime_estimate = _runtime_estimate_response(task_data)
     index_summary = _premade_index_summary(task_data.get("premade_index"))
 
@@ -534,7 +539,7 @@ async def get_task(task_id: str):
     )
 
 
-@router.get("/{task_id}/result")
+@router.get("/{task_id}/result", response_class=FileResponse, responses={200: {"content": {"application/zip": {}}}})
 async def download_result(task_id: str):
     """Download task result as zip file"""
     result_zip = config.RESULT_DIR / f"{task_id}.zip"
@@ -543,7 +548,7 @@ async def download_result(task_id: str):
     return FileResponse(result_zip, media_type="application/zip", filename=f"{task_id}.zip")
 
 
-@router.get("/{task_id}/partial-result")
+@router.get("/{task_id}/partial-result", response_class=FileResponse, responses={200: {"content": {"application/octet-stream": {}}}})
 async def download_partial_result(task_id: str):
     """Download motif_output.txt directly when the task was marked failed
     but the pairing stage finished. Companion to the partial_result_link
@@ -574,9 +579,22 @@ async def download_partial_result(task_id: str):
 
 
 @router.get("", response_model=TaskListResponse)
-async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, offset: int = 0):
+async def list_tasks(
+    email: Optional[str] = None,
+    task_id: Optional[str] = None,
+    limit: int = 50,
+    offset: int = 0,
+    admin: bool = Depends(is_admin),
+):
     """List tasks, newest first by created_at. Filter by exact email
-    match, by task_id substring, or both. Filtering happens BEFORE
+    match, by task_id, or both.
+
+    Anonymous callers must supply at least one filter, and task_id must
+    then match exactly: listing everything or searching by fragment would
+    expose other users' emails and task ids. Admins may list everything
+    and search task_id by substring.
+
+    Filtering happens BEFORE
     pagination — the prior revision sliced the file list first, which
     made an email-filtered search silently return empty whenever the
     first `limit` newest files happened not to match (real matches sat
@@ -589,12 +607,23 @@ async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, of
     when the timezone is consistent — gives the user a stable
     "newest first" view. mtime would be wrong because every status
     update rewrites the file."""
+    email = (email or "").strip()
+    task_id = (task_id or "").strip()
+    if not admin and not (email or task_id):
+        raise HTTPException(
+            status_code=401,
+            detail="Provide an email or a task ID; listing all tasks requires admin login",
+        )
+
     candidates = list(config.TASKS_DIR.glob("*.json"))
     # task_id filters by filename stem (== task_id by writer convention),
     # so we can drop non-matching files without parsing JSON. Email lives
     # only inside the JSON, so the email check has to read each file.
     if task_id:
-        candidates = [p for p in candidates if task_id in p.stem]
+        candidates = [
+            p for p in candidates
+            if (task_id in p.stem if admin else task_id == p.stem)
+        ]
 
     matched: list[dict] = []
     for task_file in candidates:
@@ -604,14 +633,15 @@ async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, of
             continue
         if email and task_data.get("email") != email:
             continue
-        if task_id and task_id not in task_data.get("task_id", ""):
-            continue
         matched.append(task_data)
 
     # Newest first. Tasks missing created_at (shouldn't happen, but
     # defensive: corrupt writes / partial migrations) sort to the
     # bottom rather than crashing the listing.
-    matched.sort(key=lambda d: d.get("created_at") or "", reverse=True)
+    # Tasks created in the same instant are ordered by id: the order of the
+    # files in the directory differs between file systems, and pages must not
+    # shuffle between two requests.
+    matched.sort(key=lambda d: (d.get("created_at") or "", d.get("task_id") or ""), reverse=True)
 
     page = matched[offset:offset + limit]
 
@@ -644,10 +674,11 @@ async def list_tasks(email: str = None, task_id: str = None, limit: int = 50, of
     return TaskListResponse(tasks=tasks, total=len(matched))
 
 
-@router.get("/{task_id}/progress")
+@router.get("/{task_id}/progress", response_model=TaskProgressResponse,
+            response_model_exclude_none=True)
 async def get_task_progress(task_id: str):
     """Return the live progress.json the worker writes via
-    scripts/lib/progress.sh. Returns {"running": false} when the file is
+    scripts/workflows/common.sh. Returns {"running": false} when the file is
     absent (task not started yet, already finished, or never instrumented).
 
     Defensive: if the task JSON says completed/failed/cancelled we return
@@ -678,7 +709,7 @@ async def get_task_progress(task_id: str):
         return {"running": False}
 
 
-@router.post("/estimate")
+@router.post("/estimate", response_model=EstimateResponse)
 async def estimate_task(payload: EstimatePayload):
     """Predict task runtime from input metadata. Returns a range
     [estimate, 2 × estimate]; the upper bound is the conservative figure
@@ -688,62 +719,47 @@ async def estimate_task(payload: EstimatePayload):
     return _runtime_estimate_response(payload.model_dump())
 
 
-@router.post("/{task_id}/cancel", dependencies=[Depends(require_admin)])
+@router.post("/{task_id}/cancel", response_model=CancelResponse,
+             dependencies=[Depends(require_admin)])
 async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
     """Admin-only: terminate a running task.
 
-    Order of operations matters here. We *first* mark the task as cancelled
-    in the JSON, then kill the worker's subprocess tree. The worker's
-    exception handler reads the JSON when its subprocess dies and skips
-    overwriting the status if it sees "cancelled" — so the cancellation
-    state is sticky and not clobbered by a "subprocess exited non-zero"
-    failure path.
+    This only marks the task: the worker sees the mark, stops the workflow and
+    leaves the state alone. A task still in the queue is skipped the same way.
     """
     task_file = config.TASKS_DIR / f"{task_id}.json"
     if not task_file.exists():
         raise HTTPException(status_code=404, detail="Task not found")
 
-    task_data = json.loads(task_file.read_text())
-    current = task_data.get("status")
-    if current in ("completed", "failed", "cancelled"):
-        raise HTTPException(
-            status_code=409,
-            detail=f"Task is already {current} and cannot be cancelled",
-        )
-
     reason = (payload.reason or "").strip()
-    now = datetime.utcnow().isoformat()
-    task_data["status"] = TaskStatus.CANCELLED.value
-    task_data["completed_at"] = now
-    task_data["cancelled_at"] = now
-    task_data["cancelled_by"] = "admin"
-    if reason:
-        task_data["cancel_reason"] = reason
-    task_file.write_text(json.dumps(task_data, indent=2))
+    with task_lock(task_file):
+        if not task_file.exists():
+            raise HTTPException(status_code=404, detail="Task not found")
+        task_data = json.loads(task_file.read_text())
+        current = task_data.get("status")
+        if current in ("completed", "failed", "cancelled"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"Task is already {current} and cannot be cancelled",
+            )
 
-    # Kill the worker's process tree. The PID file is written by the
-    # executor at start; absent if the task hasn't reached subprocess yet
-    # (still queued in celery), in which case there's nothing to kill —
-    # the JSON status is enough to keep it from running when picked up.
-    pid_file = config.RESULT_DIR / task_id / "worker.pid"
-    killed: list[int] = []
-    if pid_file.exists():
-        try:
-            pid = int(pid_file.read_text().strip())
-        except (ValueError, OSError):
-            pid = 0
-        if pid:
-            try:
-                killed = kill_process_tree(pid)
-            except Exception:
-                # Don't let psutil hiccups block the cancel response —
-                # status is already written, user will get the email.
-                pass
+        now = datetime.utcnow().isoformat()
+        task_data["status"] = TaskStatus.CANCELLED.value
+        task_data["completed_at"] = now
+        task_data["cancelled_at"] = now
+        task_data["cancelled_by"] = "admin"
+        if reason:
+            task_data["cancel_reason"] = reason
+        write_task_meta(task_file, task_data)
 
-    # Email the user. Best-effort; SMTP failures shouldn't fail the API.
+    # Email the user off the event loop. Best-effort; SMTP failures shouldn't fail the API.
     try:
-        MailService().send_cancelled_notification(
-            task_data["email"], task_id, reason or None, task_data
+        await run_in_threadpool(
+            MailService().send_cancelled_notification,
+            task_data["email"],
+            task_id,
+            reason or None,
+            task_data,
         )
     except Exception:
         pass
@@ -753,6 +769,6 @@ async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
         ok=True,
         ip=_client_ip(request),
         target=task_id,
-        detail={"reason": reason, "killed_pids": killed},
+        detail={"reason": reason},
     )
-    return {"ok": True, "killed_pids": killed, "task_id": task_id}
+    return {"ok": True, "task_id": task_id}

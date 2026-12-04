@@ -1,20 +1,21 @@
 """Liveness watchdog for PMET tasks.
 
 A task is "alive" while its progress.json is being touched. The PMET
-workflow scripts call emit_progress (scripts/lib/progress.sh) at every
+workflow scripts call emit_progress (scripts/workflows/common.sh) at every
 stage boundary; a task that hasn't emitted progress for
-LIVENESS_TIMEOUT_SEC seconds is treated as stuck — the bash subprocess
-is process-tree-killed and the task is marked failed.
+LIVENESS_TIMEOUT_SEC seconds and whose processes use no CPU is treated as
+stuck — the bash subprocess is process-tree-killed and the task is marked
+failed.
 
 This addresses the "long-running task" problem more honestly than a
 wall-clock cap: a CIS-BP2 pairing run that takes 12 minutes should
 *not* be killed simply because >10 min elapsed. It will not be killed
-here either, as long as it keeps emitting progress between stages.
-Conversely a deadlocked task that hasn't moved in 15 min IS killed,
-freeing its worker slot.
+here either, as long as it keeps computing. Conversely a deadlocked task
+that hasn't moved in 15 min IS killed, freeing its worker slot. An endless
+loop counts as computing; the 24 h limit of the executor ends that.
 
 Runs in its own container so it can fire even when all celery worker
-slots are saturated. See deploy/docker-compose.yml service
+slots are saturated. See deploy/compose.yml service
 `liveness-watchdog`.
 
 Tunables (env, with defaults from config.py):
@@ -23,13 +24,11 @@ Tunables (env, with defaults from config.py):
 
 Per-stage granularity: stage boundaries get an `emit_progress` from each
 workflow script. Inside the homotypic FIMO stage,
-`scripts/lib/fimo_monitor.sh` runs a per-motif poller that refreshes
+`scripts/workflows/common.sh` runs a per-motif poller that refreshes
 progress.json each time the fimohits/ file count grows — only on real
 progress, never as a blind heartbeat, so a wedged FIMO still trips this
-watchdog. The pair-test loop is not yet polled at the inner level; on
-the largest libraries (CIS-BP2) a single pair-test stage can still
-approach 900 s. Bump PMET_LIVENESS_TIMEOUT_SEC per deployment if your
-typical libraries are larger.
+watchdog. Pairing and plotting report nothing in between; the CPU check
+covers them.
 """
 
 from __future__ import annotations
@@ -42,7 +41,12 @@ from pathlib import Path
 from typing import Optional
 
 from ..config import config
-from ..proc import kill_process_tree
+from ..proc import kill_process_tree, uses_cpu
+from ..task_store import task_lock, write_task_meta
+
+# Value of the task JSON's "killed_by" field. The worker treats a task
+# carrying it as finally failed: no overwrite, no retry.
+KILLED_BY_WATCHDOG = "liveness_watchdog"
 
 
 def _load_meta(path: Path) -> Optional[dict]:
@@ -86,6 +90,13 @@ def _kill_if_stale(task_json: Path, threshold_sec: int) -> Optional[str]:
     if age is None or age < threshold_sec:
         return None
 
+    try:
+        pid = int((task_dir / "worker.pid").read_text())
+    except (ValueError, OSError):
+        pid = None
+    if pid and uses_cpu(pid):
+        return None
+
     reason = (
         f"liveness probe: no progress for {int(age)}s "
         f"(threshold {threshold_sec}s)"
@@ -93,18 +104,18 @@ def _kill_if_stale(task_json: Path, threshold_sec: int) -> Optional[str]:
 
     # Mark failed BEFORE killing so the worker's outer except block
     # sees a terminal state and won't overwrite it on retry.
-    meta["status"] = "failed"
-    meta["error_message"] = reason
-    meta["completed_at"] = datetime.utcnow().isoformat()
-    task_json.write_text(json.dumps(meta, indent=2))
+    with task_lock(task_json):
+        meta = _load_meta(task_json)
+        if not meta or meta.get("status") != "running":
+            return None
+        meta["status"] = "failed"
+        meta["killed_by"] = KILLED_BY_WATCHDOG
+        meta["error_message"] = reason
+        meta["completed_at"] = datetime.utcnow().isoformat()
+        write_task_meta(task_json, meta)
 
-    pid_file = task_dir / "worker.pid"
-    if pid_file.exists():
-        try:
-            pid = int(pid_file.read_text().strip())
-            kill_process_tree(pid)
-        except (ValueError, OSError):
-            pass
+    if pid:
+        kill_process_tree(pid)
 
     return reason
 

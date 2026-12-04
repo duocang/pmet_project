@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { adminApi } from '@/lib/api';
+import { ApiError, adminApi } from '@/lib/api';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import { useTranslation } from '@/lib/i18n';
@@ -50,7 +50,7 @@ function AdminLoginPageInner() {
       useAdminStore.getState().setStatus(true, paused);
       router.push(next);
     } catch (e: any) {
-      const status = e?.response?.status;
+      const status = e instanceof ApiError ? e.status : undefined;
       if (status === 401) setErr(t('admin.login.error_invalid'));
       else if (status === 503) setErr(t('admin.login.error_disabled'));
       else if (status === 429) setErr(t('admin.login.error_rate_limited'));

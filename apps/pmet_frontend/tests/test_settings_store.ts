@@ -87,7 +87,7 @@ test('setSpeciesForMode is per-mode (no cross-bleed)', () => {
 
 test('updateParamsForMode patches without dropping defaults', () => {
   reset();
-  // ic_threshold default is 24; change it on `promoters` only.
+  // ic_threshold default is 4; change it on `promoters` only.
   useSettingsStore.getState().updateParamsForMode('promoters', { ic_threshold: 32 });
   const s = useSettingsStore.getState();
   assert.strictEqual(s.paramsByMode.promoters.ic_threshold, 32);
@@ -96,8 +96,8 @@ test('updateParamsForMode patches without dropping defaults', () => {
   assert.strictEqual(s.paramsByMode.promoters.max_match, 5);
   assert.strictEqual(s.paramsByMode.promoters.promoter_length, 1000);
   // Other modes are untouched.
-  assert.strictEqual(s.paramsByMode.promoters_pre.ic_threshold, 24);
-  assert.strictEqual(s.paramsByMode.intervals.ic_threshold, 24);
+  assert.strictEqual(s.paramsByMode.promoters_pre.ic_threshold, 4);
+  assert.strictEqual(s.paramsByMode.intervals.ic_threshold, 4);
 });
 
 test('updateParamsForMode applies multi-key patches in one call', () => {
@@ -110,7 +110,7 @@ test('updateParamsForMode applies multi-key patches in one call', () => {
   assert.strictEqual(m.promoter_length, 2000);
   assert.strictEqual(m.fimo_threshold, 0.0001);
   // Untouched key keeps its default.
-  assert.strictEqual(m.ic_threshold, 24);
+  assert.strictEqual(m.ic_threshold, 4);
 });
 
 test('resetSubmitForm wipes files / paths / species / params / email back to defaults', () => {
@@ -130,7 +130,7 @@ test('resetSubmitForm wipes files / paths / species / params / email back to def
   assert.strictEqual(s.filesByMode.promoters.fasta, null);
   assert.strictEqual(s.pathsByMode.intervals.meme, '');
   assert.strictEqual(s.speciesByMode.promoters_pre, '');
-  assert.strictEqual(s.paramsByMode.promoters.ic_threshold, 24);
+  assert.strictEqual(s.paramsByMode.promoters.ic_threshold, 4);
   assert.strictEqual(s.email, '');
 });
 

@@ -6,7 +6,7 @@ import { adminApi } from '@/lib/api';
 import { useAdminStore } from '@/lib/adminStore';
 import { useTranslation } from '@/lib/i18n';
 
-export function DangerZone() {
+export function DangerZone({ onLogout }: { onLogout: () => void }) {
   const { t } = useTranslation();
   const router = useRouter();
   const reset = useAdminStore((s) => s.reset);
@@ -38,6 +38,7 @@ export function DangerZone() {
     // Server already deleted our cookie; mirror that locally so the
     // nav tab disappears, then send the user to log in with the new
     // token they just copied.
+    onLogout();
     reset();
     router.replace('/admin/login');
   };

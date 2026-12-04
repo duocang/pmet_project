@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 555" role="img" aria-labelledby="alg2en-title alg2en-desc" lang="en" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
   <title id="alg2en-title">PMET algorithm in two stages: indexing and pairing</title>
-  <desc id="alg2en-desc">Left panel — Step 1 INDEXING (homotypic): genome + GFF3 + MEME motifs are scanned genome-wide by FIMO, keeping top-n hits per motif and top-k per gene; produces the reusable homotypic index/. Right panel — Step 2 PAIRING (heterotypic): with a user gene list, every motif pair is tested by a hypergeometric test with BH/Bonferroni correction, producing motif_output.txt. A dashed "homotypic index reused" arrow links Step 1 to Step 2. Footnote: Step 1 is expensive but gene-list-independent; Step 2 is cheap and re-runs against any gene list via pair_only.sh.</desc>
+  <desc id="alg2en-desc">Left panel — Step 1 INDEXING (homotypic): genome + GFF3 + MEME motifs are scanned genome-wide by FIMO, keeping top-n hits per motif and top-k per gene; produces the reusable homotypic index/. Right panel — Step 2 PAIRING (heterotypic): with a user gene list, every motif pair is tested by a hypergeometric test with BH/Bonferroni correction, producing motif_output.txt. A dashed "homotypic index reused" arrow links Step 1 to Step 2. Footnote: Step 1 is expensive but gene-list-independent; Step 2 is cheap and re-runs against any gene list via pair.sh.</desc>
   <defs>
     <marker id="arrAccent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
       <polygon points="0 0, 8 3, 0 6" fill="#b7791f"/>
@@ -59,7 +59,7 @@
   <rect x="595" y="55" width="475" height="32" rx="10" fill="#0f766e" opacity="0.18"/>
   <rect x="595" y="85" width="475" height="2" fill="#0f766e"/>
   <text x="832" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#134e4a">Step 2 — PAIRING</text>
-  <text x="832" y="105" text-anchor="middle" font-size="11" font-style="italic" fill="#134e4a">heterotypic — find cooperatively enriched motif pairs</text>
+  <text x="832" y="105" text-anchor="middle" font-size="11" font-style="italic" fill="#134e4a">heterotypic — test enriched motif pairs</text>
 
   <rect x="625" y="120" width="415" height="48" rx="6" fill="#ffffff" stroke="#dbe5e8" stroke-width="1"/>
   <text x="832" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">my gene list (cluster of interest)</text>
@@ -81,7 +81,7 @@
   <text x="660" y="397" font-size="10" font-family="ui-monospace, SF Mono, Menlo, monospace" fill="#0f766e">cluster | m1 | m2 | p_raw | adj_p_BH | …</text>
   <text x="645" y="420" font-size="10" fill="#475569">11 columns, sorted by <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">adj_p_BH</tspan></text>
   <text x="645" y="438" font-size="10" fill="#475569">each row = one (cluster, m₁, m₂)</text>
-  <text x="645" y="453" font-size="10" fill="#475569">cooperativity test result</text>
+  <text x="645" y="453" font-size="10" fill="#475569">motif-pair enrichment result</text>
   </g>
 
   <g id="reuse-link" aria-label="Homotypic index reused: Step 1 → Step 2">
@@ -97,7 +97,7 @@
     <tspan font-weight="700" fill="#0f172a">Why two stages:</tspan> Step 1 is the expensive one (FIMO scan over the whole universe, ~minutes for TAIR10), but its output is gene-list-independent.
   </text>
   <text x="40" y="535" font-size="10" fill="#475569">
-    Step 2 is cheap and re-runs against any new gene list against the same index — see <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pair_only.sh</tspan>.
+    Step 2 is cheap and re-runs against any new gene list against the same index — see <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pair.sh</tspan>.
   </text>
   </g>
 </svg>

@@ -9,8 +9,8 @@ amber Notes block, action button, and Subject character set survive.
 Run:
     python3 scripts/dev/smoke_mail_dispatch.py you@example.com
 
-Reads SMTP creds from deploy/configure/email_credential.txt the same way
-the worker does. Prints a tagged log line per send. Exits non-zero on
+Reads the SMTP_* variables of deploy/.env, as the worker does: run
+`set -a; . deploy/.env; set +a` first. Prints a tagged log line per send. Exits non-zero on
 any send failure.
 """
 
@@ -39,7 +39,7 @@ def make_meta(task_id: str) -> dict:
 def main(recipient: str) -> int:
     mail = MailService()
     if not all([mail.username, mail.password, mail.server]):
-        print("ERROR: SMTP creds not loaded — check deploy/configure/email_credential.txt")
+        print("ERROR: SMTP creds not loaded — load deploy/.env first")
         return 2
 
     print(f"Sending three smoke emails to {recipient} via {mail.server}:{mail.port}")

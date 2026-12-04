@@ -1,5 +1,8 @@
 import subprocess
+import json
 import os
+import signal
+import time
 import platform
 import re
 import struct
@@ -14,10 +17,12 @@ class PMETExecutor:
 
     ANSI_ESCAPE_RE = re.compile(r"\x1B\[[0-?]*[ -/]*[@-~]")
 
+    CANCEL_POLL_SEC = 2
+
     # Paths are relative to PROJECT_ROOT. All three modes run merged
     # audience-agnostic workflows at scripts/workflows/.
     SCRIPT_MAP = {
-        "promoters_pre": "scripts/workflows/pair_only.sh",
+        "promoters_pre": "scripts/workflows/pair.sh",
         "promoters": "scripts/workflows/promoter.sh",
         "intervals": "scripts/workflows/intervals.sh",
     }
@@ -32,9 +37,9 @@ class PMETExecutor:
     def _required_binaries(self, mode: str) -> list[Path]:
         build_dir = config.PMET_SCRIPTS_DIR / "build"
         if mode == "promoters_pre":
-            return [build_dir / "pairing_parallel"]
+            return [build_dir / "pmet_pair"]
         if mode in {"promoters", "intervals"}:
-            return [build_dir / "indexing_fimo_fused", build_dir / "pairing_parallel"]
+            return [build_dir / "pmet_index", build_dir / "pmet_pair"]
         return []
 
     def _normalize_arch(self, arch: str) -> str:
@@ -109,6 +114,24 @@ class PMETExecutor:
     def _clean_process_output(self, text: str) -> str:
         return self.ANSI_ESCAPE_RE.sub("", text).strip()
 
+    def _cancelled(self, task_id: str) -> bool:
+        try:
+            return json.loads((config.TASKS_DIR / f"{task_id}.json").read_text()).get("status") == "cancelled"
+        except (OSError, ValueError):
+            return False
+
+    def _stop(self, proc: subprocess.Popen) -> None:
+        """End the whole group: killing bash alone leaves the engines running."""
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+                proc.communicate(timeout=10)
+                return
+            except ProcessLookupError:
+                return
+            except subprocess.TimeoutExpired:
+                pass
+
     def execute(self, task_meta: dict) -> dict:
         mode = task_meta["mode"]
         script_name = self.SCRIPT_MAP.get(mode)
@@ -135,7 +158,7 @@ class PMETExecutor:
         else:
             cmd = self._build_intervals_cmd(task_meta, script_path)
 
-        # Track the subprocess PID in the task dir so /api/tasks/<id>/cancel
+        # Track the subprocess PID in the task dir so the liveness watchdog
         # can find and kill the entire tree (the shell pipelines fork their
         # own children, so we need a process-group-aware kill via psutil).
         # Use a new session/process group for clean tree-kill semantics.
@@ -145,19 +168,11 @@ class PMETExecutor:
             pid_file.parent.mkdir(parents=True, exist_ok=True)
 
         # Tell the workflow scripts where to drop progress.json. They source
-        # scripts/lib/progress.sh which reads PROGRESS_FILE; if unset, the
+        # scripts/workflows/common.sh which reads PROGRESS_FILE; if unset, the
         # emit_progress calls are no-ops (CLI runs).
         env = os.environ.copy()
         if task_id:
             env["PROGRESS_FILE"] = str(config.RESULT_DIR / task_id / "progress.json")
-
-        # Admin-configurable MinHash threshold (see deploy/configure/
-        # admin_settings.json). When set, this overrides the container
-        # env / hardcoded default that scripts/lib/minhash.sh would
-        # otherwise see. Unset / None falls back to the env value, so
-        # docker-compose remains the source of truth in default deploys.
-        if config.MINHASH_THRESHOLD is not None and config.MINHASH_THRESHOLD > 0:
-            env["PMET_MINHASH_THRESHOLD"] = str(config.MINHASH_THRESHOLD)
 
         proc = None
         try:
@@ -173,12 +188,21 @@ class PMETExecutor:
             if pid_file is not None:
                 pid_file.write_text(str(proc.pid))
 
-            try:
-                stdout, stderr = proc.communicate(timeout=3600 * 24)  # 24 h
-            except subprocess.TimeoutExpired:
-                proc.kill()
-                proc.communicate()
-                return {"success": False, "error": "Execution timed out"}
+            # The API runs in another container and cannot reach this process:
+            # it marks the task as cancelled, and the workflow is stopped here.
+            deadline = time.monotonic() + config.TASK_TIMEOUT_SEC
+            while True:
+                if self._cancelled(task_id):
+                    self._stop(proc)
+                    return {"success": False, "error": "cancelled"}
+                if time.monotonic() > deadline:
+                    self._stop(proc)
+                    return {"success": False, "error": "Execution timed out"}
+                try:
+                    stdout, stderr = proc.communicate(timeout=self.CANCEL_POLL_SEC)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
 
             if proc.returncode != 0:
                 clean_stdout = self._clean_process_output(stdout)
@@ -227,35 +251,25 @@ class PMETExecutor:
                 except OSError:
                     pass
 
-    def _task_dirs(self, task_id: str) -> tuple[Path, Path]:
-        """Return (indexing_dir, pairing_dir) for a task under the new layout."""
-        root = config.RESULT_DIR / task_id
-        return root / "indexing", root / "pairing"
-
     def _build_promoters_pre_cmd(self, meta: dict, script_path: Path) -> list:
         """Build command for promoters_pre mode (pre-computed index)"""
         index_dir = meta.get("premade_index", "")
         genes_file = meta.get("genes_file", "")
-        email = meta["email"]
-        result_link = meta.get("result_link", "")
         task_id = meta["task_id"]
-        _, pair_dir = self._task_dirs(task_id)
+        pair_dir = config.RESULT_DIR / task_id / "pairing"
 
         return [
             str(script_path),
             "-d", str(index_dir),
             "-g", str(genes_file),
-            "-i", str(meta.get("ic_threshold", 24)),
+            "-c", str(meta.get("ic_threshold", 4)),
             "-t", str(config.NCPU),
             "-o", str(pair_dir),
-            "-e", email,
-            "-l", result_link,
         ]
 
     def _build_promoters_cmd(self, meta: dict, script_path: Path) -> list:
         """Build command for full promoters mode"""
         task_id = meta["task_id"]
-        index_dir, pair_dir = self._task_dirs(task_id)
 
         # Prepare input file paths
         fasta_file = meta.get("fasta_file", "")
@@ -265,30 +279,25 @@ class PMETExecutor:
 
         return [
             str(script_path),
-            "-r", str(config.PMET_SCRIPTS_DIR),
             "-i", "gene_id=",
-            "-o", str(index_dir),
+            "-o", str(config.RESULT_DIR / task_id),
             "-n", str(meta.get("promoter_num", 5000)),
             "-k", str(meta.get("max_match", 5)),
             "-p", str(meta.get("promoter_length", 1000)),
             "-f", str(meta.get("fimo_threshold", 0.05)),
             "-v", meta.get("promoters_overlap", "NoOverlap"),
-            "-u", meta.get("utr5", "No"),
+            "-u", meta.get("utr5", "Yes"),
             "-t", str(config.NCPU),
-            "-c", str(meta.get("ic_threshold", 24)),
-            "-x", str(pair_dir),
+            "-c", str(meta.get("ic_threshold", 4)),
             "-g", str(genes_file),
-            "-e", meta["email"],
-            "-l", meta.get("result_link", ""),
-            str(fasta_file),
-            str(gff3_file),
-            str(meme_file),
+            "-s", str(fasta_file),
+            "-a", str(gff3_file),
+            "-m", str(meme_file),
         ]
 
     def _build_intervals_cmd(self, meta: dict, script_path: Path) -> list:
         """Build command for intervals mode"""
         task_id = meta["task_id"]
-        index_dir, pair_dir = self._task_dirs(task_id)
 
         fasta_file = meta.get("fasta_file", "")
         meme_file = meta.get("meme_file", "")
@@ -296,17 +305,13 @@ class PMETExecutor:
 
         return [
             str(script_path),
-            "-r", str(config.PMET_SCRIPTS_DIR),
-            "-o", str(index_dir),
+            "-o", str(config.RESULT_DIR / task_id),
             "-n", str(meta.get("promoter_num", 5000)),
             "-k", str(meta.get("max_match", 5)),
             "-f", str(meta.get("fimo_threshold", 0.05)),
             "-t", str(config.NCPU),
-            "-x", str(pair_dir),
             "-g", str(genes_file),
-            "-c", str(meta.get("ic_threshold", 24)),
-            "-e", meta["email"],
-            "-l", meta.get("result_link", ""),
-            str(fasta_file),
-            str(meme_file),
+            "-c", str(meta.get("ic_threshold", 4)),
+            "-s", str(fasta_file),
+            "-m", str(meme_file),
         ]

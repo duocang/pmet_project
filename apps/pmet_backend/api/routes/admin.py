@@ -1,27 +1,37 @@
 """Admin auth + settings endpoints.
 
 Authentication model: shared bearer token from
-``deploy/configure/admin_token.txt``. Login posts the token, server validates
+``deploy/state/admin_token.txt``. Login posts the token, server validates
 against ``config.ADMIN_TOKEN`` and sets an httpOnly cookie. Subsequent admin
 endpoints check the cookie via ``Depends(require_admin)``.
 
 This is intentionally minimal — single-admin internal tool, not user RBAC.
 """
 
+import hashlib
 import hmac
 import json
+import os
 import secrets
 import time
 from collections import defaultdict
 from pathlib import Path
 from threading import Lock
 from typing import Optional
+from urllib.parse import urlparse
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
-from pydantic import BaseModel
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ValidationError
 
 from ...config import config
 from ...services import audit, cleanup, healthcheck
+from .. import admin_sessions
+from ..models.admin import (
+    AdminMeResponse, AdminSettingsResponse, AuditRecord, AuditResponse, CleanupPreviewResponse,
+    CleanupReport, HealthResponse, RotateTokenResponse,
+)
+from ..models.common import OkResponse
 
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -44,11 +54,10 @@ _login_lock = Lock()
 
 
 def _client_ip(request: Request) -> str:
-    # Prefer X-Forwarded-For (we sit behind nginx). Fall back to
-    # request.client.host for direct hits (dev / curl from host).
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff:
-        return xff.split(",")[0].strip()
+    # Set by nginx. X-Forwarded-For is no use here: clients can write anything in it.
+    ip = request.headers.get("x-real-ip")
+    if ip:
+        return ip
     return request.client.host if request.client else "unknown"
 
 
@@ -90,7 +99,7 @@ def _reset_login_state_for_tests() -> None:
     with _login_lock:
         _login_failures.clear()
         _login_lockouts.clear()
-        _sessions.clear()
+    _sessions.clear()
 
 
 def _token_matches(candidate: Optional[str]) -> bool:
@@ -104,74 +113,73 @@ def _token_matches(candidate: Optional[str]) -> bool:
     """
     if not candidate or not config.ADMIN_TOKEN:
         return False
-    return hmac.compare_digest(candidate, config.ADMIN_TOKEN)
+    return hmac.compare_digest(candidate.encode(), config.ADMIN_TOKEN.encode())
 
 
 # Session store. cookie value = session_id; the real ADMIN_TOKEN never
-# leaves the server. This way a cookie leak (browser memory dump, an
-# accidental log line, a stale shared device) gives the attacker only
-# one revocable session — not the token itself. logout deletes the
-# entry; rotate-token clears the whole dict so all browsers are kicked
-# at the same time the token file is overwritten.
-#
-# Process-local, like the throttle counters. Single-worker deploy
-# (current docker-compose) makes this sufficient; multi-worker would
-# want redis (same caveat as #19 in TODO.md system-review backlog).
+# leaves the server. A leaked cookie is one revocable session, not the
+# token: logout removes it and rotate-token removes them all. Storage is
+# in api/admin_sessions.py. Login throttle counters stay process-local.
 _SESSION_TTL_SEC = 60 * 60 * 24 * 30  # mirrors the cookie max_age
-_sessions: dict[str, float] = {}  # session_id → created monotonic
+_sessions = admin_sessions.build_store()
+
+
+def _token_fingerprint() -> str:
+    """Stored with each session, so replacing the token ends the sessions
+    that were opened with the old one."""
+    return hashlib.sha256(config.ADMIN_TOKEN.encode()).hexdigest()
 
 
 def _new_session() -> str:
-    """Mint a fresh random session ID and record its creation time."""
-    sid = secrets.token_hex(16)  # 32-char hex, 128 bits — collision-resistant
-    with _login_lock:
-        _sessions[sid] = time.monotonic()
+    sid = secrets.token_hex(16)  # 128 bits
+    _sessions.add(sid, _token_fingerprint(), _SESSION_TTL_SEC)
     return sid
 
 
 def _session_valid(sid: Optional[str]) -> bool:
-    """Check whether a cookie-supplied session_id is currently active."""
-    if not sid:
+    if not sid or not config.ADMIN_TOKEN:
         return False
-    with _login_lock:
-        created = _sessions.get(sid)
-        if created is None:
-            return False
-        if time.monotonic() - created > _SESSION_TTL_SEC:
-            _sessions.pop(sid, None)
-            return False
-        return True
+    owner = _sessions.get(sid)
+    return owner is not None and hmac.compare_digest(owner, _token_fingerprint())
 
 
 def _drop_session(sid: Optional[str]) -> None:
-    if not sid:
-        return
-    with _login_lock:
-        _sessions.pop(sid, None)
+    if sid:
+        _sessions.remove(sid)
 
 
 def _drop_all_sessions() -> None:
-    with _login_lock:
-        _sessions.clear()
+    _sessions.clear()
+
+
+def _use_secure_cookie(request: Request) -> bool:
+    """Secure whenever the browser reached us over https. A TLS edge in front
+    of nginx makes the forwarded scheme read "http", so a request for the
+    public https host counts too. Plain-http LAN and localhost keep working."""
+    scheme = request.headers.get("x-forwarded-proto", request.url.scheme)
+    if scheme.split(",")[0].strip() == "https":
+        return True
+    public = urlparse(config.PUBLIC_BASE_URL)
+    host = request.headers.get("host", "").split(":")[0]
+    return public.scheme == "https" and host == public.hostname
 
 
 class LoginPayload(BaseModel):
     token: str
 
 
-class AdminSettings(BaseModel):
+class AdminSettingsUpdate(BaseModel):
     notify_on_submit: Optional[bool] = None
     notify_user_on_start: Optional[bool] = None
     submissions_paused: Optional[bool] = None
     admin_notify_email: Optional[str] = None
     # 0 / negative is treated as "unset" — same convention used by the
     # config loader so the JSON file shape matches the API contract.
-    minhash_threshold: Optional[int] = None
     result_retention_days: Optional[int] = None
 
 
 def _settings_path() -> Path:
-    return config.CONFIGURE_DIR / "admin_settings.json"
+    return config.STATE_DIR / "admin_settings.json"
 
 
 def require_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
@@ -190,8 +198,16 @@ def require_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
     return True
 
 
-@router.post("/login")
+def is_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
+    """Non-raising companion to ``require_admin``, for public routes that
+    only widen what they return when the caller is an admin."""
+    return bool(config.ADMIN_TOKEN) and _session_valid(pmet_admin)
+
+
+@router.post("/login", response_model=OkResponse)
 async def login(payload: LoginPayload, request: Request, response: Response):
+    if not config.ADMIN_TOKEN:
+        config.reload()     # make admin-token may have run since the start
     if not config.ADMIN_TOKEN:
         raise HTTPException(status_code=503, detail="Admin not configured")
     ip = _client_ip(request)
@@ -202,11 +218,6 @@ async def login(payload: LoginPayload, request: Request, response: Response):
         raise HTTPException(status_code=401, detail="Invalid token")
     _login_record_success(ip)
     audit.emit(action="login_ok", ok=True, ip=ip)
-    # Mint a session_id and stash it server-side. cookie value = session
-    # id — the admin token never leaves the host. 30-day cookie matches
-    # the in-memory TTL. httpOnly + samesite=lax. Secure flag is omitted
-    # because the dev stack runs over plain http on localhost; nginx in
-    # production should add it via the proxy.
     sid = _new_session()
     response.set_cookie(
         key=ADMIN_COOKIE,
@@ -214,20 +225,31 @@ async def login(payload: LoginPayload, request: Request, response: Response):
         max_age=_SESSION_TTL_SEC,
         httponly=True,
         samesite="lax",
+        secure=_use_secure_cookie(request),
     )
     return {"ok": True}
 
 
-@router.post("/logout")
+@router.post("/logout", response_model=OkResponse)
 async def logout(request: Request, response: Response,
                  pmet_admin: Optional[str] = Cookie(default=None)):
+    try:
+        _drop_session(pmet_admin)
+    except admin_sessions.SessionStoreUnavailable as exc:
+        # Still take the cookie away, or this browser is admin again as soon
+        # as the store comes back.
+        print(f"logout could not revoke the session: {exc}", flush=True)
+        audit.emit(action="logout", ok=False, ip=_client_ip(request))
+        failed = JSONResponse(status_code=503, content={
+            "detail": "Signed out here, but the server session could not be revoked"})
+        failed.delete_cookie(ADMIN_COOKIE)
+        return failed
     audit.emit(action="logout", ok=True, ip=_client_ip(request))
-    _drop_session(pmet_admin)
     response.delete_cookie(ADMIN_COOKIE)
     return {"ok": True}
 
 
-@router.get("/me")
+@router.get("/me", response_model=AdminMeResponse)
 async def me(pmet_admin: Optional[str] = Cookie(default=None)):
     """Used by the frontend to flip into admin mode. Returns 200 + is_admin
     rather than 401 so the frontend can render anonymously without spamming
@@ -250,18 +272,17 @@ def _settings_snapshot() -> dict:
         "notify_user_on_start": config.NOTIFY_USER_ON_START,
         "submissions_paused": config.SUBMISSIONS_PAUSED,
         "admin_notify_email": config.ADMIN_NOTIFY_EMAIL,
-        "minhash_threshold": config.MINHASH_THRESHOLD,
         "result_retention_days": config.RESULT_RETENTION_DAYS,
     }
 
 
-@router.get("/settings", dependencies=[Depends(require_admin)])
+@router.get("/settings", response_model=AdminSettingsResponse, dependencies=[Depends(require_admin)])
 async def get_settings():
     return _settings_snapshot()
 
 
-@router.put("/settings", dependencies=[Depends(require_admin)])
-async def update_settings(payload: AdminSettings, request: Request):
+@router.put("/settings", response_model=AdminSettingsResponse, dependencies=[Depends(require_admin)])
+async def update_settings(payload: AdminSettingsUpdate, request: Request):
     path = _settings_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     existing: dict = {}
@@ -283,12 +304,6 @@ async def update_settings(payload: AdminSettings, request: Request):
         # Empty string is a valid "clear the override" instruction; keep
         # the field present so the file shape stays predictable.
         existing["admin_notify_email"] = payload.admin_notify_email.strip()
-    if payload.minhash_threshold is not None:
-        # 0 / negative collapses to None (= "use default") to keep the
-        # JSON file readable for the next operator.
-        existing["minhash_threshold"] = (
-            payload.minhash_threshold if payload.minhash_threshold > 0 else None
-        )
     if payload.result_retention_days is not None:
         existing["result_retention_days"] = (
             payload.result_retention_days if payload.result_retention_days > 0 else None
@@ -304,22 +319,28 @@ async def update_settings(payload: AdminSettings, request: Request):
     return _settings_snapshot()
 
 
-@router.get("/audit", dependencies=[Depends(require_admin)])
+@router.get("/audit", response_model=AuditResponse, response_model_exclude_none=True, dependencies=[Depends(require_admin)])
 async def get_audit(n: int = 200, category: Optional[str] = None):
     """Return the most-recent audit records (newest first). Capped at 1000
     server-side so an over-eager client can't make us read everything.
     """
     n = max(1, min(1000, n))
-    return {"records": audit.read_tail(n=n, category=category)}
+    records = []
+    for record in audit.read_tail(n=n, category=category):
+        try:
+            records.append(AuditRecord.model_validate(record))
+        except ValidationError:
+            print(f"skipping malformed audit record: {str(record)[:200]}", flush=True)
+    return {"records": records}
 
 
-@router.get("/health/check", dependencies=[Depends(require_admin)])
+@router.get("/health/check", response_model=HealthResponse, dependencies=[Depends(require_admin)])
 async def health_check():
     """Run all admin self-test probes and return the combined report."""
     return healthcheck.run_all()
 
 
-@router.get("/cleanup/preview", dependencies=[Depends(require_admin)])
+@router.get("/cleanup/preview", response_model=CleanupPreviewResponse, dependencies=[Depends(require_admin)])
 async def cleanup_preview():
     """Cheap preview — how many tasks would the next sweep delete?"""
     days = config.RESULT_RETENTION_DAYS or 0
@@ -329,7 +350,7 @@ async def cleanup_preview():
     }
 
 
-@router.post("/cleanup/run", dependencies=[Depends(require_admin)])
+@router.post("/cleanup/run", response_model=CleanupReport, response_model_exclude_none=True, dependencies=[Depends(require_admin)])
 async def cleanup_run(request: Request):
     """Sweep once. ``retention_days`` is read from current config; the
     operator changes it via the settings card."""
@@ -344,7 +365,7 @@ async def cleanup_run(request: Request):
     return report
 
 
-@router.post("/rotate-token", dependencies=[Depends(require_admin)])
+@router.post("/rotate-token", response_model=RotateTokenResponse, dependencies=[Depends(require_admin)])
 async def rotate_token(request: Request, response: Response):
     """Generate a fresh 256-bit hex token, write it to
     ``admin_token.txt``, invalidate every active session, and return
@@ -352,16 +373,17 @@ async def rotate_token(request: Request, response: Response):
     manager.
 
     Existing sessions on other browsers / tabs are killed immediately
-    because ``_drop_all_sessions()`` empties the in-memory session
-    store; their cookies still carry a session_id, but that id is no
+    because ``_drop_all_sessions()`` empties the session store; their cookies still carry a session_id, but that id is no
     longer in the store, so ``require_admin`` will 401 them.
     """
     new_token = secrets.token_hex(32)
-    path = config.CONFIGURE_DIR / "admin_token.txt"
+    path = config.STATE_DIR / "admin_token.txt"
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(new_token + "\n")
-    config.reload()
+    # Revoke first: if the session store refuses, nothing has changed yet.
     _drop_all_sessions()
+    path.write_text(new_token + "\n")
+    os.chmod(path, 0o600)
+    config.reload()
     response.delete_cookie(ADMIN_COOKIE)
     audit.emit(
         action="rotate_token",

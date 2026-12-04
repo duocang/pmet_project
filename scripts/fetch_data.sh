@@ -1,21 +1,61 @@
 #!/usr/bin/env bash
-#
-# Fetch the files the full-promoters analysis expects to find:
-#   - data/reference/TAIR10.fasta            (Ensembl Plants release 56, Arabidopsis thaliana)
-#   - data/reference/TAIR10.gff3             (matching annotation)
-#   - data/precomputed_indexes/<species>/    (pre-computed PMET indexes; reusable
-#                                             by both the web app and CLI's
-#                                             pair_only.sh; kept apart from
-#                                             demo / bench data under data/demos/)
-#
-# Safe to re-run; anything already present is skipped.
-
+# Download the data PMET expects. Safe to re-run: files already present are
+# skipped, and nothing appears under its final name until it is complete.
+#   data/reference/TAIR10.{fasta,gff3}   (Ensembl Plants release 56)
+#   data/precomputed_indexes/<species>/  (Zenodo 8435321, about 16 GB)
 set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
-# Resolve project root regardless of cwd at invocation; script lives one
-# level under the repo root.
-SCRIPT_DIR=$(cd -- "$(dirname "$0")" && pwd)
-cd "$SCRIPT_DIR/.."
+usage() {
+    cat <<'EOF'
+Usage: ./pmet fetch [--reference] [species ...]
+
+  --reference   only the TAIR10 reference
+  species       only these pre-computed indexes, e.g. Brachypodium_distachyon
+  (no argument) the reference and every pre-computed index
+EOF
+}
+
+reference_only= wanted=()
+for arg in "$@"; do
+    case $arg in
+        --reference) reference_only=1 ;;
+        -h|--help) usage; exit 0 ;;
+        -*) usage >&2; exit 2 ;;
+        *) wanted+=("$arg") ;;
+    esac
+done
+
+urls=(
+    "https://zenodo.org/record/8435321/files/Arabidopsis_thaliana.tar.gz"
+    "https://zenodo.org/record/8435321/files/Brachypodium_distachyon.tar.gz"
+    "https://zenodo.org/record/8435321/files/Brassica_napus.tar.gz"
+    "https://zenodo.org/record/8435321/files/Glycine_max.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_goldenpromise.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_Morex_V3.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_R1.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_v082214v1.tar.gz"
+    "https://zenodo.org/record/8435321/files/Medicago_truncatula.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_9311.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_IR8.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_MH63.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_ZS97.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Ensembl.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Kitaake.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Nipponbare.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_V7.1.tar.gz"
+    "https://zenodo.org/record/8435321/files/Solanum_lycopersicum.tar.gz"
+    "https://zenodo.org/record/8435321/files/Solanum_tuberosum.tar.gz"
+    "https://zenodo.org/record/8435321/files/Triticum_aestivum.tar.gz"
+    "https://zenodo.org/record/8435321/files/Zea_mays.tar.gz"
+)
+for species in ${wanted[@]+"${wanted[@]}"}; do
+    if [[ " ${urls[*]} " != *"/$species.tar.gz "* ]]; then
+        echo "error: unknown species: $species" >&2
+        printf '  %s\n' "${urls[@]##*/}" | sed 's/\.tar\.gz$//' >&2
+        exit 2
+    fi
+done
 
 REF_DIR="data/reference"
 INDEX_DIR="data/precomputed_indexes"
@@ -40,47 +80,55 @@ mkdir -p "$REF_DIR" "$INDEX_DIR"
 #   2. Wipe on EXIT — bash runs EXIT traps on every exit path, including
 #      normal completion, errexit failures, Ctrl+C (SIGINT) and SIGTERM,
 #      so a single trap handles all the "graceful" cleanup cases.
-rm -rf "$STAGING_ROOT"
+rm -rf "${STAGING_ROOT:?}"
 mkdir -p "$STAGING_ROOT"
-trap 'rm -rf "$STAGING_ROOT"' EXIT
+trap 'rm -rf "${STAGING_ROOT:?}"; rm -f "${REF_DIR:?}"/*.partial' EXIT
 
 log() { printf '\n>>> %s\n' "$*"; }
 
-# ---- TAIR10 reference (Arabidopsis thaliana) ----
-# Delegated to fetch_reference.sh — single source of truth for URLs +
-# gunzip semantics. fetch_reference.sh writes to the same data/reference
-# path, so anything we do downstream sees the same files.
-log "Fetching TAIR10 reference"
-bash "$SCRIPT_DIR/fetch_reference.sh"
+# ---- TAIR10 reference ----
+rm -f "${REF_DIR:?}"/*.partial
+fetch_if_missing() {
+    local url="$1"
+    local dest="$2"
+    local gz_tmp="$dest.gz.partial"
+    local out_tmp="$dest.partial"
+
+    if [[ -s "$dest" ]]; then
+        echo "Found $(basename "$dest")"
+        return
+    fi
+
+    echo "Downloading $(basename "$dest")..."
+    # Stage the .gz next to the destination (same filesystem) so the
+    # subsequent mv is a true atomic rename. curl --fail makes HTTP
+    # errors (404, 504, ...) propagate as a non-zero exit.
+    curl -L --fail --retry 3 "$url" -o "$gz_tmp"
+
+    # Decompress into a sibling .partial file rather than directly onto
+    # $dest. If gunzip is killed mid-write, the corrupt output stays as
+    # `$dest.partial` (cleaned up by the trap) and `$dest` itself never
+    # exists, so the next run's `[[ -s "$dest" ]]` check correctly
+    # returns false and the file is re-fetched.
+    gunzip -c "$gz_tmp" > "$out_tmp"
+
+    # Atomic publish. After this line returns, $dest is fully readable.
+    mv "$out_tmp" "$dest"
+    rm -f "${gz_tmp:?}"
+    echo "Saved $(basename "$dest")"
+}
+
+fetch_if_missing "https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/release-56/fasta/arabidopsis_thaliana/dna/Arabidopsis_thaliana.TAIR10.dna.toplevel.fa.gz" "$REF_DIR/TAIR10.fasta"
+fetch_if_missing "https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/release-56/gff3/arabidopsis_thaliana/Arabidopsis_thaliana.TAIR10.56.gff3.gz" "$REF_DIR/TAIR10.gff3"
+
+[[ -z $reference_only ]] || exit 0
 
 # ---- Pre-computed PMET indexing archives (Zenodo) ----
-urls=(
-    "https://zenodo.org/record/8435321/files/Arabidopsis_thaliana.tar.gz"
-    "https://zenodo.org/record/8435321/files/Brachypodium_distachyon.tar.gz"
-    "https://zenodo.org/record/8435321/files/Brassica_napus.tar.gz"
-    "https://zenodo.org/record/8435321/files/Glycine_max.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_goldenpromise.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_Morex_V3.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_R1.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_v082214v1.tar.gz"
-    "https://zenodo.org/record/8435321/files/Medicago_truncatula.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_9311.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_IR8.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_MH63.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_ZS97.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Ensembl.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Kitaake.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Nipponbare.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_V7.1.tar.gz"
-    "https://zenodo.org/record/8435321/files/Solanum_lycopersicum.tar.gz"
-    "https://zenodo.org/record/8435321/files/Solanum_tuberosum.tar.gz"
-    "https://zenodo.org/record/8435321/files/Triticum_aestivum.tar.gz"
-    "https://zenodo.org/record/8435321/files/Zea_mays.tar.gz"
-)
 
 failed=()
 for url in "${urls[@]}"; do
     species=$(basename "$url" .tar.gz)
+    if (( ${#wanted[@]} )) && [[ " ${wanted[*]} " != *" $species "* ]]; then continue; fi
     if [[ -d "$INDEX_DIR/$species" ]]; then
         log "Already have indexing for ${species//_/ }, skipping"
         continue
@@ -101,13 +149,13 @@ for url in "${urls[@]}"; do
     # state to clean up there because we only publish on full success.
     if ! curl -fL --progress-bar "$url" -o "$tarball"; then
         log "Download failed for ${species//_/ }"
-        rm -rf "$staging"
+        rm -rf "${staging:?}"
         failed+=("$species")
         continue
     fi
     if ! tar -xzf "$tarball" -C "$staging"; then
         log "Extraction failed for ${species//_/ }"
-        rm -rf "$staging"
+        rm -rf "${staging:?}"
         failed+=("$species")
         continue
     fi
@@ -116,7 +164,7 @@ for url in "${urls[@]}"; do
     # we want to know up front rather than silently producing nothing.
     if [[ ! -d "$staging/$species" ]]; then
         log "Tarball did not contain expected directory '$species/' for ${species//_/ }"
-        rm -rf "$staging"
+        rm -rf "${staging:?}"
         failed+=("$species")
         continue
     fi
@@ -128,11 +176,11 @@ for url in "${urls[@]}"; do
     # immediately after this line.
     if ! mv "$staging/$species" "$INDEX_DIR/$species"; then
         log "Failed to publish ${species//_/ } into $INDEX_DIR"
-        rm -rf "$staging"
+        rm -rf "${staging:?}"
         failed+=("$species")
         continue
     fi
-    rm -rf "$staging"
+    rm -rf "${staging:?}"
 done
 
 if (( ${#failed[@]} > 0 )); then

@@ -24,7 +24,7 @@ from ..config import config
 def _smtp() -> tuple[str, dict]:
     """Connect → STARTTLS → AUTH → QUIT. No mail sent."""
     if not (config.EMAIL_USERNAME and config.EMAIL_PASSWORD and config.EMAIL_SERVER):
-        return "warn", {"reason": "SMTP not configured (email_credential.txt)"}
+        return "warn", {"reason": "SMTP not configured (SMTP_* in deploy/.env)"}
     try:
         import smtplib
         port = int(config.EMAIL_PORT) if config.EMAIL_PORT else 587
@@ -103,19 +103,18 @@ def _tasks_dir_writable() -> tuple[str, dict]:
         return "fail", {"path": str(config.TASKS_DIR), "error": str(e)[:200]}
 
 
-def _configure_dir() -> tuple[str, dict]:
-    """Confirm operator-supplied files exist (or call out which ones are missing)."""
-    files = {
-        "admin_token.txt": (config.CONFIGURE_DIR / "admin_token.txt").exists(),
-        "email_credential.txt": (config.CONFIGURE_DIR / "email_credential.txt").exists(),
-        "public_base_url.txt": (config.CONFIGURE_DIR / "public_base_url.txt").exists(),
+def _settings() -> tuple[str, dict]:
+    """Name the operator settings that are missing. Without a token there is no admin page."""
+    values = {
+        "admin_token": config.ADMIN_TOKEN,
+        "SMTP_HOST": config.EMAIL_SERVER,
+        "PMET_PUBLIC_URL": config.PUBLIC_BASE_URL,
     }
-    missing = [k for k, v in files.items() if not v]
-    if "admin_token.txt" in missing:
-        return "fail", {"missing": missing, "present": [k for k, v in files.items() if v]}
-    if missing:
-        return "warn", {"missing": missing, "present": [k for k, v in files.items() if v]}
-    return "ok", {"present": list(files.keys())}
+    present = [name for name, value in values.items() if value]
+    missing = [name for name, value in values.items() if not value]
+    if not missing:
+        return "ok", {"present": present}
+    return "fail" if "admin_token" in missing else "warn", {"missing": missing, "present": present}
 
 
 def run_all() -> dict:
@@ -123,13 +122,13 @@ def run_all() -> dict:
     redis_s, redis_d = _redis()
     disk_s, disk_d = _disk()
     tasks_s, tasks_d = _tasks_dir_writable()
-    cfg_s, cfg_d = _configure_dir()
+    cfg_s, cfg_d = _settings()
     return {
         "checks": [
             {"name": "smtp", "status": smtp_s, "detail": smtp_d},
             {"name": "redis", "status": redis_s, "detail": redis_d},
             {"name": "disk", "status": disk_s, "detail": disk_d},
             {"name": "tasks_dir", "status": tasks_s, "detail": tasks_d},
-            {"name": "configure_dir", "status": cfg_s, "detail": cfg_d},
+            {"name": "settings", "status": cfg_s, "detail": cfg_d},
         ],
     }

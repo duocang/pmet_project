@@ -1,0 +1,9 @@
+twin_b	125
+palindromes	54
+with_n	87
+lower	63
+strong	142
+short	5
+exact8	8
+long	822
+twin_a	125

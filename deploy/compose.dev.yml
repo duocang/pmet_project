@@ -1,0 +1,30 @@
+# Development, on top of compose.yml (make up): images are built here, and the
+# backend source is mounted, so Python edits need no rebuild.
+x-backend: &backend
+  image: pmet-backend:dev
+  build:
+    context: ..
+    dockerfile: apps/pmet_backend/Dockerfile
+  volumes:
+    - ../apps/pmet_backend:/app/pmet_backend
+    - ../scripts:/app/scripts
+
+services:
+  api:
+    <<: *backend
+    command: uvicorn pmet_backend.api.main:app --host 0.0.0.0 --port 8000 --reload
+
+  worker:
+    <<: *backend
+
+  liveness-watchdog:
+    <<: *backend
+
+  frontend:
+    image: pmet-frontend:dev
+    build: ../apps/pmet_frontend
+
+  nginx:
+    image: nginx:stable-alpine
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro

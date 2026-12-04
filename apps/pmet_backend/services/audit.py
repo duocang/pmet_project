@@ -1,6 +1,6 @@
 """Append-only admin / mail audit log.
 
-One JSONL file at ``CONFIGURE_DIR/admin_audit.jsonl`` so destructive
+One JSONL file at ``STATE_DIR/admin_audit.jsonl`` so destructive
 admin actions (login attempts, settings PUT, task termination, token
 rotation, mail send attempts) leave a trail. Used by both the admin
 audit endpoint and the mail dispatcher.
@@ -88,7 +88,7 @@ def _within_retention(ts_iso: str, now: datetime) -> bool:
 
 
 def _path() -> Path:
-    return config.CONFIGURE_DIR / "admin_audit.jsonl"
+    return config.STATE_DIR / "admin_audit.jsonl"
 
 
 def _rotate_if_needed(p: Path) -> None:

@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 490" role="img" aria-labelledby="gff3en-title gff3en-desc" lang="en" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
   <title id="gff3en-title">elements.sh -e options vs. indexed gene regions</title>
-  <desc id="gff3en-desc">A reference gene (promoter, 5' UTR, three CDS exons, 3' UTR, with TSS/TTS markers) is shown across five rows, each highlighting what -e 5UTR / 3UTR / CDS / exon / mRNA actually indexes: 5UTR keeps only the 5' UTR span, 3UTR only the 3' UTR span, CDS one fragment per coding-exon (introns and UTRs excluded), exon the full exon (UTR portions kept), mRNA the TSS→TTS span (or CDS_start→CDS_end with -m No). Footnote: the promoter region is produced by promoter.sh rather than elements.sh; -s longest collapses to one isoform first, -s merged unions fragments across isoforms.</desc>
+  <desc id="gff3en-desc">A reference gene (promoter, 5' UTR, three CDS exons, 3' UTR, with TSS/TTS markers) is shown across five rows, each highlighting what -e 5UTR / 3UTR / CDS / exon / mRNA actually indexes: 5UTR keeps only the 5' UTR span, 3UTR only the 3' UTR span, CDS one fragment per coding-exon (introns and UTRs excluded), exon the full exon (UTR portions kept), mRNA the TSS→TTS span (or CDS_start→CDS_end with -m No). Footnote: the promoter region is produced by promoter.sh rather than elements.sh; -S longest collapses to one isoform first, -S merged unions fragments across isoforms.</desc>
   <defs>
     <pattern id="hatch-en" patternUnits="userSpaceOnUse" width="6" height="6" patternTransform="rotate(45)">
       <line x1="0" y1="0" x2="0" y2="6" stroke="#b7791f" stroke-width="1.5"/>
@@ -142,6 +142,6 @@
     <tspan font-weight="700" fill="#0f172a">Note:</tspan> the promoter region is NOT produced by <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">elements.sh</tspan> — it is inferred upstream of the TSS by <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">promoter.sh</tspan> (no native GFF3 type).
   </text>
   <text x="40" y="471" font-size="10" fill="#475569">
-    With <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-s longest</tspan>, multi-isoform genes are reduced to one isoform first; with <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-s merged</tspan>, fragments are unioned across isoforms.
+    With <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-S longest</tspan>, multi-isoform genes are reduced to one isoform first; with <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">-S merged</tspan>, fragments are unioned across isoforms.
   </text>
 </svg>

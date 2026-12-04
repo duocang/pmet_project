@@ -2,10 +2,15 @@ import json
 from pathlib import Path
 from typing import Optional
 
+from pydantic import ValidationError
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
 
 from ...config import config
+from ..models.indexing import (
+    GenomeCatalogResponse, IndexingFixedParams, IndexingListResponse, MotifDbCatalogResponse,
+    MotifDbDetailResponse, SpeciesDetailResponse,
+)
 
 router = APIRouter(prefix="/indexing", tags=["indexing"])
 
@@ -26,7 +31,7 @@ def _load_metadata() -> dict:
     """Load the per-species fixed-parameter record.
 
     Re-read on every request so operators can edit
-    data/app/indexing_metadata.json live without restarting the API.
+    metadata/indexing_metadata.json live without restarting the API.
     Missing file, bad JSON, or non-dict values are all tolerated — we
     just return an empty map and the UI shows no Fixed-parameter panel.
     """
@@ -44,7 +49,7 @@ def _load_metadata() -> dict:
 
 
 def _load_genome_metadata() -> dict:
-    """Load data/app/genome_n_annotation.json with the same live-reload
+    """Load metadata/genome_annotation.json with the same live-reload
     semantics as the indexing metadata loader."""
     path = config.GENOME_METADATA
     if not path.exists():
@@ -57,7 +62,7 @@ def _load_genome_metadata() -> dict:
 
 
 def _load_motif_databases() -> dict:
-    """Load data/app/motif_databases.json — global motif_db -> source URL
+    """Load metadata/motif_databases.json — global motif_db -> source URL
     catalog, species-agnostic. Underscore-prefixed keys (e.g. ``_note``)
     are skipped so the file can carry inline documentation."""
     path = config.MOTIF_DATABASES_METADATA
@@ -72,6 +77,23 @@ def _load_motif_databases() -> dict:
     return {k: v for k, v in raw.items() if isinstance(v, str) and not k.startswith("_")}
 
 
+def _valid_fixed_params(raw: dict) -> dict:
+    """The metadata file is edited by hand: drop a mistyped parameter rather
+    than fail the whole index list."""
+    try:
+        IndexingFixedParams.model_validate(raw)
+    except ValidationError as exc:
+        bad = {error["loc"][0] for error in exc.errors()}
+        print(f"ignoring invalid indexing metadata keys: {sorted(map(str, bad))}", flush=True)
+        return {key: value for key, value in raw.items() if key not in bad}
+    return raw
+
+
+def _text(meta: dict, key: str) -> Optional[str]:
+    value = meta.get(key)
+    return value if isinstance(value, str) and value else None
+
+
 def _fixed_params_for(metadata: dict, species: str, motif_db: str) -> dict:
     """Resolve fixed params with optional per-motif-db override."""
     entry = metadata.get(species)
@@ -81,7 +103,7 @@ def _fixed_params_for(metadata: dict, species: str, motif_db: str) -> dict:
     merged = {k: v for k, v in entry.items() if k != "by_motif_db"}
     if isinstance(overrides, dict):
         merged.update(overrides.get(motif_db, {}))
-    return merged
+    return _valid_fixed_params(merged)
 
 
 def _safe_component(name: str) -> str:
@@ -128,7 +150,7 @@ def _read_fimohits(db_dir: Path) -> tuple[int, list[str]]:
     return len(names), names[:_MOTIF_SAMPLE_SIZE]
 
 
-@router.get("")
+@router.get("", response_model=IndexingListResponse, response_model_exclude_none=True)
 async def list_indexing():
     """List available pre-computed indexing databases.
 
@@ -156,9 +178,9 @@ async def list_indexing():
     return {"entries": entries}
 
 
-@router.get("/genomes")
+@router.get("/genomes", response_model=GenomeCatalogResponse)
 async def list_genomes():
-    """Catalog of all documented genomes from genome_n_annotation.json.
+    """Catalog of all documented genomes from genome_annotation.json.
 
     Independent of which species are actually installed under
     data/precomputed_indexes/ — this is the *catalog* the Data page
@@ -174,11 +196,11 @@ async def list_genomes():
         species_list.append({
             "name": name,
             "humanized": _humanize(name),
-            "description": meta.get("description") or None,
-            "genome_name": meta.get("genome_name") or None,
-            "genome_link": meta.get("genome_link") or None,
-            "annotation_name": meta.get("annotation_name") or None,
-            "annotation_link": meta.get("annotation_link") or None,
+            "description": _text(meta, "description"),
+            "genome_name": _text(meta, "genome_name"),
+            "genome_link": _text(meta, "genome_link"),
+            "annotation_name": _text(meta, "annotation_name"),
+            "annotation_link": _text(meta, "annotation_link"),
         })
     return {"species": species_list}
 
@@ -199,7 +221,7 @@ def _local_meme_for(name: str) -> Optional[Path]:
     return candidate
 
 
-@router.get("/motif-databases")
+@router.get("/motif-databases", response_model=MotifDbCatalogResponse)
 async def list_motif_databases():
     """Catalog of motif databases (name -> source URL) from
     motif_databases.json. Same path-literal-before-capture caveat as
@@ -222,7 +244,7 @@ async def list_motif_databases():
     return {"databases": out}
 
 
-@router.get("/motif-databases/{name}/file")
+@router.get("/motif-databases/{name}/file", response_class=FileResponse, responses={200: {"content": {"text/plain": {}}}})
 async def download_motif_database(name: str):
     """Stream the local data/motifs/<name>.meme file as a download.
 
@@ -247,17 +269,17 @@ def _species_block(species: str, species_meta: dict, species_dir: Path) -> dict:
     return {
         "name": species,
         "humanized": _humanize(species),
-        "description": species_meta.get("description") or None,
-        "genome_name": species_meta.get("genome_name") or None,
-        "genome_link": species_meta.get("genome_link") or None,
-        "annotation_name": species_meta.get("annotation_name") or None,
-        "annotation_link": species_meta.get("annotation_link") or None,
+        "description": _text(species_meta, "description"),
+        "genome_name": _text(species_meta, "genome_name"),
+        "genome_link": _text(species_meta, "genome_link"),
+        "annotation_name": _text(species_meta, "annotation_name"),
+        "annotation_link": _text(species_meta, "annotation_link"),
         "gene_count": gene_count,
         "gene_sample": gene_sample,
     }
 
 
-@router.get("/{species}")
+@router.get("/{species}", response_model=SpeciesDetailResponse)
 async def get_species_detail(species: str):
     """Species-level detail for the submit-form expandable panel.
 
@@ -276,7 +298,7 @@ async def get_species_detail(species: str):
     return {"species": _species_block(species, species_meta, species_dir)}
 
 
-@router.get("/{species}/{motif_db}")
+@router.get("/{species}/{motif_db}", response_model=MotifDbDetailResponse)
 async def get_motif_db_detail(species: str, motif_db: str):
     """Motif-database-level detail (counts, source URL) for the
     submit-form expandable panel. Species block is served separately by

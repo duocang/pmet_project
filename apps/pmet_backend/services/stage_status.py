@@ -3,8 +3,7 @@
 The pipeline has four conceptual stages: indexing → pairing → heatmap →
 zip. The `status` field on a task is binary-ish (pending/running/
 completed/failed/cancelled) and loses the information of *which*
-stage produced output and which one didn't. That mismatch is "Problem 4
-— task.status is a liar" in TODO.md.
+stage produced output and which one didn't.
 
 This module derives a per-stage view by inspecting the on-disk
 artifacts under results/app/<task_id>/. Pure function with no I/O
@@ -17,8 +16,9 @@ the badge colour, stages drive the timeline + warnings panel.
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 
 def _file_nonempty(p: Path) -> bool:
@@ -37,11 +37,40 @@ def _has_heatmap(plot_dir: Path) -> bool:
         return False
 
 
+def _heatmap_empty(plot_dir: Path) -> bool:
+    # Marker written by scripts/plotting/heatmaps.py when nothing survives filtering.
+    return any(plot_dir.glob("heatmap*.png.empty")) if plot_dir.is_dir() else False
+
+
+# Stage names emitted by scripts/workflows/*.sh (and "packaging" by the
+# worker) -> position in the timeline.
+_PROGRESS_POSITION = {"indexing": 0, "homotypic": 0, "heterotypic": 1, "heatmaps": 2, "packaging": 3}
+
+
+def _progress_position(task_dir: Path) -> Optional[int]:
+    try:
+        stage = json.loads((task_dir / "progress.json").read_text()).get("stage")
+    except (OSError, ValueError, AttributeError):
+        return None
+    return _PROGRESS_POSITION.get(stage)
+
+
+def _apply_progress(stages: list[dict[str, Any]], position: int) -> None:
+    """While a task runs, the workflow's own progress report beats file
+    presence: some outputs appear before their stage has finished."""
+    for index, stage in enumerate(stages):
+        if stage["state"] == "precomputed":
+            continue
+        state = "completed" if index < position else "running" if index == position else "pending"
+        stages[index] = {"name": stage["name"], "state": state}
+
+
 def infer_stages(task_meta: dict, task_dir: Path) -> list[dict[str, Any]]:
     """Return an ordered list of stage descriptors derived from the
     on-disk task directory. Each item:
         {"name": str, "state": str, "note": Optional[str]}
-    state ∈ {"pending", "running", "completed", "failed", "skipped"}.
+    state ∈ {"pending", "running", "completed", "failed", "skipped",
+    "precomputed", "empty"}.
 
     `task_dir` is results/app/<task_id>/. The .zip companion is
     expected at task_dir.parent / f"{task_dir.name}.zip".
@@ -105,6 +134,13 @@ def infer_stages(task_meta: dict, task_dir: Path) -> list[dict[str, Any]]:
     # ------- heatmap (always best-effort) -------
     if has_heatmap:
         stages.append({"name": "heatmap", "state": "completed"})
+    elif pairing_ok and _heatmap_empty(task_dir / "pairing" / "plot"):
+        # The renderer ran and filtered everything out: a result, not a fault.
+        stages.append({
+            "name": "heatmap",
+            "state": "empty",
+            "note": "no motif pair passed the significance filter",
+        })
     elif pairing_ok:
         # Pairing wrote motif_output.txt but no heatmap PNG. Either
         # the R step crashed (most common: ggsave dim panic) or it
@@ -148,6 +184,10 @@ def infer_stages(task_meta: dict, task_dir: Path) -> list[dict[str, Any]]:
         stages.append({"name": "zip", "state": "running"})
     else:
         stages.append({"name": "zip", "state": "pending"})
+
+    position = _progress_position(task_dir) if is_running else None
+    if position is not None:
+        _apply_progress(stages, position)
 
     return stages
 
