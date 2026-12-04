@@ -12,6 +12,7 @@ used `os.listdir` order, which is filesystem-dependent).
 import argparse
 import math
 import re
+import sys
 from pathlib import Path
 
 
@@ -88,7 +89,30 @@ def extract_matrix(block, length):
         rows.append(row)
     if not rows:
         raise ValueError("expected at least 1 matrix row of 4 numbers")
+    for line in block[start + len(rows):]:
+        if line.split()[:1] == ['log-odds']:      # another matrix starts: its rows are its own
+            break
+        if _parse_prob_row(line) is not None:
+            raise ValueError("a row of 4 numbers after the end of a matrix without w=: "
+                             "state w= or remove the line that interrupts the matrix")
     return rows
+
+
+def as_probabilities(matrix):
+    """Rows as the scan reads them (pmet_index): divided by their sum when that is not 1.
+
+    Returns the rows and whether any was changed.
+    """
+    rows, changed = [], False
+    for row in matrix:
+        total = row[0] + row[1] + row[2] + row[3]
+        if any(x < 0 or not math.isfinite(x) for x in row) or total <= 0:
+            raise ValueError("matrix rows need non-negative numbers and a sum above 0")
+        if abs(total - 1.0) > 1e-5:
+            row = [x / total for x in row]
+            changed = True
+        rows.append(row)
+    return rows, changed
 
 
 def calculate_ic(matrix):
@@ -109,12 +133,15 @@ def main():
     with args.memefile.open() as fh:
         lines = fh.readlines()
 
-    rows, seen = [], set()
+    rows, seen, scaled = [], set(), []
     for name, block in split_motifs(lines):
         try:
-            ic = calculate_ic(extract_matrix(block, motif_length(block)))
+            matrix, changed = as_probabilities(extract_matrix(block, motif_length(block)))
+            ic = calculate_ic(matrix)
         except ValueError as problem:
             raise SystemExit(f"error: motif {name}: {problem}")
+        if changed:
+            scaled.append(name)
         if '/' in name:
             raise SystemExit(f"error: motif name {name} contains '/': rename it")
         if name in seen:
@@ -122,6 +149,10 @@ def main():
         seen.add(name)
         rows.append(name + ' ' + ' '.join(str(v) for v in ic))
 
+    if scaled:
+        shown = ', '.join(scaled[:5]) + (' ...' if len(scaled) > 5 else '')
+        print(f"{len(scaled)} motif(s) have rows that do not sum to 1 (counts or percentages?); "
+              f"they are read as proportions: {shown}", file=sys.stderr)
     args.outfile.write_text(''.join(row + '\n' for row in rows))
 
 

@@ -30,7 +30,7 @@
 - `ALPHABET= ACGT` 或 `ALPHABET= ACGU`，可省略；其他字母表报错。字母表不影响扫描方式：RNA motif 也扫双链，除非给出 `--norc`，而 pairing 总按双链计算位点数。
 - 每个 motif：`MOTIF <id> [alt]` 行，之后某处是 `letter-probability matrix: alength= 4 w= W nsites= S E= x`，紧接 W 行、每行 4 个概率（A C G T，空白分隔）。`w=` 缺省时读到第一个非 4 数字行为止；`nsites=` 取整数部分（与 `meme fimo` 一致，33.5 按 33），缺省或结果 <= 0 时取 20。
 - `log-odds matrix` 段、`URL` 行、文件头的 `Background letter frequencies` 段都忽略（背景只用 `--bgfile`）。
-- 以下情况报错：没有任何 motif；某个 MOTIF 没有 letter-probability matrix；行数与 w 不符；概率为负、非数字或某行全零；两个 motif 的 id 大写后相同；id 含 `/`，或去掉开头的 `+` 后为空或以 `.` 开头（pairing 会跳过隐藏文件）；`w=` 行之后紧跟多余的矩阵行；`nsites=` 非有限值；缩放因子 `scale < 1`。
+- 以下情况报错：没有任何 motif；某个 MOTIF 没有 letter-probability matrix；行数与 w 不符；概率为负、非数字或某行全零；两个 motif 的 id 大写后相同；id 含 `/`，或去掉开头的 `+` 后为空或以 `.` 开头（pairing 会跳过隐藏文件）；`w=` 行之后紧跟多余的矩阵行；没有 `w=` 的矩阵结束后、下一个 `MOTIF` 或 `log-odds matrix` 之前又出现 4 个数字的行（矩阵被空行或别的行打断）；`nsites=` 非有限值；缩放因子 `scale < 1`。
 
 ### 2.2 背景文件
 

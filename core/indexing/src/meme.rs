@@ -53,10 +53,14 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
     let mut motifs = Vec::new();
     let mut pending: Option<Pending> = None;
     let mut matrix: Option<Matrix> = None;
+    // Set once a matrix without `w=` has ended, until the next motif: a row
+    // from here on was meant for that matrix and would be lost.
+    let mut ended_by_content = false;
 
     for (number, line) in text::lines(data) {
         if let Some(open) = matrix.as_mut() {
             let row = numeric_row(line);
+            ended_by_content = open.declared_width.is_none();
             match open.declared_width {
                 Some(width) if open.rows.len() < width => {
                     if open.rows.is_empty() && text::tokens(line).next().is_none() {
@@ -108,9 +112,22 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
         let Some(first) = words.next() else {
             continue;
         };
+        if first == b"log-odds" {
+            // Another matrix starts: its rows are its own.
+            ended_by_content = false;
+        }
+        if ended_by_content && numeric_row(line).is_some() {
+            return Err(Error::at(
+                path,
+                number,
+                "a row of 4 numbers after the end of a matrix without w=: \
+                 state w= or remove the line that interrupts the matrix",
+            ));
+        }
         if first.starts_with(b"ALPHABET") {
             check_alphabet(line, path, number)?;
         } else if first == b"MOTIF" {
+            ended_by_content = false;
             finish_motif(pending.take(), &mut motifs, path)?;
             let id = words
                 .next()
@@ -399,6 +416,13 @@ mod tests {
         assert_eq!(m[1].file_stem(), "B");
         assert_eq!(m[1].id, "+b");
         assert_eq!(m[2].rows, vec![[0.0, 0.0, 1.0, 0.0]]);
+        // A log-odds matrix may follow: its rows are not lost probability rows.
+        let m = parse_str(&format!(
+            "{HEAD}MOTIF a\nletter-probability matrix: alength= 4\n1 0 0 0\n\n\
+       log-odds matrix: alength= 4 w= 1\n1 2 3 4\nMOTIF b\nletter-probability matrix:\n0 1 0 0\n"
+        ))
+        .unwrap();
+        assert_eq!((m.len(), m[0].width()), (2, 1));
     }
 
     #[test]
@@ -421,6 +445,9 @@ mod tests {
             "MOTIF a\nletter-probability matrix: w= 0\n".to_string(),
             format!("MOTIF a\nletter-probability matrix: alength= 20 w= 1\n{row}"),
             format!("MOTIF a\nletter-probability matrix: alength = 20 w = 2\n{row}{row}{row}"),
+            // Without w=, a blank line ends the matrix: more rows would be lost.
+            format!("MOTIF a\nletter-probability matrix: alength= 4\n{row}\n{row}"),
+            format!("MOTIF a\nletter-probability matrix: alength= 4\n{row}URL x\n{row}MOTIF b\n{hdr}{row}{row}"),
         ] {
             assert!(parse_str(&format!("{HEAD}{body}")).is_err(), "{body:?}");
         }

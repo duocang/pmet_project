@@ -207,6 +207,46 @@ class MotifTests(unittest.TestCase):
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertEqual((tmp / "IC.txt").read_text().strip(), "M1 2.0 2.0")
 
+    def test_rows_behind_a_blank_line_are_not_dropped_silently(self):
+        # Without w=, the matrix ends at the first line that is not a row.
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "m.meme").write_text("MOTIF M1\nletter-probability matrix: alength= 4\n1 0 0 0\n\n0 1 0 0\n"
+                                    "MOTIF M2\nletter-probability matrix: alength= 4\n1 0 0 0\n")
+        done = subprocess.run(
+            [sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"), str(tmp / "IC.txt")],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("M1", done.stderr)
+        self.assertIn("w=", done.stderr)
+        # A log-odds matrix behind it is another matrix, not lost rows.
+        (tmp / "m.meme").write_text("MOTIF M1\nletter-probability matrix: alength= 4\n1 0 0 0\n\n"
+                                    "log-odds matrix: alength= 4 w= 1\n1 2 3 4\n")
+        done = subprocess.run(
+            [sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"), str(tmp / "IC.txt")],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((tmp / "IC.txt").read_text().strip(), "M1 2.0")
+
+    def test_ic_of_a_count_matrix_is_that_of_its_frequencies(self):
+        # The scan normalises rows, so the information content must too.
+        tmp = Path(tempfile.mkdtemp())
+        head = "MOTIF {}\nletter-probability matrix: alength= 4 w= 2\n"
+        (tmp / "m.meme").write_text(head.format("P") + "0.7 0.1 0.1 0.1\n0.25 0.25 0.25 0.25\n"
+                                    + head.format("C") + "14 2 2 2\n25 25 25 25\n")
+        done = subprocess.run(
+            [sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"), str(tmp / "IC.txt")],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        rows = {line.split()[0]: [float(v) for v in line.split()[1:]] for line in (tmp / "IC.txt").read_text().splitlines()}
+        for got, expected in zip(rows["C"], rows["P"]):
+            self.assertAlmostEqual(got, expected, places=12)
+        self.assertLess(max(rows["C"]), 2.0000001)
+        self.assertIn("C", done.stderr)          # the user is told the rows were not probabilities
+        self.assertNotIn("P", done.stderr)
+
     def test_index_may_lack_motifs_without_a_hit(self):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "fimohits").mkdir()
