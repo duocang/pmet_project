@@ -3,7 +3,10 @@
 
 from __future__ import annotations
 
+import gzip
 import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -291,6 +294,32 @@ class SequenceTests(unittest.TestCase):
         extract(genome, write("##sequence-region   1 1 200\n" + rows), Path(tempfile.mkdtemp()), length=50)
         with self.assertRaisesRegex(SystemExit, "same assembly"):
             extract(genome, write("##sequence-region   1 1 201\n" + rows), Path(tempfile.mkdtemp()), length=50)
+
+
+@unittest.skipUnless((REPO / "build" / "pmet_index").exists() and shutil.which("fasta-get-markov"),
+                     "needs 'make build' and the MEME suite")
+class WorkflowTests(unittest.TestCase):
+    def test_gz_genome_and_annotation_give_the_same_index(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp)
+        rng = random.Random(1)
+        (tmp / "g.fa").write_text(">chr1\n" + "".join(rng.choices("ACGT", k=60000)) + "\n")
+        (tmp / "a.gff3").write_text("".join(
+            f"chr1\tx\tgene\t{i}\t{i + 500}\t.\t+\t.\tID=g{i};gene_id=g{i}\n" for i in range(2000, 60000, 2000)))
+        for name in ("g.fa", "a.gff3"):
+            (tmp / f"{name}.gz").write_bytes(gzip.compress((tmp / name).read_bytes()))
+        indexes = []
+        for suffix in ("", ".gz"):
+            out = tmp / f"index{suffix}"
+            done = subprocess.run(["bash", "scripts/workflows/promoter.sh", "-I", "-o", str(out), "-n", "10",
+                                   "-s", f"{tmp}/g.fa{suffix}", "-a", f"{tmp}/a.gff3{suffix}",
+                                   "-m", "data/demos/intervals/indexing/motif.meme"],
+                                  cwd=REPO, capture_output=True, text=True)
+            self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+            indexes.append([(out / f).read_text() for f in ("universe.txt", "promoter_lengths.txt", "binomial_thresholds.txt")])
+        self.assertEqual(len(indexes[0][0].splitlines()), 29)
+        self.assertEqual(indexes[0], indexes[1])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -10,6 +10,13 @@ need_unpacked() {
         [[ $(od -An -tx1 -N2 "$f" | tr -d ' \n') != 1f8b ]] || die "$f is compressed: run gunzip on it first"
     done
 }
+# Print the file to read: an unpacked copy of a .gz, else the file itself. Goes by
+# name only: the web application unpacks uploads itself, up to a size limit.
+unpacked() {  # <file> <copy>
+    if [[ $1 != *.gz ]]; then printf '%s\n' "$1"; return; fi
+    gzip -dc "$1" > "$2" || die "cannot unpack $1"
+    printf '%s\n' "$2"
+}
 need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || die "required tool not found: $c"; done; }
 need_bin()  { local b; for b in "$@"; do [[ -x build/$b ]] || die "build/$b not found — run 'make build'"; done; }
 

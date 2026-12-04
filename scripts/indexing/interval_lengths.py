@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Copy the usable sequences of a FASTA file and list their lengths.
 
-    interval_lengths.py <input.fasta[.gz]> <usable.fasta> <lengths.tsv>
+    interval_lengths.py <input.fasta> <usable.fasta> <lengths.tsv>
 
 The id is the header up to the first whitespace. Repeated ids keep the first
 record. Sequences with fewer than 20 known bases are left out: hardly any motif
@@ -10,9 +10,7 @@ fits, so they would only pad the background.
 
 from __future__ import annotations
 
-import gzip
 import sys
-import zlib
 from pathlib import Path
 from typing import Iterator
 
@@ -22,8 +20,7 @@ MIN_KNOWN = 20
 def records(source: Path) -> Iterator[tuple[str, str]]:
     seen: set[str] = set()
     name, parts = None, []
-    opener = gzip.open if source.suffix == ".gz" else open
-    with opener(source, "rt", encoding="utf-8", errors="replace") as handle:
+    with source.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
             if line.startswith(">"):
                 if name is not None:
@@ -65,7 +62,4 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    try:
-        sys.exit(main())
-    except (gzip.BadGzipFile, EOFError, zlib.error) as problem:
-        sys.exit(f"error: cannot unpack {sys.argv[1]}: {problem}")
+    sys.exit(main())

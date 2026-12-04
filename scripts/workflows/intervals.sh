@@ -47,10 +47,13 @@ need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"
 need_file "$genes" "interval list"
 need_unpacked "$meme" "$genes"
-# Only by name: the web application unpacks uploads itself, up to a size limit.
-[[ $fasta == *.gz ]] || need_unpacked "$fasta"
 need_cmd fasta-get-markov python3
 need_bin pmet_index pmet_pairing
+
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp:?}"' EXIT
+sequences=$(unpacked "$fasta" "$tmp/unpacked.fa")
+need_unpacked "$sequences"
 
 label="Interval indexing (motif scan)"
 stage indexing 1 3 "$label"
@@ -58,12 +61,10 @@ fresh_dir "$index"
 fresh_dir "$out"
 mkdir -p "$index/fimohits"
 
-tmp=$(mktemp -d)
-trap 'rm -rf "${tmp:?}"' EXIT
 # Motif ids must match IC.txt, which is upper-cased.
 awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$tmp/motifs.meme"
 
-python3 scripts/indexing/interval_lengths.py "$fasta" "$tmp/intervals.fa" "$index/promoter_lengths.txt"
+python3 scripts/indexing/interval_lengths.py "$sequences" "$tmp/intervals.fa" "$index/promoter_lengths.txt"
 cut -f1 "$index/promoter_lengths.txt" > "$index/universe.txt"
 
 # Keeping every interval for every motif leaves nothing to enrich: the pairing
