@@ -309,7 +309,7 @@ def main():
         rows.sort(key=lambda r: (r[0].encode(), r[1].encode()))
         for m1, m2, both, K, pval, bh in rows:
             lines.append("%s\t%s\t%s\t%d\t%d\t%d\t%.10e\t%.10e\t%.10e\t%.10e\t%s\n" % (
-                cluster, m1, m2, len(both), K, n, pval, bh, min(pval * n, 1.0),
+                cluster, m1, m2, len(both), K, n, pval, bh, min(pval * total_pairs, 1.0),
                 min(pval * (len(clusters) * total_pairs), 1.0), "".join(genes[g] + ";" for g in both)))
     out = Path(a.o)
     out.mkdir(parents=True, exist_ok=True)

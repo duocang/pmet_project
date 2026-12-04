@@ -56,7 +56,7 @@ The pair output has three adjusted-p columns. With ~1.4 M pairs × N clusters, t
 
 ## 3. Results — `random_genes_300.txt` (4 random Arabidopsis clusters, 1136 genes)
 
-Ground truth (m=0): **353 pairs at adj.p (per-cluster Bonferroni) ≤ 0.05**.
+Ground truth (m=0): **353 pairs at adj.p (per-cluster Bonferroni) ≤ 0.05**. (Both runs on this page were recorded when that column multiplied by the number of genes in the cluster; it now multiplies by the number of motif pairs, so fewer pairs pass.)
 
 | m    | runtime (s) | speedup | sig pairs kept | FN  | FN rate |
 |-----:|------------:|--------:|---------------:|----:|--------:|
@@ -224,7 +224,7 @@ pair 输出有 3 列校正 p。~1.4 M 对 × N cluster 下，BH（FDR）那列�
 
 ## 3. 结果 —— `random_genes_300.txt`（4 个随机 Arabidopsis cluster，1136 基因）
 
-Ground truth（m=0）：**353 对 adj.p（per-cluster Bonferroni）≤ 0.05**。
+Ground truth（m=0）：**353 对 adj.p（per-cluster Bonferroni）≤ 0.05**。（本页两次结果记录时，这一列乘的是 cluster 基因数；现在乘的是 motif 对数，通过的 pair 会更少。）
 
 | m    | 用时 (s) | speedup | 留下的 sig pair | FN  | FN 率 |
 |-----:|---------:|--------:|----------------:|----:|------:|

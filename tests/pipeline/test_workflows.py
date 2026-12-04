@@ -160,6 +160,17 @@ class ThreadCountTests(unittest.TestCase):
         self.assertEqual(len(set(tables[0])), len(tables[0]))
         self.assertEqual(tables[0], tables[1])
 
+    def test_bonferroni_columns_count_the_tests(self):
+        demo = "data/demos/promoters/pairing/demo"
+        out = Path(tempfile.mkdtemp()) / "run"
+        subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", f"{demo}/gene.txt", "-o", str(out)],
+                       cwd=REPO, check=True, capture_output=True)
+        rows = [line.split("\t") for line in (out / "motif_output.txt").read_text().splitlines()[1:]]
+        pairs = len({(r[1], r[2]) for r in rows})
+        for r in rows:
+            for column, tests in ((8, pairs), (9, len(rows))):
+                self.assertAlmostEqual(float(r[column]), min(1, float(r[6]) * tests), places=7)
+
 
 class RunRecordTests(unittest.TestCase):
     def test_counts_parameters_and_checksums(self):

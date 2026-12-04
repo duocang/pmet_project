@@ -170,7 +170,7 @@ pub fn write(
                 for value in [
                     p,
                     bh,
-                    f64::min(p * size as f64, 1.0),
+                    f64::min(p * tests as f64, 1.0),
                     f64::min(p * all_tests, 1.0),
                 ] {
                     push_scientific(&mut out, value);

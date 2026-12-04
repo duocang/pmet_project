@@ -81,7 +81,7 @@ logpmf(x) = (lf[K] − lf[x] − lf[K−x]) + (lf[N−K] − lf[n−x] − lf[N�
 `M` = motif 数，`P = M(M−1)/2`，`C` = cluster 数。
 
 - 每个 cluster 内部做 Benjamini–Hochberg，检验数为该 cluster 的全部 `P` 个 motif 对：按 p 降序，第 `r` 个（r 从 0）`adj = p × (P / (P − r))`（先算浮点商再乘），再与前一个取最小值。
-- `Bonf = min(p × n, 1)`（沿用 PMET 的定义：因子是 cluster 大小）。
+- `Bonf = min(p × P, 1)`。
 - `GlobalBonf = min(p × (C × P), 1)`。
 
 结果文件首行（制表符分隔）：
