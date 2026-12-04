@@ -103,6 +103,10 @@ int compareMotifHitsByPVal(const void* a, const void* b) {
     return -1;
   if (ha->startPos > hb->startPos)
     return 1;
+  // A palindromic word ties on both strands; pairing reads the strand, so
+  // keep '+' rather than whatever the platform's qsort leaves first.
+  if (ha->strand != hb->strand)
+    return ha->strand == '+' ? -1 : 1;
   return 0;
 }
 

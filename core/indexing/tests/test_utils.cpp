@@ -10,7 +10,9 @@
 #include <string>
 
 extern "C" {
+#include "pmet-index-MotifHit.h"
 #include "pmet-index-utils.h"
+int compareMotifHitsByPVal(const void* a, const void* b);
 }
 
 // Helper: own a heap C-string returned by paste2/paste/etc., free
@@ -152,4 +154,23 @@ TEST_CASE("removeTrailingSlashAndReturn: empty input returns empty string (heap)
   OwnedCStr r{removeTrailingSlashAndReturn("")};
   REQUIRE(r.p != nullptr);
   REQUIRE(r.p[0] == '\0');
+}
+
+// ------------------------------------------------------------------
+// hit order
+// ------------------------------------------------------------------
+
+// A palindromic word scores the same on both strands. Which one survives
+// overlap removal must not depend on the platform's qsort.
+TEST_CASE("hit order: tied hits on both strands put '+' first") {
+  char name[] = "gene";
+  MotifHit plus{}, minus{};
+  plus.sequence_name = minus.sequence_name = name;
+  plus.startPos = minus.startPos = 10;
+  plus.stopPos = minus.stopPos = 17;
+  plus.pVal = minus.pVal = 1e-4;
+  plus.strand = '+';
+  minus.strand = '-';
+  REQUIRE(compareMotifHitsByPVal(&plus, &minus) < 0);
+  REQUIRE(compareMotifHitsByPVal(&minus, &plus) > 0);
 }
