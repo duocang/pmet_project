@@ -1,55 +1,29 @@
-# Runtime reference
+# Run times
 
-**[English](#en) · [汉文](#cn)**
-
-A handful of representative wall-clock numbers, so you have a sense of "is my run normal" before you panic. All numbers are from the project's canonical inputs; your mileage will vary with motif library size, gene list count, and CPU.
-
----
+**[English](#en) · [中文](#cn)**
 
 <a id="en"></a>
 
-## Wall-clock budget
+Measured on an Apple M1 Pro with 4 threads, TAIR10 and the default gene list (6 clusters), heatmaps included.
 
-| Task | Inputs | CPU | Wall time |
-|---|---|---|---|
-| Bundled demo (`make demo`) | `data/demos/promoters/{indexing,pairing}/demo` (toy: 6 motifs, 1 cluster) | any modern laptop, 1 thread used | ~5 s |
-| Workflow audit, `pair_only` | demo index + demo gene list | 1 thread | ~15 s |
-| Workflow audit, `intervals` | `data/demos/intervals/` (small motif lib) | 1 thread | ~16 s |
-| Workflow audit, `promoter` | TAIR10 + Franco-Zorrilla (110 motifs, 4 gene clusters) | 4 threads | ~2 min |
-| Workflow audit, `elements` | TAIR10 + Franco-Zorrilla, all 5 element types × longest/merged | 4 threads | ~5 min |
-| Full `make test-audit` (all four workflows in sequence) | as above | 4 threads | ~7 min |
-| `make test-core` + `test-unit` + `test-integration` | repo only, no real data | any | ~10 s |
-| `make baseline` | demo data only, after `make build` | any | ~30 s |
-| Production-style promoter scan | TAIR10 + CIS-BP2 (~5000 motifs), 1 cluster | 16 threads (Apple M2 Pro) | ~30 min |
+| Command | Motifs | Time |
+| --- | --- | --- |
+| `./pmet promoter` | 113 (Franco-Zorrilla) | 9 s |
+| `./pmet promoter -m data/motifs/CIS-BP2.meme` | 783 | 29 s |
+| `./pmet elements -g data/genes/genes_cell_type_treatment.txt` | 113 | 8 s |
 
-The promoter scan number is the rough floor — at full CIS-BP2 size, indexing dominates wall-clock. `pair_only` against a pre-built index brings any subsequent re-pairing run down to seconds.
-
-## When to expect surprises
-
-- **Heatmap stage** — proportional to (motif pairs × clusters); the motif and canvas caps in `scripts/plotting/heatmaps.py` bound it on large libraries.
-- **Disk I/O on `elements`** — splits into per-fragment FASTA records before FIMO; on a slow disk this can dominate. The `-t` thread flag doesn't help for I/O.
+Scanning grows with the number of motifs, pairing with its square times the number of clusters.
 
 ---
 
 <a id="cn"></a>
 
-## 时间预算
+在 Apple M1 Pro 上用 4 个线程测得，输入为 TAIR10 和默认基因列表（6 个 cluster），包含热图。
 
-| 任务 | 输入 | CPU | wall time |
-|---|---|---|---|
-| 自带 demo（`make demo`） | `data/demos/promoters/{indexing,pairing}/demo`（玩具：6 motif、1 cluster） | 现代笔记本即可，单线程 | ~5 秒 |
-| Workflow audit，`pair_only` | demo 索引 + demo 基因列表 | 1 线程 | ~15 秒 |
-| Workflow audit，`intervals` | `data/demos/intervals/`（小 motif 库） | 1 线程 | ~16 秒 |
-| Workflow audit，`promoter` | TAIR10 + Franco-Zorrilla（110 motif，4 个 gene cluster） | 4 线程 | ~2 分钟 |
-| Workflow audit，`elements` | TAIR10 + Franco-Zorrilla，5 种 element × longest/merged | 4 线程 | ~5 分钟 |
-| 完整 `make test-audit`（顺序跑四个 workflow） | 同上 | 4 线程 | ~7 分钟 |
-| `make test-core` + `test-unit` + `test-integration` | 只用仓库内数据 | 任意 | ~10 秒 |
-| `make baseline` | 只 demo 数据，`make build` 之后 | 任意 | ~30 秒 |
-| 生产规模启动子扫描 | TAIR10 + CIS-BP2（~5000 motif），1 个 cluster | 16 线程（Apple M2 Pro） | ~30 分钟 |
+| 命令 | motif 数 | 时间 |
+| --- | --- | --- |
+| `./pmet promoter` | 113（Franco-Zorrilla） | 9 秒 |
+| `./pmet promoter -m data/motifs/CIS-BP2.meme` | 783 | 29 秒 |
+| `./pmet elements -g data/genes/genes_cell_type_treatment.txt` | 113 | 8 秒 |
 
-启动子扫描那个数字是粗略下限 —— 完整 CIS-BP2 量级时 indexing 是 wall-clock 主导。后面拿现成索引跑 `pair_only`，重新配对都是秒级。
-
-## 哪些情况会有意外
-
-- **heatmap 阶段** —— 与 (motif 对 × cluster) 成正比；`scripts/plotting/heatmaps.py` 的 motif 数和画布上限保证大库也可控。
-- **`elements` 的磁盘 I/O** —— 在跑 FIMO 之前把序列按 fragment 拆成多条 FASTA record；慢盘上这一步可能是主导。`-t` 线程数对 I/O 无济于事。
+扫描时间随 motif 数增长，配对时间随 motif 数的平方乘以 cluster 数增长。

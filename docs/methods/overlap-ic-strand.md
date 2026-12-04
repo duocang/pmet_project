@@ -19,8 +19,8 @@ affected.
 
 | Shared bases are at | `+` hit | `-` hit |
 |---|---|---|
-| Genomic-low end | PWM 5′ (`getForwardICScore`) | PWM 3′ (`getReverseICScore`) |
-| Genomic-high end | PWM 3′ (`getReverseICScore`) | PWM 5′ (`getForwardICScore`) |
+| Genomic-low end | PWM 5′ | PWM 3′ |
+| Genomic-high end | PWM 3′ | PWM 5′ |
 
 The two motifs are evaluated independently because their strands may differ.
 Coordinates remain ascending; strand orientation is represented by the hit
@@ -70,7 +70,7 @@ workspace root; the pre-fix output is retained under
 
 该问题已修复。旧实现丢弃 hit 的 strand，仅按基因组坐标选择 motif 的 5′/3′
 IC 端，因此反链部分重叠会取错 PWM 一端。当前文本与 PMETBN01 二进制读取器都
-保留并校验 `+/-`；`motifInstancesOverlap()` 按“重叠位于基因组高/低端 + 每条
+保留并校验 `+/-`；`core/pairing/src/overlap.rs` 按“重叠位于基因组高/低端 + 每条
 hit 的 strand”分别选择 IC。坐标仍保持升序。
 
 PMET 要求两个 motif 出现在同一 promoter，但不要求它们物理重叠。高 IC 的

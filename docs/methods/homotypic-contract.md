@@ -28,15 +28,15 @@ PMET has two stages — indexing (the slow scan) and pairing (the per-cluster te
 
 ### Why we have to write it down
 
-The pairing binary (`build/pmet_pair`) assumes a fixed shape: five files at the top, plus one `fimohits/` subdirectory. If indexing writes the wrong shape — wrong column order, missing motif, gene IDs that don't agree across files — pairing fails *late*, in confusing ways: a bizarre segfault deep in C++, or "0 enriched pairs" that's actually a silent data mismatch.
+The pairing binary (`build/pmet_pair`) assumes a fixed shape: four files at the top, plus one `fimohits/` subdirectory. If indexing writes the wrong shape — wrong column order, missing motif, gene IDs that don't agree across files — pairing fails *late*, in confusing ways: an error about a single file, or "0 enriched pairs" that's actually a silent data mismatch.
 
 Codifying the contract here gives three concrete things:
 
-1. **A target** for any new indexer (`pmet_index`, `index_fimo_batched`, anything someone writes next year) to satisfy. As long as the new indexer produces this shape, any existing pairing binary can consume its output.
+1. **A target** for any new indexer (`pmet_index`, or anything someone writes next year) to satisfy. As long as the new indexer produces this shape, any existing pairing binary can consume its output.
 2. **A fail-fast validator**: [`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) runs at the end of every indexing pipeline and crashes immediately if the shape is wrong — rather than passing a bad index downstream and waiting for pairing to misbehave.
 3. **A reference** for downstream consumers (the Python audit code, anyone reading an index manually with `head` / `awk`).
 
-The contract is **flat**: only the five top-level files + `fimohits/` are part of it. Pipelines may write other intermediate files (`memefiles/`, `genome_stripped.fa`, etc.) but **nothing outside the producing pipeline may rely on them** — they're scratch and could disappear in a refactor without warning.
+The contract is **flat**: only the four top-level files + `fimohits/` are part of it. Pipelines may write other intermediate files (`memefiles/`, `genome_stripped.fa`, etc.) but **nothing outside the producing pipeline may rely on them** — they're scratch and could disappear in a refactor without warning.
 
 <a id="en-2"></a>
 
@@ -68,11 +68,10 @@ $homotypic_output/
 
 - Columns (TAB-separated, **no header**):
   1. `motif` — string; matches the basename of one file under `fimohits/`.
-  2. `threshold` — float; the binomial p-value cutoff used during indexing.
-  3. `extra` — float; pipeline-specific (e.g. corrected threshold).
+  2. `threshold` — float; the binomial score of the last promoter kept for this motif.
 - One line per motif; motif names unique.
 - Used by: `-b` argument to PMET pairing binaries.
-- Row order: not enforced by the contract (pairing doesn't depend on it). Pipelines that fan FIMO out in parallel batches sort with `sort -o` to remove a race-induced nondeterminism; the serial `pmet_index` produces a deterministic order without sorting.
+- Row order: not enforced by the contract (pairing doesn't depend on it).
 
 ### `IC.txt`
 
@@ -87,7 +86,7 @@ $homotypic_output/
 
 - Format: one gene ID per line, no header, ASCII.
 - Lines: unique gene IDs that survived the indexing universe filter (length ≥ minimum, valid coordinates, etc.).
-- Used by: `grep -Ff universe.txt user_genes` to filter the user's gene list before invoking pairing.
+- Used by: the workflows, to drop genes of the user's list that the index does not hold (exact match).
 
 ### `fimohits/<motif>.bin` (older indexes: `.txt`)
 
@@ -114,7 +113,7 @@ To run the validator manually on any homotypic directory:
 python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 ```
 
-**Needs** — `python3` only (standard library). The directory should already exist with the five files + `fimohits/`.
+**Needs** — `python3` only (standard library). The directory should already exist with the four files + `fimohits/`.
 
 **Produces** — stdout report of pass / fail per invariant; exit 0 only if all four pass.
 
@@ -130,9 +129,9 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 6. Plotting output (heatmaps and histograms)
 
-Pipelines that render heatmaps (promoter, elements, pair_only) write three PNGs per task: `heatmap.png`, `heatmap_overlap.png`, `heatmap_overlap_unique.png`. Histogram subdirectories (`histogram/`, `histogram_overlap/`, `histogram_overlap_unique/`) sit beside them.
+Pipelines that render heatmaps (all of them) write three PNGs per task: `heatmap.png`, `heatmap_overlap.png`, `heatmap_overlap_unique.png`. Histogram subdirectories (`histogram/`, `histogram_overlap/`, `histogram_overlap_unique/`) sit beside them.
 
-When a task has insufficient significant pairs after R filtering, only the histograms are written and R prints `No meaningful data left after filtering!`. This is data-driven and **not** a regression — the test data really has no significant pairs at the chosen IC threshold.
+When a task has insufficient significant pairs after filtering, only the histograms are written. This is data-driven and **not** a regression — the test data really has no significant pairs at the chosen IC threshold.
 
 ---
 
@@ -158,15 +157,15 @@ PMET 有两个阶段 —— indexing（重扫描）和 pairing（per-cluster 检
 
 ### 为什么必须写下来
 
-pairing 二进制（`build/pmet_pair`）假定一个固定形态：顶层 5 个文件 + 一个 `fimohits/` 子目录。indexing 若写出不符的形态 —— 列序错、缺 motif、跨文件 gene ID 不一致 —— pairing 会**很晚才挂**、报错也费解：可能是 C++ 深处一个莫名其妙的 segfault，也可能是"0 个富集对"——其实是数据没对上，silently 出了错。
+pairing 二进制（`build/pmet_pair`）假定一个固定形态：顶层 4 个文件 + 一个 `fimohits/` 子目录。indexing 若写出不符的形态 —— 列序错、缺 motif、跨文件 gene ID 不一致 —— pairing 会**很晚才挂**、报错也费解：可能是针对某个文件的报错，也可能是"0 个富集对"——其实是数据没对上，silently 出了错。
 
 把契约写在这里能给三样具体东西：
 
-1. **一个目标**：任何新写的 indexer（`pmet_index`、`index_fimo_batched`、明年某人新写的）都按这份形态产出，现有任何 pairing 二进制都能消费。
+1. **一个目标**：任何新写的 indexer（`pmet_index`，或明年某人新写的）都按这份形态产出，现有任何 pairing 二进制都能消费。
 2. **一份 fail-fast validator**：[`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) 在每条 indexing pipeline 末尾跑一次，形态不对立刻挂 —— 而不是把坏索引传到下游、等 pairing 出怪事。
 3. **一份参考**：给下游消费者（Python 审计代码、用 `head` / `awk` 手翻索引的人）。
 
-契约是**扁平**的：只有那 5 个顶层文件 + `fimohits/` 算契约的一部分。Pipeline 写其它中间文件（`memefiles/`、`genome_stripped.fa` 等）随意，但**写它们的那条 pipeline 之外，谁都不能依赖** —— 那些是 scratch，下次重构可能不打招呼就消失。
+契约是**扁平**的：只有那 4 个顶层文件 + `fimohits/` 算契约的一部分。Pipeline 写其它中间文件（`memefiles/`、`genome_stripped.fa` 等）随意，但**写它们的那条 pipeline 之外，谁都不能依赖** —— 那些是 scratch，下次重构可能不打招呼就消失。
 
 <a id="cn-2"></a>
 
@@ -198,11 +197,10 @@ $homotypic_output/
 
 - 列（TAB 分隔，**无表头**）：
   1. `motif` —— 字符串；与 `fimohits/` 下某个文件的 basename 对应。
-  2. `threshold` —— 浮点；indexing 时用的 binomial p 值阈值。
-  3. `extra` —— 浮点；pipeline 自定义额外值（比如校正后阈值）。
+  2. `threshold` —— 浮点；该 motif 保留的最后一个启动子的 binomial 得分。
 - 每 motif 一行；motif 名唯一。
 - 谁用：PMET pairing 二进制的 `-b` 参数。
-- 行序：契约不强制（pairing 不依赖）。并行 FIMO 批量的 pipeline 用 `sort -o` 排一下消除并行 race；串行的 `pmet_index` 天然有确定性顺序，无需排。
+- 行序：契约不强制（pairing 不依赖）。
 
 ### `IC.txt`
 
@@ -217,7 +215,7 @@ $homotypic_output/
 
 - 格式：每行一个 gene ID，无表头，ASCII。
 - 行：indexing universe 过滤后留下的、唯一的 gene ID（长度 ≥ 最小值、坐标合法等）。
-- 谁用：跑 pairing 之前，用 `grep -Ff universe.txt user_genes` 过用户的基因列表。
+- 谁用：各流程在配对之前用它去掉基因列表里索引没有的基因（完全匹配）。
 
 ### `fimohits/<motif>.bin`（旧索引为 `.txt`）
 
@@ -244,7 +242,7 @@ $homotypic_output/
 python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 ```
 
-**需要** —— 仅 `python3`（标准库）。目录里必须已经有那 5 个文件和 `fimohits/`。
+**需要** —— 仅 `python3`（标准库）。目录里必须已经有那 4 个文件和 `fimohits/`。
 
 **产出** —— stdout 逐项不变量的 pass / fail 报告；只有 4 项全过 exit 0。
 
@@ -260,6 +258,6 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 6. 绘图输出（heatmap 和直方图）
 
-会渲染 heatmap 的 pipeline（promoter、elements、pair_only）每个任务写 3 张 PNG：`heatmap.png`、`heatmap_overlap.png`、`heatmap_overlap_unique.png`。直方图子目录（`histogram/`、`histogram_overlap/`、`histogram_overlap_unique/`）放在它们旁边。
+会渲染 heatmap 的 pipeline（全部流程）每个任务写 3 张 PNG：`heatmap.png`、`heatmap_overlap.png`、`heatmap_overlap_unique.png`。直方图子目录（`histogram/`、`histogram_overlap/`、`histogram_overlap_unique/`）放在它们旁边。
 
-任务在 R 过滤之后没有足够多的显著 pair 时，只写直方图，R 会打 `No meaningful data left after filtering!`。这是数据驱动的，**不是**回归 —— 测试数据在选定的 IC 阈值下确实没有显著 pair。
+过滤之后没有足够多的显著 pair 时，只写直方图。这是数据驱动的，**不是**回归 —— 测试数据在选定的 IC 阈值下确实没有显著 pair。
