@@ -2,7 +2,8 @@
 
 | Command | What it covers |
 | --- | --- |
-| `make test-core` | C/C++ math kernels |
+| `make test-core` | Rust unit tests of the engines (`core/`) |
+| `make test-oracle` | both engines against golden outputs and bad input ([oracle/](oracle/README.md)) |
 | `make test-unit` | `backend/`, `pipeline/`, `deploy/` and the frontend TypeScript tests |
 | `make test-e2e` | real workflows on demo inputs against recorded checksums (`e2e/`) |
 | `make test-e2e-full` | the same plus TAIR10 promoter and element runs |

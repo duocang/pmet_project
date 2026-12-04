@@ -33,9 +33,9 @@ class PMETExecutor:
     def _required_binaries(self, mode: str) -> list[Path]:
         build_dir = config.PMET_SCRIPTS_DIR / "build"
         if mode == "promoters_pre":
-            return [build_dir / "pairing_parallel"]
+            return [build_dir / "pmet_pairing"]
         if mode in {"promoters", "intervals"}:
-            return [build_dir / "indexing_fimo_fused", build_dir / "pairing_parallel"]
+            return [build_dir / "pmet_index", build_dir / "pmet_pairing"]
         return []
 
     def _normalize_arch(self, arch: str) -> str:

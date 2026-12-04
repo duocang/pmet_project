@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
 """Bad input must fail loudly. Run against any engine.
 
-  check_errors.py indexer <binary> [--vendored]
+  check_errors.py indexer <binary>
   check_errors.py pairing <binary>
-
---vendored skips the cases the vendored-FIMO engine is known not to cover.
 """
 
 import argparse
@@ -27,7 +25,7 @@ def check(name, ok, detail=""):
     print(f"{'ok  ' if ok else 'FAIL'} {name}" + ("" if ok else f"  {detail[-300:]}"))
 
 
-def indexer(binary, vendored):
+def indexer(binary):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
 
@@ -51,17 +49,15 @@ def indexer(binary, vendored):
         check("motif id starting with a dot", run(meme=hidden).returncode != 0)
         check("unknown option", run(extra=["--nonsense"]).returncode != 0)
         check("non-numeric --topn", run(extra=["--topn", "many"]).returncode != 0)
-        if not vendored:
-            # (the vendored parser truncates long ids, so it cannot be made to fail this way)
-            run()
-            unwritable = variant("long.meme", EDGE / "motifs.meme", "MOTIF ROUNDED", "MOTIF " + "R" * 300)
-            done = run(meme=unwritable)
-            check("a rerun that fails midway leaves no thresholds",
-                  done.returncode != 0 and not (work / "out" / "binomial_thresholds.txt").exists(), done.stderr)
-            rows = variant("rows.meme", EDGE / "motifs.meme", "w= 16", "w= 14")
-            check("more matrix rows than w=", run(meme=rows).returncode != 0)
-            infinite = variant("inf.meme", EDGE / "motifs.meme", "nsites= 20", "nsites= inf")
-            check("infinite nsites", run(meme=infinite).returncode != 0)
+        run()
+        unwritable = variant("long.meme", EDGE / "motifs.meme", "MOTIF ROUNDED", "MOTIF " + "R" * 300)
+        done = run(meme=unwritable)
+        check("a rerun that fails midway leaves no thresholds",
+              done.returncode != 0 and not (work / "out" / "binomial_thresholds.txt").exists(), done.stderr)
+        rows = variant("rows.meme", EDGE / "motifs.meme", "w= 16", "w= 14")
+        check("more matrix rows than w=", run(meme=rows).returncode != 0)
+        infinite = variant("inf.meme", EDGE / "motifs.meme", "nsites= 20", "nsites= inf")
+        check("infinite nsites", run(meme=infinite).returncode != 0)
 
 
 def pairing(binary):
@@ -111,11 +107,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("kind", choices=["indexer", "pairing"])
     p.add_argument("binary")
-    p.add_argument("--vendored", action="store_true")
     a = p.parse_args()
     binary = Path(a.binary).resolve()
     if a.kind == "indexer":
-        indexer(binary, a.vendored)
+        indexer(binary)
     else:
         pairing(binary)
     print(f"{failures} failure(s)")

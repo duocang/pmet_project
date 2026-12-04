@@ -56,23 +56,23 @@ PERMANENT_FIXTURES = {
     "chromosome_name_mismatch":
         "ERROR: Chromosome name mismatch: GFF3='chr1' vs FASTA='1'. "
         "Ensure consistent naming.",
-    # core/pairing/src/utils.cpp:151 (and motif.cpp:156, motif.cpp:327)
+    # core/pairing/src/inputs.rs
     "gene_not_in_promoter_lengths":
-        "Error : Gene ID Os01g0103300 not found in promoter lengths file!",
-    # core/pairing/src/utils.cpp:252
+        "error: genes.txt: line 1: gene 'Os01g0103300' is not in the promoter lengths file",
+    # core/pairing/src/inputs.rs
     "no_gene_clusters":
-        "Error : No gene clusters found!",
+        "error: genes.txt: no gene cluster",
     # Existing environment-mismatch snippets (regression check)
     "macho_on_linux_worker":
-        "Required PMET binary /app/build/pairing_parallel is a macOS Mach-O "
+        "Required PMET binary /app/build/pmet_pairing is a macOS Mach-O "
         "executable and cannot run inside the Linux Docker worker. "
         "Rebuild Linux binaries or run the worker on the host.",
     "exec_format_error":
-        "OSError: [Errno 8] Exec format error: '/app/build/pairing_parallel'",
+        "OSError: [Errno 8] Exec format error: '/app/build/pmet_pairing'",
     "missing_binary":
-        "Required PMET binary is missing: /app/build/pairing_parallel",
+        "Required PMET binary is missing: /app/build/pmet_pairing",
     "wrong_arch":
-        "Required PMET binary /app/build/indexing_fimo_fused targets Linux/aarch64, "
+        "Required PMET binary /app/build/pmet_index targets Linux/aarch64, "
         "but the worker is running on Linux/x86_64.",
 }
 
@@ -81,7 +81,7 @@ PERMANENT_FIXTURES = {
 # 60s backoff might actually fix.
 TRANSIENT_FIXTURES = {
     "command_failed_generic":
-        "Command failed: pairing_parallel: unknown error",
+        "Command failed: pmet_pairing: unknown error",
     "connection_reset":
         "ConnectionResetError: [Errno 104] Connection reset by peer",
     "disk_io":
@@ -93,11 +93,11 @@ TRANSIENT_FIXTURES = {
         "subprocess returned non-zero exit status -9",
     # Wrapped form from executor.py for an arbitrary subprocess crash
     "command_failed_segfault":
-        "Command failed: pairing_parallel: Segmentation fault (core dumped)",
+        "Command failed: pmet_pairing: Segmentation fault (core dumped)",
     # Pairing scripts emit this when shards are missing — could be
     # transient (worker killed mid-shard) so we leave it retryable.
     "no_temp_shards":
-        "ERROR: pairing_parallel produced no temp*.txt shards (see pmet.log)",
+        "ERROR: pmet_pairing produced no temp*.txt shards (see pmet.log)",
     # Empty / falsy
     "empty_string":
         "",

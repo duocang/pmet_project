@@ -11,7 +11,7 @@ motif):
     keep the maxk lowest p-values per gene that pass the motif's threshold
 
 The PMETBN01 layout is documented in
-core/indexing/src/pmet_index/pmet-fimo-binary.h.
+core/common/src/format.rs.
 
 Usage:
   python3 collapse_element_fimohits.py <indexing_dir> <maxk>
@@ -154,7 +154,7 @@ def collapse_one(path: Path, maxk: int, threshold: float,
 
     The motif_name written back to disk is upper-cased to match the
     convention used in IC.txt and the (re-normalized) binomial_thresholds.txt.
-    pairing_parallel uses the .bin's internal motif_name (not the filename)
+    pmet_pairing uses the .bin's internal motif_name (not the filename)
     to look up these two files, so the cases must agree.
     """
     motif_name, hits = read_motif_bin(path)
@@ -219,10 +219,10 @@ def main(argv: list[str]) -> int:
         return 1
 
     # Parse thresholds: <motif>\t<threshold>[\t...]
-    # Note on case: indexing_fimo_fused preserves MEME's original motif-id
+    # Note on case: pmet_index preserves MEME's original motif-id
     # case in binomial_thresholds.txt, but calculate_ic_from_meme uppercases
     # them in IC.txt and the fimohits filenames also end up uppercase
-    # (HFS+ case folding / writer behaviour). pairing_parallel and
+    # (HFS+ case folding / writer behaviour). pmet_pairing and
     # check_homotypic_contract.py require all three sets to match exactly.
     # We work around the upstream inconsistency by:
     #   1. Looking up thresholds by the motif name STORED IN THE .bin file

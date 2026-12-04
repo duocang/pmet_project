@@ -2,7 +2,7 @@
 """Run the homotypic stage of a promoter PMET pipeline end-to-end.
 
 Composes the existing helpers in `scripts/indexing/` and the
-`build/indexing_fimo_fused` binary into a single Python entrypoint.
+`build/pmet_index` binary into a single Python entrypoint.
 Pipelines 03 and 08 use this for their entire stage A; the bash entry
 script then only orchestrates configuration and the heterotypic +
 heatmap stages.
@@ -20,7 +20,7 @@ Inputs:
     --utr {Yes,No}
     --gff3-id-key STR       attribute key (e.g. 'gene_id=' or 'ID=gene:')
     --threads INT           number of parallel FIMO batches
-    [--poisson]             pass --poisson to indexing_fimo_fused
+    [--poisson]             pass --poisson to pmet_index
     [--keep-intermediate]   retain intermediate files for debugging
 
 Output (canonical homotypic_dir contract — see docs/methods/homotypic-contract.md):
@@ -31,7 +31,7 @@ Output (canonical homotypic_dir contract — see docs/methods/homotypic-contract
     fimohits/<motif>.bin
 
 Needs samtools, bedtools, sortBed, fasta-get-markov and
-build/indexing_fimo_fused.
+build/pmet_index.
 """
 
 from __future__ import annotations
@@ -108,8 +108,8 @@ def main() -> int:
     parser.add_argument(
         "--bin-index",
         type=Path,
-        default=REPO_ROOT / "build" / "indexing_fimo_fused",
-        help="Path to the indexing_fimo_fused binary.",
+        default=REPO_ROOT / "build" / "pmet_index",
+        help="Path to the pmet_index binary.",
     )
     args = parser.parse_args()
 
@@ -186,10 +186,10 @@ def main() -> int:
         str(args.meme), str(ic_txt),
     ])
 
-    # ---- 7. FIMO + PMETindex via indexing_fimo_fused ----
+    # ---- 7. Motif scan and homotypic index via pmet_index ----
     # Upper-case MOTIF header lines so motif ids are consistent with the IC
     # helper (which also upper-cases the MOTIF header before extracting the id)
-    # — pairing_parallel joins fimohits ↔ IC ↔ binomial_thresholds by motif id.
+    # — pmet_pairing joins fimohits ↔ IC ↔ binomial_thresholds by motif id.
     meme_upper = out / "meme_upper.meme"
     nummotifs = 0
     with args.meme.open() as src, meme_upper.open("w") as dst:
@@ -202,7 +202,7 @@ def main() -> int:
     if nummotifs <= 0:
         print("error: MEME file has no motifs", file=sys.stderr)
         return 1
-    step(f"7. Running FIMO + PMETindex ({nummotifs} motifs, "
+    step(f"7. Scanning and indexing ({nummotifs} motifs, "
          f"{args.threads} threads)")
     fimohits_dir.mkdir(parents=True, exist_ok=True)
 
@@ -213,7 +213,7 @@ def main() -> int:
         poisson_marker.write_text("binomial_thresholds.txt holds Poisson tails\n")
     else:
         poisson_marker.unlink(missing_ok=True)
-    fused_env = {**os.environ, "OMP_NUM_THREADS": str(args.threads)}
+    index_env = {**os.environ, "OMP_NUM_THREADS": str(args.threads)}
     run(
         [
             str(args.bin_index),
@@ -227,7 +227,7 @@ def main() -> int:
             "--oc", str(out),
             str(meme_upper), str(promoters_fa), str(lengths_txt),
         ],
-        env=fused_env,
+        env=index_env,
     )
 
     # ---- 8. Sanity: one hit file per motif ----

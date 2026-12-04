@@ -12,7 +12,7 @@ Four pipelines and a sweep, all under `scripts/workflows/`. Each lists its optio
 
 ## Stages
 
-1. **Index** (homotypic): extract sequences, scan every motif with FIMO, keep the best hits and set a binomial threshold per motif.
+1. **Index** (homotypic): extract sequences, scan every motif, keep the best hits and set a binomial threshold per motif.
 2. **Pair** (heterotypic): for every cluster and motif pair, test whether genes carrying both motifs are over-represented (hypergeometric), after removing overlapping hits that share too much information content.
 3. **Report**: plots and `run.json`.
 

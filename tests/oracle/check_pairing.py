@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Hold any pairing engine to the golden results.
 
-  check_pairing.py <pairing binary> [--indexer build/pmet_index_c]
+  check_pairing.py <pairing binary> [--indexer build/pmet_index]
   check_pairing.py --update-from-reference [--indexer ...]
 
 Two inputs built from tracked data: the bundled pairing demo (text hits) and a
@@ -79,7 +79,7 @@ def cases(work, indexer):
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("binary", nargs="?")
-    p.add_argument("--indexer", default=str(ROOT / "build" / "pmet_index_c"))
+    p.add_argument("--indexer", default=str(ROOT / "build" / "pmet_index"))
     p.add_argument("--update-from-reference", action="store_true")
     a = p.parse_args()
     if not a.binary and not a.update_from_reference:

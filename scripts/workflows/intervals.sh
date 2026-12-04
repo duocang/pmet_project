@@ -46,9 +46,9 @@ need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"
 need_file "$genes" "interval list"
 need_cmd fasta-get-markov python3
-need_bin indexing_fimo_fused pairing_parallel
+need_bin pmet_index pmet_pairing
 
-label="Interval indexing (FIMO scan)"
+label="Interval indexing (motif scan)"
 stage indexing 1 3 "$label"
 fresh_dir "$index"
 fresh_dir "$out"
@@ -71,7 +71,7 @@ fasta-get-markov "$work/sequences.fa" > "$index/genome.bg"
 python3 scripts/indexing/calculate_ic_from_meme.py "$meme" "$index/IC.txt"
 
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" indexing 1 3 "$label")
-OMP_NUM_THREADS=$threads build/indexing_fimo_fused \
+OMP_NUM_THREADS=$threads build/pmet_index \
     --no-qvalue --text --verbosity 1 --thresh "$fimo" --topn "$topn" --topk "$maxk" \
     --bgfile "$index/genome.bg" --oc "$index" \
     "$work/motifs.meme" "$work/sequences.fa" "$index/promoter_lengths.txt"

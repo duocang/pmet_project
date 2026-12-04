@@ -1,0 +1,18 @@
+[package]
+name = "pmet-index"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+name = "pmet_index"
+path = "src/lib.rs"
+
+[[bin]]
+name = "pmet_index"
+path = "src/main.rs"
+doc = false
+
+[dependencies]
+pmet-common = { path = "../common" }

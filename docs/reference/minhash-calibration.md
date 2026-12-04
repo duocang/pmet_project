@@ -21,13 +21,13 @@ Why the MinHash-based pair prefilter is implemented and shipped, but defaults to
 
 ## 1. What it is and why
 
-The pair stage (`pairing_parallel`) evaluates every motif pair `(i, j)` for co-occurrence enrichment in each gene cluster. With a typical large library like CIS-BP2 (~1.6 k motifs), that is ~1.4 M pairs × N clusters before any gene filtering — most of which can never reach Bonferroni significance because the two motifs barely share any genes in the universe.
+The pair stage (`pmet_pairing`) evaluates every motif pair `(i, j)` for co-occurrence enrichment in each gene cluster. With a typical large library like CIS-BP2 (~1.6 k motifs), that is ~1.4 M pairs × N clusters before any gene filtering — most of which can never reach Bonferroni significance because the two motifs barely share any genes in the universe.
 
-To skip those, every motif gets a **128-slot MinHash sketch** over its gene-id support set at load time. For each pair, the C++ side estimates `|genes(i) ∩ genes(j)|` from the sketches and skips the full hypergeometric path when the estimate falls below a configurable threshold:
+To skip those, every motif gets a **128-slot MinHash sketch** over its gene-id support set at load time. For each pair, the engine estimates `|genes(i) ∩ genes(j)|` from the sketches and skips the full hypergeometric path when the estimate falls below a configurable threshold:
 
-- Implementation: [`core/pairing/src/utils.cpp:418-438`](../../core/pairing/src/utils.cpp#L418-L438)
+- Implementation: [`core/pairing/src/minhash.rs`](../../core/pairing/src/minhash.rs)
 - CLI flag: `-m <min_intersection>` (default `0` = off)
-- Skipped pairs still emit a dummy `Output` row with `pval = 1.0`, so BH and Bonferroni denominators stay correct — see `recordSkippedPair` and the loop body in `outputParallel`.
+- Skipped pairs still produce a row with `pval = 1.0`, so BH and Bonferroni denominators stay correct.
 
 This document records the calibration sweep that picked the production default and the policy for when to enable the prefilter.
 
@@ -166,7 +166,7 @@ for m in 0 3 5 10 20; do
 done
 ```
 
-**Needs** — built `build/pairing_parallel` (`make build`); the named precomputed index (`make fetch-data` Tier 2); a gene-list file in two-column format. `bash` + `python3` only on the host.
+**Needs** — built `build/pmet_pairing` (`make build`); the named precomputed index (`make fetch-data` Tier 2); a gene-list file in two-column format. `bash` + `python3` only on the host.
 
 **Produces** — one pairing output per value; compare `motif_output.txt` against `m0` for false negatives and `run_seconds` in `run.json` for speed. The tables below were measured with the sweep scripts of an earlier tree.
 
@@ -189,13 +189,13 @@ When you change the MinHash sketch (the K value, the SplitMix constants, or the 
 
 ## 1. 这是什么、为什么
 
-pair 阶段（`pairing_parallel`）对每对 motif `(i, j)` 评估它们在每个基因 cluster 内的共现富集。CIS-BP2 这种典型大库（~1.6 k motif）就是 ~1.4 M 对 × N 个 cluster，绝大多数因为两 motif 在 universe 内基因集合本来就几乎不重叠，根本不可能跑到 Bonferroni 显著。
+pair 阶段（`pmet_pairing`）对每对 motif `(i, j)` 评估它们在每个基因 cluster 内的共现富集。CIS-BP2 这种典型大库（~1.6 k motif）就是 ~1.4 M 对 × N 个 cluster，绝大多数因为两 motif 在 universe 内基因集合本来就几乎不重叠，根本不可能跑到 Bonferroni 显著。
 
-为跳过这些，每个 motif 在加载时建一个 **128 槽的 MinHash sketch**（基于其 gene-id 支持集）。对每对 motif，C++ 端用 sketch 估计 `|genes(i) ∩ genes(j)|`，估值低于可配阈值时跳过完整的超几何路径：
+为跳过这些，每个 motif 在加载时建一个 **128 槽的 MinHash sketch**（基于其 gene-id 支持集）。对每对 motif，引擎用 sketch 估计 `|genes(i) ∩ genes(j)|`，估值低于可配阈值时跳过完整的超几何路径：
 
-- 实现：[`core/pairing/src/utils.cpp:418-438`](../../core/pairing/src/utils.cpp#L418-L438)
+- 实现：[`core/pairing/src/minhash.rs`](../../core/pairing/src/minhash.rs)
 - CLI flag：`-m <min_intersection>`（默认 `0` = 关）
-- 跳过的 pair 仍然 emit 一个 dummy `Output` 行 `pval = 1.0`，BH 与 Bonferroni 的分母不变 —— 见 `recordSkippedPair` 和 `outputParallel` 的循环。
+- 跳过的 pair 仍然输出一行 `pval = 1.0`，BH 与 Bonferroni 的分母不变。
 
 本文记录选定生产默认值的 calibration sweep，以及何时启用粗筛的策略。
 
@@ -334,7 +334,7 @@ for m in 0 3 5 10 20; do
 done
 ```
 
-**需要** —— 编好的 `build/pairing_parallel`（`make build`）；指定的预计算索引（`make fetch-data` Tier 2）；两列格式的基因列表文件。host 上只要 `bash` + `python3`。
+**需要** —— 编好的 `build/pmet_pairing`（`make build`）；指定的预计算索引（`make fetch-data` Tier 2）；两列格式的基因列表文件。host 上只要 `bash` + `python3`。
 
 **产出** — 每个取值一份配对结果；与 `m0` 比较 `motif_output.txt` 看假阴性，用 `run.json` 的 `run_seconds` 看速度。下面的表是用旧目录结构里的扫描脚本测得的。
 

@@ -69,7 +69,7 @@ need_file "$anno" annotation
 need_file "$meme" "motif library"
 for f in "${gene_lists[@]}"; do need_file "$f" "gene list"; done
 need_cmd bedtools fasta-get-markov python3
-need_bin indexing_fimo_fused pairing_parallel
+need_bin pmet_index pmet_pairing
 check_chromosomes "$genome" "$anno"
 
 root=${root:-results/cli/elements/${strategy}_${element}}
@@ -253,24 +253,24 @@ fasta-get-markov "$index/promoter.fa" > "$index/promoter.bg"
 # -------------------------------------------------------------------------------------------
 # 7. IC per motif (reads combined MEME directly; rows in deterministic
 #    MEME-file order, motif IDs upper-cased so they line up with what
-#    indexing_fimo_fused writes into binomial_thresholds.txt at step 8).
+#    pmet_index writes into binomial_thresholds.txt at step 8).
 python3 "scripts/indexing/calculate_ic_from_meme.py" \
     "$meme" \
     "$index/IC.txt"
 
 
 # -------------------------------------------------------------------------------------------
-# 8. Run FIMO + PMET indexing as a single fused step.
+# 8. Scan the motifs and build the homotypic index in one step.
 #    Replaces the previous two-step flow (split MEME into batches ->
 #    GNU parallel + per-batch fimo --topn/--topk -> separate pmet indexer)
 #    that depended on PMET-patched fimo flags absent from upstream MEME.
-#    indexing_fimo_fused has internal OpenMP motif batching + writes
+#    pmet_index spreads the motifs over its own threads and writes
 #    binomial_thresholds.txt at $index and per-motif binary
 #    fimohits/*.bin (PMETBN01 format). Same call shape as
 #    scripts/workflows/{intervals,promoter}.sh.
 nummotifs=$(count_motifs "$meme")
 mkdir -p "$index/fimohits"
-OMP_NUM_THREADS=$threads build/indexing_fimo_fused \
+OMP_NUM_THREADS=$threads build/pmet_index \
     --no-qvalue --text --verbosity 1 --thresh "$fimo" --topn "$topn" --topk "$maxk" \
     --bgfile "$index/promoter.bg" --oc "$index" \
     "$meme" "$index/promoter.fa" "$index/promoter_lengths.txt"

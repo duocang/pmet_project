@@ -1,0 +1,13 @@
+[package]
+name = "pmet-pairing"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "pmet_pairing"
+path = "src/main.rs"
+
+[dependencies]
+pmet-common = { path = "../common" }

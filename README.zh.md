@@ -12,7 +12,7 @@ bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demo
 head results/cli/demo/motif_output.txt
 ```
 
-需要 C/C++ 编译器、CMake、装好 `apps/pmet_backend/requirements.lock` 的 Python 3、MEME suite（`fasta-get-markov`）、`bedtools` 和 `samtools`。
+需要 Rust 1.88 或更新版本（`cargo` 在 `PATH` 中）、装好 `apps/pmet_backend/requirements.lock` 的 Python 3、MEME suite（`fasta-get-markov`）、`bedtools` 和 `samtools`。
 
 ## 流程
 
@@ -51,7 +51,7 @@ make up             # http://localhost:5960
 ## 目录
 
 ```text
-core/      C/C++ 索引和配对引擎
+core/      Rust 索引和配对引擎（见 core/README.md）
 scripts/   workflows/ 流程；indexing/、plotting/ Python；dev/ 工具
 apps/      pmet_backend（FastAPI + Celery）、pmet_frontend（Next.js）
 deploy/    docker compose、nginx、部署配置

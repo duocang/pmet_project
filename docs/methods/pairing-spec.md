@@ -1,6 +1,6 @@
 # PMET pairing 实现规格
 
-本文是 pairing（motif 对共现富集）的可实现规格。任何实现（C++、Rust、Python 参考实现）都必须按本文产出逐字节一致的结果文件。数值函数与 [indexing-spec.md](indexing-spec.md) 共用定义。
+本文是 pairing（motif 对共现富集）的可实现规格。任何实现（Rust 引擎、Python 参考实现）都必须按本文产出逐字节一致的结果文件。数值函数与 [indexing-spec.md](indexing-spec.md) 共用定义。
 
 ## 1. 命令行
 

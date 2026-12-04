@@ -14,9 +14,8 @@
 | `golden/` | 边界用例的完整期望输出，大用例只存 SHA-256 |
 
 ```bash
-make test-oracle                      # C、C++ 引擎
-make test-oracle-rust CARGO=/path/to/cargo
-python3 tests/oracle/check.py build/pmet_index_c --full
+make test-oracle
+python3 tests/oracle/check.py build/pmet_index --full
 FIMO=/path/to/meme/bin/fimo bash tests/oracle/meme_oracle.sh motifs.meme seqs.fa lengths.txt bg.txt outdir
 ```
 

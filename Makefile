@@ -1,21 +1,19 @@
 # PMET. `make help` lists the targets.
 ROOT    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILD   ?= $(ROOT)/build
-CMAKE   ?= cmake
 COMPOSE := docker compose -f deploy/docker-compose.yml
 CARGO   ?= cargo
 PYTHON  := $(shell [ -x /tmp/pmet_test_venv/bin/python ] && echo /tmp/pmet_test_venv/bin/python || echo python3)
 
-.PHONY: help build build-rust test-oracle test-oracle-rust clean clean-results fetch-data \
-        test test-core test-pairing test-indexing test-unit test-e2e test-e2e-full test-browser \
+.PHONY: help build test-oracle clean clean-results fetch-data \
+        test test-core test-unit test-e2e test-e2e-full test-browser \
         api-types api-types-check \
         up down ps logs rebuild rebuild-frontend rebuild-backend restart-worker restart-nginx \
         admin-token destroy _idle
 
 help:
 	@echo "Command line"
-	@echo "  build              compile the engines into build/"
-	@echo "  build-rust         compile the Rust engines into build/ (CARGO=path/to/cargo)"
+	@echo "  build              compile the engines into build/ (needs Rust: cargo on PATH)"
 	@echo "  fetch-data         download TAIR10 and the pre-computed indexes (~16 GB)"
 	@echo "  clean              remove build/"
 	@echo "  clean-results      remove results/cli and results/tests"
@@ -31,26 +29,19 @@ help:
 	@echo "  destroy            stop the stack, delete its volumes and results/app"
 	@echo "Tests (tests/README.md)"
 	@echo "  test               test-core + test-unit + test-e2e"
-	@echo "  test-oracle        golden outputs, C and C++ engines (test-oracle-rust: Rust)"
+	@echo "  test-oracle        golden outputs and bad-input checks of both engines"
 	@echo "  test-e2e-full      adds the TAIR10 runs"
 	@echo "  test-browser       Playwright against a running stack"
 	@echo "  api-types          regenerate the frontend's API types"
 
 # ---- command line -------------------------------------------------------------
 
-build:
-	@for part in indexing indexing_lean pairing; do \
-		$(CMAKE) -S $(ROOT)/core/$$part -B $(BUILD)/cmake/$$part -DCMAKE_BUILD_TYPE=Release \
-			-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD) && \
-		$(CMAKE) --build $(BUILD)/cmake/$$part --parallel || exit 1; \
-	done
+build: _cargo
+	@$(CARGO) build --release --locked --manifest-path $(ROOT)/core/Cargo.toml --target-dir $(BUILD)/cargo
+	@cp $(BUILD)/cargo/release/pmet_index $(BUILD)/cargo/release/pmet_pairing $(BUILD)/
 
-build-rust:
-	@for part in indexing_rs pairing_rs; do \
-		$(CARGO) build --release --manifest-path $(ROOT)/core/$$part/Cargo.toml || exit 1; \
-	done
-	@mkdir -p $(BUILD)
-	@cp $(ROOT)/core/indexing_rs/target/release/pmet_index $(ROOT)/core/pairing_rs/target/release/pmet_pairing $(BUILD)/
+_cargo:
+	@command -v $(CARGO) >/dev/null || { echo "cargo not found: install Rust (https://rustup.rs) and put it on PATH"; exit 1; }
 
 clean:
 	@rm -rf "$(ROOT)/build"
@@ -65,29 +56,14 @@ fetch-data:
 
 test: test-core test-unit test-e2e
 
-test-core: test-pairing test-indexing
-
-test-pairing test-indexing: test-%:
-	@$(CMAKE) -S $(ROOT)/core/$* -B $(BUILD)/cmake/$*-tests -DCMAKE_BUILD_TYPE=Release \
-		-DPMET_BUILD_TESTS=ON -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD)
-	@$(CMAKE) --build $(BUILD)/cmake/$*-tests --target test_$* --parallel
-	@$(BUILD)/test_$*
+test-core: _cargo
+	@$(CARGO) test --release --locked --quiet --manifest-path $(ROOT)/core/Cargo.toml --target-dir $(BUILD)/cargo
 
 test-unit:
 	@bash tests/run.sh
 
 # Golden outputs pinned by the independent reference implementations.
 test-oracle: build
-	@$(PYTHON) tests/oracle/check.py $(BUILD)/indexing_fimo_fused
-	@$(PYTHON) tests/oracle/check.py $(BUILD)/pmet_index_c
-	@$(PYTHON) tests/oracle/check_pairing.py $(BUILD)/pairing_parallel
-	@$(PYTHON) tests/oracle/check_errors.py indexer $(BUILD)/indexing_fimo_fused --vendored
-	@$(PYTHON) tests/oracle/check_errors.py indexer $(BUILD)/pmet_index_c
-	@$(PYTHON) tests/oracle/check_errors.py pairing $(BUILD)/pairing_parallel
-
-test-oracle-rust: build build-rust
-	@cargo_tests() { $(CARGO) test --release --quiet --manifest-path $(ROOT)/core/$$1/Cargo.toml; }; \
-		cargo_tests indexing_rs && cargo_tests pairing_rs
 	@$(PYTHON) tests/oracle/check.py $(BUILD)/pmet_index
 	@$(PYTHON) tests/oracle/check_pairing.py $(BUILD)/pmet_pairing
 	@$(PYTHON) tests/oracle/check_errors.py indexer $(BUILD)/pmet_index

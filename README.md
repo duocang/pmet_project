@@ -12,7 +12,7 @@ bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demo
 head results/cli/demo/motif_output.txt
 ```
 
-Needs a C/C++ compiler, CMake, Python 3 with `apps/pmet_backend/requirements.lock`, the MEME suite (`fasta-get-markov`), `bedtools` and `samtools`.
+Needs Rust 1.88 or newer (`cargo` on `PATH`), Python 3 with `apps/pmet_backend/requirements.lock`, the MEME suite (`fasta-get-markov`), `bedtools` and `samtools`.
 
 ## Workflows
 
@@ -61,7 +61,7 @@ Operator files live in `deploy/configure/`. See [docs/deployment.md](docs/deploy
 ## Layout
 
 ```text
-core/      C/C++ indexing and pairing engines
+core/      Rust indexing and pairing engines (see core/README.md)
 scripts/   workflows/ pipelines; indexing/ and plotting/ Python; dev/ tools
 apps/      pmet_backend (FastAPI + Celery), pmet_frontend (Next.js)
 deploy/    docker compose, nginx, operator configuration

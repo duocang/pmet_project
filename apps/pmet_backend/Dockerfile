@@ -1,3 +1,14 @@
+# The engines are built in their own stage, so neither the Rust toolchain nor
+# the build tree ends up in the image. Only sources are copied: a target/
+# directory from the host would be useless here.
+FROM rust:1-slim-bookworm AS engines
+WORKDIR /src
+COPY core/Cargo.toml core/Cargo.lock ./
+COPY core/common/ common/
+COPY core/indexing/ indexing/
+COPY core/pairing/ pairing/
+RUN cargo build --release --locked
+
 FROM python:3.11-slim
 
 WORKDIR /app
@@ -7,7 +18,7 @@ WORKDIR /app
 # perl is used by MEME helper scripts; curl fetches the MEME tarball; zlib1g-dev is
 # needed by MEME's configure.
 RUN apt-get update && apt-get install -y \
-    gcc g++ cmake make git pkg-config \
+    gcc g++ make git pkg-config \
     libxml2-dev libxslt1-dev zlib1g-dev \
     bedtools samtools parallel zip \
     curl perl \
@@ -38,20 +49,8 @@ ENV PATH="/opt/meme/bin:/opt/meme/libexec/meme-${MEME_VERSION}:${PATH}"
 COPY apps/pmet_backend/requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
 
-# Build PMET binaries from the in-repo core/ sources. Binaries land in
-# /app/build/, the path config.PMET_SCRIPTS_DIR/build resolves to.
-COPY core/ /tmp/core/
-RUN mkdir -p /app/build \
-    && cmake -S /tmp/core/indexing -B /tmp/core-build/indexing \
-       -DCMAKE_BUILD_TYPE=Release \
-       -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/app/build \
-    && cmake --build /tmp/core-build/indexing --parallel "$(nproc)" \
-    && cmake -S /tmp/core/pairing -B /tmp/core-build/pairing \
-       -DCMAKE_BUILD_TYPE=Release \
-       -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=/app/build \
-    && cmake --build /tmp/core-build/pairing --parallel "$(nproc)" \
-    && chmod +x /app/build/* \
-    && rm -rf /tmp/core /tmp/core-build
+# PMET binaries, at the path config.PMET_SCRIPTS_DIR/build resolves to.
+COPY --from=engines /src/target/release/pmet_index /src/target/release/pmet_pairing /app/build/
 
 # Copy application code. data/ is excluded via .dockerignore and mounted
 # at runtime from the host (GB-scale).

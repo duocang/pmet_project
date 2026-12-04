@@ -1,6 +1,6 @@
 # PMET indexing 实现规格
 
-本文是 indexing（motif 扫描 + 每启动子打分 + top-N）的可实现规格。任何实现（C、Rust、Python 参考实现）都必须按本文产出逐字节一致的输出。统计模型依据公开方法：MEME motif 格式、FIMO（Grant, Bailey & Noble 2011, Bioinformatics 27:1017）、PMET 的 homotypic 打分。个别数值细节（缩放范围、常数、舍入）是与 MEME Suite 5.x 输出保持一致所需的兼容性事实。
+本文是 indexing（motif 扫描 + 每启动子打分 + top-N）的可实现规格。任何实现（Rust 引擎、Python 参考实现）都必须按本文产出逐字节一致的输出。统计模型依据公开方法：MEME motif 格式、FIMO（Grant, Bailey & Noble 2011, Bioinformatics 27:1017）、PMET 的 homotypic 打分。个别数值细节（缩放范围、常数、舍入）是与 MEME Suite 5.x 输出保持一致所需的兼容性事实。
 
 ## 1. 命令行
 

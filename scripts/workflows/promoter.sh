@@ -74,12 +74,12 @@ need_file "$anno" annotation
 need_file "$meme" "motif library"
 [[ -n $index_only ]] || need_file "$genes" "gene list"
 need_cmd samtools bedtools sortBed fasta-get-markov python3
-need_bin indexing_fimo_fused
-[[ -n $index_only ]] || need_bin pairing_parallel
+need_bin pmet_index
+[[ -n $index_only ]] || need_bin pmet_pairing
 check_chromosomes "$genome" "$anno"
 
 total=3; [[ -z $index_only ]] || total=1
-label="Homotypic motif search (FIMO scan)"
+label="Homotypic motif search (motif scan)"
 stage homotypic 1 $total "$label"
 fresh_dir "$index"
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" homotypic 1 $total "$label")
@@ -87,7 +87,7 @@ python3 scripts/indexing/run_homotypic.py \
     --genome "$genome" --anno "$anno" --meme "$meme" --output-dir "$index" \
     --length "$length" --gap "$gap" --maxk "$maxk" --topn "$topn" --fimothresh "$fimo" \
     --overlap "$overlap" --utr "$utr" --gff3-id-key "$gff_key" --gene-features "$features" \
-    --threads "$threads" --bin-index build/indexing_fimo_fused ${extra[@]+"${extra[@]}"}
+    --threads "$threads" --bin-index build/pmet_index ${extra[@]+"${extra[@]}"}
 stop_fimo_monitor "$monitor"
 
 if [[ -z $index_only ]]; then

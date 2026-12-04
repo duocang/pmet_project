@@ -153,7 +153,7 @@ The `scripts/indexing/` helpers have grown from "patch tools" to "pipeline backb
 | `build_gene_bed.py` | GFF3 → BED conversion. Handles feature-regex filter, attribute-key fallback (`gene_id=` then `ID=`), 1-based → 0-based coordinate fix, dedup, drop `start ≥ end`. |
 | `calculate_chrom_lengths.py` | Chromosome length file + naming-consistency preflight. |
 | `build_promoters.py` | Single CLI that does flank → subtract → assess → UTR → `getfasta -s` → bg, replacing inline shell sequences. |
-| `run_homotypic.py` | End-to-end homotypic stage; combines every helper above + `build/indexing_fimo_fused`. The promoter / promoter_gap workflows now invoke this rather than wiring the steps inline. |
+| `run_homotypic.py` | End-to-end homotypic stage; combines every helper above + `build/pmet_index`. The promoter / promoter_gap workflows now invoke this rather than wiring the steps inline. |
 | `check_homotypic_contract.py` | Validates the 5-file schema; runs at end of every indexing pipeline. |
 | `assess_integrity.py` | Resolves split-promoter fragments; called by `build_promoters.py`. |
 | `parse_utrs.py` | 5'UTR extension. Called by `build_promoters.py`. |
@@ -332,7 +332,7 @@ promoter / elements / perf-params 工作流都有预检：取 GFF3 第一条数�
 | `build_gene_bed.py` | GFF3 → BED 转换。处理 feature-regex 过滤、属性 key fallback（先 `gene_id=` 后 `ID=`）、1-based → 0-based、去重、丢 `start ≥ end`。 |
 | `calculate_chrom_lengths.py` | 染色体长度文件 + 命名一致性预检。 |
 | `build_promoters.py` | 单 CLI 干完 flank → subtract → assess → UTR → `getfasta -s` → bg，替代原本散在 shell 里的内联序列。 |
-| `run_homotypic.py` | 端到端 homotypic stage；组合上面所有 helper + `build/indexing_fimo_fused`。promoter / promoter_gap 工作流现在调它，而不是把步骤一条条写在 shell 里。 |
+| `run_homotypic.py` | 端到端 homotypic stage；组合上面所有 helper + `build/pmet_index`。promoter / promoter_gap 工作流现在调它，而不是把步骤一条条写在 shell 里。 |
 | `check_homotypic_contract.py` | 校验 5 文件 schema；每条 indexing pipeline 末尾跑一次。 |
 | `assess_integrity.py` | 解决 split promoter；`build_promoters.py` 内部调。 |
 | `parse_utrs.py` | 5'UTR 延伸；`build_promoters.py` 内部调。 |

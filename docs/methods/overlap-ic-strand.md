@@ -33,23 +33,23 @@ gave different results on macOS and Linux.
 
 Implementation:
 
-- `core/pairing/src/motif.hpp`: `motifInstance` stores one `char` strand.
-- `core/pairing/src/motif.cpp`: text and binary loaders validate and retain
-  ASCII `+`/`-`.
-- `core/pairing/src/motifComparison.cpp`: partial-overlap IC selection uses each
-  instance's strand.
+- `core/pairing/src/hits.rs`: text and binary loaders validate the strand and
+  store it with each hit position.
+- `core/pairing/src/overlap.rs`: partial-overlap IC selection uses each hit's
+  strand.
+- `core/indexing/src/scan.rs`: the hit key orders `+` before `-` on a tie.
 
 Regression coverage:
 
-- `core/pairing/tests/test_motif_instances_overlap.cpp`: asymmetric reverse-hit
-  decisions at genomic-low and genomic-high ends.
-- `core/pairing/tests/test_input_loading.cpp`: text and binary strand retention.
-- `core/indexing/tests/test_utils.cpp`: tied hits put `+` first.
+- `partial_overlap_picks_columns_by_strand` (`overlap.rs`): asymmetric
+  reverse-hit decisions.
+- `text_and_binary_give_the_same_store` (`hits.rs`): strand retention.
+- `a_palindromic_site_resolves_to_the_forward_strand` (`select.rs`): tied hits.
 
 Run:
 
 ```bash
-make test-pairing
+make test-core
 ```
 
 ## Interpretation

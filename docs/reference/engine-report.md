@@ -2,6 +2,10 @@
 
 工作在 `feat/engines` 分支上完成，该分支叠在 `refactor/layout`（`2cc975e`）之上。`refactor/layout` 此前单独移植过下面第 1、2 条的修复，本分支用本报告描述的实现取代了它。
 
+## 之后的变化
+
+C 和 C++ 实现已经删除，`core/` 只保留 Rust：`common/`、`indexing/`（`pmet_index`）、`pairing/`（`pmet_pairing`），流水线、后端和 Dockerfile 都改用这两个程序（见 [core/README.md](../../core/README.md)）。下文是删除前的记录，其中的 C/C++ 目录、二进制和构建命令只能在 git 历史里找到。
+
 ## 先看这几条
 
 1. **`main` 缺 `dev` 上的三个 pairing 修复**（链方向、cluster 之间残留上一个 p 值、cluster 重复基因行）。本分支已带上，`refactor/layout` 现在也有。在 Franco-Zorrilla 全库、6 个 cluster 上，缺这些修复时 37968 行里有 14034 行的 universe 基因数不对，803 行在 cluster 命中为 0 时仍报出小于 1 的 p 值；`BH < 0.05` 的对数都是 535，但各有 11 对不同。
@@ -13,11 +17,11 @@
 
 | 内容 | 位置 | 产物 |
 |---|---|---|
-| 精简版 C indexing（扫描 + 打分，无 vendored FIMO） | [core/indexing_lean](../../core/indexing_lean) | `build/pmet_index_c` |
-| Rust indexing | [core/indexing_rs](../../core/indexing_rs) | `build/pmet_index` |
-| 修复并优化的 C++ pairing | [core/pairing](../../core/pairing) | `build/pairing_parallel` |
-| Rust pairing | [core/pairing_rs](../../core/pairing_rs) | `build/pmet_pairing` |
-| 修复后的融合版 indexing | [core/indexing](../../core/indexing) | `build/indexing_fimo_fused` |
+| 精简版 C indexing（扫描 + 打分，无 vendored FIMO） | `core/indexing_lean` | `build/pmet_index_c` |
+| Rust indexing | `core/indexing_rs` | `build/pmet_index` |
+| 修复并优化的 C++ pairing | `core/pairing` | `build/pairing_parallel` |
+| Rust pairing | `core/pairing_rs` | `build/pmet_pairing` |
+| 修复后的融合版 indexing | `core/indexing` | `build/indexing_fimo_fused` |
 | 行为规格 | [indexing-spec](../methods/indexing-spec.md)、[pairing-spec](../methods/pairing-spec.md) | |
 | 参考实现、修正版 C++ 打分器、golden | [tests/oracle](../../tests/oracle/README.md) | |
 

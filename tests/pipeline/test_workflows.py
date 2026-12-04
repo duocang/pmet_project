@@ -109,7 +109,7 @@ class OutputSafetyTests(unittest.TestCase):
         self.assertIn("unknown species", done.stderr)
 
 
-@unittest.skipUnless((REPO / "build" / "pairing_parallel").exists(), "run 'make build' first")
+@unittest.skipUnless((REPO / "build" / "pmet_pairing").exists(), "run 'make build' first")
 class ThreadCountTests(unittest.TestCase):
     def test_more_threads_than_comparisons_changes_nothing(self):
         demo = "data/demos/promoters/pairing/demo"

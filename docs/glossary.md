@@ -18,7 +18,7 @@ A one-screen reference for the domain words PMET throws around. If you're an exp
 ### MEME / FIMO
 
 - **MEME** — both a file format for motif libraries (PWMs + metadata) and the suite of motif-discovery tools that produce them. PMET consumes MEME-format files; it does not discover motifs.
-- **FIMO** — "Find Individual Motif Occurrences", part of the MEME suite. Given a motif and a sequence, it scores every position and returns hits above a p-value threshold. PMET wraps FIMO for the indexing stage.
+- **FIMO** — "Find Individual Motif Occurrences", part of the MEME suite. Given a motif and a sequence, it scores every position and returns hits above a p-value threshold. PMET's indexer implements the same scoring method.
 
 ### Indexing vs pairing (homotypic vs heterotypic)
 
@@ -63,7 +63,7 @@ A one-screen reference for the domain words PMET throws around. If you're an exp
 ### MEME / FIMO
 
 - **MEME** —— 既是 motif 库的文件格式（PWM + 元数据），也是产出这种格式的 motif 发现工具套件。PMET 只消费 MEME 文件，**不**做 motif 发现。
-- **FIMO** —— "Find Individual Motif Occurrences"，MEME 套件的一员。给一个 motif 和一段序列，逐位置评分，返回 p-value 阈值以上的命中。PMET 在 indexing 阶段调它。
+- **FIMO** —— "Find Individual Motif Occurrences"，MEME 套件的一员。给一个 motif 和一段序列，逐位置评分，返回 p-value 阈值以上的命中。PMET 的索引器实现了同样的打分方法。
 
 ### Indexing vs pairing（同型 vs 异型）
 

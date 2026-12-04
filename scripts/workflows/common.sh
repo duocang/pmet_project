@@ -78,7 +78,7 @@ count_motifs() {  # <meme_file>
 
 # ---- pairing ------------------------------------------------------------------
 
-# MinHash prefilter value for pairing_parallel -m. Off unless asked for: see
+# MinHash prefilter value for pmet_pairing -m. Off unless asked for: see
 # docs/reference/minhash-calibration.md.
 #   PMET_MINHASH_MIN=N        use N
 #   PMET_MINHASH_DEFAULT=N    use N once the library reaches
@@ -122,7 +122,7 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     done
     [[ -d $index/fimohits ]] || die "index has no fimohits/: $index"
     need_file "$genes" "gene list"
-    need_bin pairing_parallel
+    need_bin pmet_pairing
     mkdir -p "${out:?}"
     filter_genes "$genes" "$index/universe.txt" "$out/genes_used_PMET.txt" "$out/genes_not_found.txt"
     [[ -s $out/genes_used_PMET.txt ]] || die "no gene in $genes is in the index universe"
@@ -132,13 +132,18 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     work=$(mktemp -d "$out/.pairing.XXXXXX")
     local poisson=0
     [[ ! -f $index/poisson_model ]] || poisson=1
-    build/pairing_parallel \
+    # The engine reports progress and errors on stderr; both go to the log, and
+    # a failure is repeated so that the caller sees the reason.
+    if ! build/pmet_pairing \
         -x "$poisson" \
         -d "$index" -g "$out/genes_used_PMET.txt" -i "$4" \
         -p promoter_lengths.txt -b binomial_thresholds.txt -c IC.txt -f fimohits \
-        -o "$work" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log"
+        -o "$work" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log" 2>&1; then
+        cat "$out/pmet.log" >&2
+        die "pairing failed (see $out/pmet.log)"
+    fi
 
-    [[ -s $work/temp_results.txt ]] || die "pairing_parallel wrote no results (see $out/pmet.log)"
+    [[ -s $work/temp_results.txt ]] || die "pmet_pairing wrote no results (see $out/pmet.log)"
     mv -f "$work/temp_results.txt" "$out/motif_output.txt"
     rm -rf "${work:?}"
 }

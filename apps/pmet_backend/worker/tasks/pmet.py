@@ -30,7 +30,7 @@ from ...services.stage_status import (
 #
 # Substring match — keep snippets distinctive enough not to false-match
 # transient errors. If you change one of these source-of-truth messages
-# in scripts/workflows/*.sh or core/pairing/src/*.cpp, update the
+# in scripts/workflows/*.sh or core/pairing/src/*.rs, update the
 # matching snippet here too (covered by tests/unit/test_error_classification.py).
 NON_RETRYABLE_ERROR_SNIPPETS = (
     # Environment / build mismatch
@@ -50,9 +50,9 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     "Index fimohits/ directory missing",
     # FASTA / GFF3 mismatch — uploaded files are incompatible.
     "Chromosome name mismatch",
-    # C++ pairing engine: gene-id namespace mismatch or empty input.
-    "not found in promoter lengths file",
-    "No gene clusters found",
+    # Pairing engine: gene-id namespace mismatch or empty input.
+    "not in the promoter lengths file",
+    "no gene cluster",
 )
 
 
