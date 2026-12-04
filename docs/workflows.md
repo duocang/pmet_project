@@ -1,14 +1,14 @@
 # Workflows
 
-Four pipelines and a sweep, all under `scripts/workflows/`. Each lists its options with `-h`.
+Four pipelines and a sweep, run as `./pmet <command>` (the scripts are in `scripts/workflows/`). Each lists its options with `-h`.
 
-| Script | Question it answers | Index built from |
+| Command | Question it answers | Index built from |
 | --- | --- | --- |
-| `promoter.sh` | which motif pairs are enriched in the promoters of my gene clusters? | genome + GFF3 |
-| `intervals.sh` | the same for arbitrary sequences (ATAC / ChIP peaks) | FASTA of the intervals |
-| `elements.sh` | the same for mRNA, exon, CDS or UTR sequences | genome + GFF3 |
-| `pair.sh` | the same question against an index that already exists | — |
-| `sweep.sh` | how do results change with promoter length, hit cap or universe size? | genome + GFF3 |
+| `promoter` | which motif pairs are enriched in the promoters of my gene clusters? | genome + GFF3 or GTF |
+| `intervals` | the same for arbitrary sequences (ATAC / ChIP peaks) | FASTA of the intervals |
+| `elements` | the same for mRNA, exon, CDS or UTR sequences | genome + GFF3 or GTF |
+| `pair` | the same question against an index that already exists | — |
+| `sweep` | how do results change with promoter length, hit cap or universe size? | genome + GFF3 or GTF |
 
 ## Stages
 
@@ -28,9 +28,9 @@ Four pipelines and a sweep, all under `scripts/workflows/`. Each lists its optio
                   plot/                 heatmap.png, heatmap_overlap*.png, histogram/
 ```
 
-Each motif keeps at most a fifth of the promoters, elements or intervals: with fewer than `-n`, every motif would match all of them and no pair could be enriched. `run.json` records the number used. `intervals.sh` also leaves out intervals with fewer than 20 known bases.
+Each motif keeps at most a fifth of the promoters, elements or intervals: with fewer than `-n`, every motif would match all of them and no pair could be enriched. `run.json` records the number used. `intervals` also leaves out intervals with fewer than 20 known bases.
 
-`elements.sh` writes one `pairing/<gene list>/` per list. Command-line runs default to `results/cli/<workflow>/`; the web application writes the same two folders under `results/app/<task id>/`.
+`elements` writes one `pairing/<gene list>/` per list. Command-line runs default to `results/cli/<workflow>/`; `-o` changes that; the web application writes the same two folders under `results/app/<task id>/`.
 
 The index format is specified in [methods/homotypic-contract.md](methods/homotypic-contract.md), promoter extraction in [methods/promoter-extraction.md](methods/promoter-extraction.md), and the statistics in [methods/pmet.md](methods/pmet.md).
 

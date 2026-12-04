@@ -25,14 +25,14 @@ DEMO = "data/demos/promoters/pairing/demo"
 TAIR10 = REPO / "data/reference/TAIR10.fasta"
 
 CASES = {
-    "pair": (False, ["pair.sh", "-d", DEMO, "-g", f"{DEMO}/gene.txt", "-o", f"{OUT}/pair"],
+    "pair": (False, ["pair", "-d", DEMO, "-g", f"{DEMO}/gene.txt", "-o", f"{OUT}/pair"],
              ["pair/motif_output.txt"]),
-    "intervals": (False, ["intervals.sh", "-o", f"{OUT}/intervals/indexing", "-x", f"{OUT}/intervals/pairing"],
+    "intervals": (False, ["intervals", "-o", f"{OUT}/intervals"],
                   ["intervals/indexing/IC.txt", "intervals/pairing/motif_output.txt"]),
-    "promoter": (True, ["promoter.sh", "-t", "8", "-o", f"{OUT}/promoter/indexing", "-x", f"{OUT}/promoter/pairing"],
+    "promoter": (True, ["promoter", "-t", "8", "-o", f"{OUT}/promoter"],
                  ["promoter/indexing/universe.txt", "promoter/indexing/binomial_thresholds.txt",
                   "promoter/pairing/motif_output.txt"]),
-    "elements": (True, ["elements.sh", "-e", "3UTR", "-t", "8", "-g", "data/genes/salt_top300.txt",
+    "elements": (True, ["elements", "-e", "3UTR", "-t", "8", "-g", "data/genes/salt_top300.txt",
                         "-o", f"{OUT}/elements"],
                  ["elements/indexing/universe.txt", "elements/pairing/salt_top300/motif_output.txt"]),
 }
@@ -59,7 +59,7 @@ def main() -> int:
             continue
         log = REPO / OUT / f"{name}.log"
         with log.open("w") as handle:
-            code = subprocess.run(["bash", f"scripts/workflows/{command[0]}", *command[1:]],
+            code = subprocess.run(["./pmet", *command],
                                   cwd=REPO, stdout=handle, stderr=subprocess.STDOUT).returncode
         if code:
             print(f"FAIL {name}: exit {code}, see {log}")

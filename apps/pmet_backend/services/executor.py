@@ -229,17 +229,12 @@ class PMETExecutor:
                 except OSError:
                     pass
 
-    def _task_dirs(self, task_id: str) -> tuple[Path, Path]:
-        """Return (indexing_dir, pairing_dir) for a task under the new layout."""
-        root = config.RESULT_DIR / task_id
-        return root / "indexing", root / "pairing"
-
     def _build_promoters_pre_cmd(self, meta: dict, script_path: Path) -> list:
         """Build command for promoters_pre mode (pre-computed index)"""
         index_dir = meta.get("premade_index", "")
         genes_file = meta.get("genes_file", "")
         task_id = meta["task_id"]
-        _, pair_dir = self._task_dirs(task_id)
+        pair_dir = config.RESULT_DIR / task_id / "pairing"
 
         return [
             str(script_path),
@@ -253,7 +248,6 @@ class PMETExecutor:
     def _build_promoters_cmd(self, meta: dict, script_path: Path) -> list:
         """Build command for full promoters mode"""
         task_id = meta["task_id"]
-        index_dir, pair_dir = self._task_dirs(task_id)
 
         # Prepare input file paths
         fasta_file = meta.get("fasta_file", "")
@@ -264,7 +258,7 @@ class PMETExecutor:
         return [
             str(script_path),
             "-i", "gene_id=",
-            "-o", str(index_dir),
+            "-o", str(config.RESULT_DIR / task_id),
             "-n", str(meta.get("promoter_num", 5000)),
             "-k", str(meta.get("max_match", 5)),
             "-p", str(meta.get("promoter_length", 1000)),
@@ -273,7 +267,6 @@ class PMETExecutor:
             "-u", meta.get("utr5", "Yes"),
             "-t", str(config.NCPU),
             "-c", str(meta.get("ic_threshold", 4)),
-            "-x", str(pair_dir),
             "-g", str(genes_file),
             "-s", str(fasta_file),
             "-a", str(gff3_file),
@@ -283,7 +276,6 @@ class PMETExecutor:
     def _build_intervals_cmd(self, meta: dict, script_path: Path) -> list:
         """Build command for intervals mode"""
         task_id = meta["task_id"]
-        index_dir, pair_dir = self._task_dirs(task_id)
 
         fasta_file = meta.get("fasta_file", "")
         meme_file = meta.get("meme_file", "")
@@ -291,12 +283,11 @@ class PMETExecutor:
 
         return [
             str(script_path),
-            "-o", str(index_dir),
+            "-o", str(config.RESULT_DIR / task_id),
             "-n", str(meta.get("promoter_num", 5000)),
             "-k", str(meta.get("max_match", 5)),
             "-f", str(meta.get("fimo_threshold", 0.05)),
             "-t", str(config.NCPU),
-            "-x", str(pair_dir),
             "-g", str(genes_file),
             "-c", str(meta.get("ic_threshold", 4)),
             "-s", str(fasta_file),

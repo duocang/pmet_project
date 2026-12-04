@@ -6,19 +6,19 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: pair.sh -d <index_dir> -g <gene_list> -o <out_dir> [options]
+Usage: ./pmet pair -d <index_dir> -g <gene_list> [options]
 
   -d <dir>    homotypic index (universe.txt, promoter_lengths.txt,
               binomial_thresholds.txt, IC.txt, fimohits/)
   -g <file>   gene list: "gene" or "cluster<TAB>gene" per line
-  -o <dir>    output (motif_output.txt, run.json, plot/)
+  -o <dir>    results                                  [results/cli/pair]
   -c <int>    information content threshold            [4]
   -t <int>    threads                                  [4]
   -h          help
 EOF
 }
 
-index= genes= out= ic=4 threads=4
+index= genes= out=results/cli/pair ic=4 threads=4
 while getopts ':d:g:o:c:t:h' opt; do
     case $opt in
         d) index=$OPTARG ;; g) genes=$OPTARG ;; o) out=$OPTARG ;;
@@ -29,7 +29,7 @@ while getopts ':d:g:o:c:t:h' opt; do
 done
 shift $((OPTIND - 1))
 (( $# == 0 )) || die "unexpected argument: $1"
-[[ -n $index && -n $genes && -n $out ]] || { usage >&2; die "-d, -g and -o are required"; }
+[[ -n $index && -n $genes && -n $out ]] || { usage >&2; die "-d and -g are required"; }
 [[ -d $index ]] || die "index directory not found: $index"
 
 stage heterotypic 1 2 "Heterotypic pairing"

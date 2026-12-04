@@ -10,7 +10,7 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: elements.sh [options]
+Usage: ./pmet elements [options]
 
   -e <elem>   mRNA | exon | CDS | 3UTR | 5UTR          [mRNA]
   -S <name>   isoform strategy: longest | merged       [longest]

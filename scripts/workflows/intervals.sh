@@ -6,7 +6,7 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: intervals.sh [options]
+Usage: ./pmet intervals [options]
 
   -s <file>   interval sequences, FASTA or .gz  [data/demos/intervals/indexing/intervals.fa]
   -m <file>   MEME motif library        [data/demos/intervals/indexing/motif_more.meme]
@@ -17,8 +17,7 @@ Usage: intervals.sh [options]
   -f <num>    FIMO p-value threshold    [0.05]
   -c <int>    information content threshold  [4]
   -t <int>    threads                   [4]
-  -o <dir>    index output              [results/cli/intervals/indexing]
-  -x <dir>    pairing output            [results/cli/intervals/pairing]
+  -o <dir>    results: indexing/ and pairing/  [results/cli/intervals]
   -h          help
 EOF
 }
@@ -27,21 +26,21 @@ fasta=data/demos/intervals/indexing/intervals.fa
 meme=data/demos/intervals/indexing/motif_more.meme
 genes=data/demos/intervals/indexing/peaks.txt
 maxk=5 topn=5000 fimo=0.05 ic=4 threads=4
-index=results/cli/intervals/indexing
-out=results/cli/intervals/pairing
+root=results/cli/intervals
 
-while getopts ':s:m:g:k:n:f:c:t:o:x:h' opt; do
+while getopts ':s:m:g:k:n:f:c:t:o:h' opt; do
     case $opt in
         s) fasta=$OPTARG ;; m) meme=$OPTARG ;; g) genes=$OPTARG ;; k) maxk=$OPTARG ;;
         n) topn=$OPTARG ;; f) fimo=$OPTARG ;; c) ic=$OPTARG ;; t) threads=$OPTARG ;;
-        o) index=$OPTARG ;; x) out=$OPTARG ;;
+        o) root=$OPTARG ;;
         h) usage; exit 0 ;;
         *) usage >&2; die "bad option -$OPTARG" ;;
     esac
 done
 shift $((OPTIND - 1))
 (( $# == 0 )) || die "unexpected argument: $1"
-[[ -n $index && -n $out ]] || die "-o and -x must not be empty"
+[[ -n $root ]] || die "-o must not be empty"
+index=$root/indexing out=$root/pairing
 
 need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"

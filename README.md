@@ -9,30 +9,29 @@ Which pairs of transcription factor motifs occur together in the promoters (or a
 ## Quick start
 
 ```bash
-make build
-bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt -o results/cli/demo
-head results/cli/demo/motif_output.txt
+./pmet pair -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt
+head results/cli/pair/motif_output.txt
 ```
 
 Needs Rust 1.88 or newer (`cargo` on `PATH`) and Python 3. The heatmaps also need `matplotlib` and `pandas`; without them the rest still runs.
 
 ## Workflows
 
-| Script | Use it for |
+| Command | Use it for |
 | --- | --- |
-| `scripts/workflows/promoter.sh` | promoters, from a genome and GFF3 |
-| `scripts/workflows/intervals.sh` | ATAC / ChIP peaks or any FASTA |
-| `scripts/workflows/elements.sh` | mRNA, exon, CDS or UTR sequences |
-| `scripts/workflows/pair.sh` | a new gene list against an existing index |
-| `scripts/workflows/sweep.sh` | parameter sweeps |
+| `./pmet promoter` | promoters, from a genome and GFF3 |
+| `./pmet intervals` | ATAC / ChIP peaks or any FASTA |
+| `./pmet elements` | mRNA, exon, CDS or UTR sequences |
+| `./pmet pair` | a new gene list against an existing index |
+| `./pmet sweep` | parameter sweeps |
 
 ```bash
-bash scripts/fetch_data.sh --reference                      # TAIR10, about 220 MB
-bash scripts/workflows/promoter.sh -g my_clusters.txt       # defaults to TAIR10 and Franco-Zorrilla motifs
-bash scripts/workflows/intervals.sh -s peaks.fa -m motifs.meme -g clusters.txt
+./pmet fetch --reference                    # TAIR10, about 220 MB
+./pmet promoter -g my_clusters.txt          # defaults to TAIR10 and Franco-Zorrilla motifs
+./pmet intervals -s peaks.fa -m motifs.meme -g clusters.txt
 ```
 
-A gene list is `cluster<TAB>gene` per line; a plain list of genes is one cluster. Every script documents its options with `-h`; a letter means the same everywhere (`-s` sequence, `-a` annotation, `-m` motifs, `-g` genes, `-c` information content threshold, `-t` threads).
+A gene list is `cluster<TAB>gene` per line; a plain list of genes is one cluster. The first run compiles the engines. `-h` after a command lists its options; a letter means the same everywhere (`-s` sequence, `-a` annotation, `-m` motifs, `-g` genes, `-o` results, `-c` information content threshold, `-t` threads).
 
 ## Results
 
@@ -94,30 +93,29 @@ Tests are described in [tests/README.md](tests/README.md), the backend–fronten
 ## 快速开始
 
 ```bash
-make build
-bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt -o results/cli/demo
-head results/cli/demo/motif_output.txt
+./pmet pair -d data/demos/promoters/pairing/demo -g data/demos/promoters/pairing/demo/gene.txt
+head results/cli/pair/motif_output.txt
 ```
 
 需要 Rust 1.88 或更新版本（`cargo` 在 `PATH` 中）和 Python 3。画热图还需要 `matplotlib` 和 `pandas`，不装也不影响其余步骤。
 
 ## 流程
 
-| 脚本 | 用途 |
+| 命令 | 用途 |
 | --- | --- |
-| `scripts/workflows/promoter.sh` | 由基因组和 GFF3 分析启动子 |
-| `scripts/workflows/intervals.sh` | ATAC / ChIP peak 或任意 FASTA |
-| `scripts/workflows/elements.sh` | mRNA、exon、CDS 或 UTR 序列 |
-| `scripts/workflows/pair.sh` | 在已有索引上换基因列表 |
-| `scripts/workflows/sweep.sh` | 参数扫描 |
+| `./pmet promoter` | 由基因组和 GFF3 分析启动子 |
+| `./pmet intervals` | ATAC / ChIP peak 或任意 FASTA |
+| `./pmet elements` | mRNA、exon、CDS 或 UTR 序列 |
+| `./pmet pair` | 在已有索引上换基因列表 |
+| `./pmet sweep` | 参数扫描 |
 
 ```bash
-bash scripts/fetch_data.sh --reference                      # TAIR10，约 220 MB
-bash scripts/workflows/promoter.sh -g my_clusters.txt       # 默认用 TAIR10 和 Franco-Zorrilla motif
-bash scripts/workflows/intervals.sh -s peaks.fa -m motifs.meme -g clusters.txt
+./pmet fetch --reference                    # TAIR10，约 220 MB
+./pmet promoter -g my_clusters.txt          # 默认用 TAIR10 和 Franco-Zorrilla motif
+./pmet intervals -s peaks.fa -m motifs.meme -g clusters.txt
 ```
 
-基因列表每行是 `cluster<TAB>gene`；只写基因名时，整份列表算作一个 cluster。每个脚本用 `-h` 列出全部选项；同一个字母含义一致（`-s` 序列、`-a` 注释、`-m` motif、`-g` 基因、`-c` IC 阈值、`-t` 线程）。
+基因列表每行是 `cluster<TAB>gene`；只写基因名时，整份列表算作一个 cluster。首次运行会自动编译引擎。命令后加 `-h` 列出全部选项；同一个字母含义一致（`-s` 序列、`-a` 注释、`-m` motif、`-g` 基因、`-o` 结果目录、`-c` IC 阈值、`-t` 线程）。
 
 ## 结果
 

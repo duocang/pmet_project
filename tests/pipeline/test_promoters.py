@@ -327,16 +327,16 @@ class WorkflowTests(unittest.TestCase):
             out = self.tmp / f"index{suffix}"
             self.run_script("promoter.sh", "-I", "-o", out, "-m", self.MOTIFS,
                             "-s", f"{self.tmp}/g.fa{suffix}", "-a", f"{self.tmp}/a.gff3{suffix}")
-            indexes.append([(out / f).read_text() for f in ("universe.txt", "promoter_lengths.txt", "binomial_thresholds.txt")])
+            indexes.append([(out / "indexing" / f).read_text() for f in ("universe.txt", "promoter_lengths.txt", "binomial_thresholds.txt")])
         self.assertEqual(len(indexes[0][0].splitlines()), 29)
         self.assertEqual(indexes[0], indexes[1])
 
     def test_a_motif_keeps_at_most_a_fifth_of_the_promoters(self):
         inputs = ("-s", self.tmp / "g.fa", "-a", self.tmp / "a.gff3", "-m", self.MOTIFS)
         out = self.run_script("promoter.sh", *inputs, "-g", self.tmp / "genes.txt",
-                              "-o", self.tmp / "index", "-x", self.tmp / "pairs")
+                              "-o", self.tmp / "run")
         self.assertIn("-n 5000 lowered to 5", out)
-        self.assertEqual(json.loads((self.tmp / "pairs" / "run.json").read_text())["parameters"]["promoter_num"], "5")
+        self.assertEqual(json.loads((self.tmp / "run" / "pairing" / "run.json").read_text())["parameters"]["promoter_num"], "5")
         # A sweep names its folders after -n, so it has to say so too.
         out = self.run_script("sweep.sh", "-o", self.tmp / "sweep", "-t", "2", "--", *inputs,
                               LENGTHS="500", MAXKS="5", TOPNS="5000", GENES=str(self.tmp / "genes.txt"))

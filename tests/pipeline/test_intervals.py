@@ -37,9 +37,9 @@ class IntervalTests(unittest.TestCase):
         cls.fasta.write_text("".join(f">{n}\n{''.join(rng.choices('ACGT', k=300))}\n" for n in NAMES))
         cls.list = cls.tmp / "peaks.txt"
         cls.list.write_text("".join(f"{n}\n" for n in NAMES[:40]))
-        cls.index, cls.out = cls.tmp / "index", cls.tmp / "pairing"
+        cls.index, cls.out = cls.tmp / "run" / "indexing", cls.tmp / "run" / "pairing"
         cls.run_ = workflow("intervals.sh", "-s", cls.fasta, "-m", MOTIFS, "-g", cls.list,
-                            "-o", cls.index, "-x", cls.out)
+                            "-o", cls.tmp / "run")
         if cls.run_.returncode:
             raise AssertionError(cls.run_.stdout + cls.run_.stderr)
 
@@ -61,7 +61,7 @@ class IntervalTests(unittest.TestCase):
 
     def intervals(self, name, fasta, *args):
         return workflow("intervals.sh", "-s", fasta, "-m", MOTIFS, "-g", self.list,
-                        "-o", self.tmp / name, "-x", self.tmp / f"{name}_pairs", *args)
+                        "-o", self.tmp / name, *args)
 
     def test_intervals_without_20_known_bases_are_left_out(self):
         fasta = self.tmp / "short.fa"
@@ -69,14 +69,14 @@ class IntervalTests(unittest.TestCase):
         done = self.intervals("short", fasta)
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("left out: blank, gap, short", done.stdout)
-        self.assertEqual((self.tmp / "short" / "universe.txt").read_text().splitlines(), NAMES)
+        self.assertEqual((self.tmp / "short" / "indexing" / "universe.txt").read_text().splitlines(), NAMES)
 
     def test_a_gz_fasta_is_unpacked(self):
         packed = self.tmp / "peaks.fa.gz"
         packed.write_bytes(gzip.compress(self.fasta.read_bytes()))
         done = self.intervals("gz", packed)
         self.assertEqual(done.returncode, 0, done.stderr)
-        self.assertEqual(rows(self.tmp / "gz_pairs" / "motif_output.txt"), rows(self.out / "motif_output.txt"))
+        self.assertEqual(rows(self.tmp / "gz" / "pairing" / "motif_output.txt"), rows(self.out / "motif_output.txt"))
 
     def test_unusable_input_is_named(self):
         packed = self.tmp / "packed.fa"     # the web application limits what it unpacks; stay out of its way

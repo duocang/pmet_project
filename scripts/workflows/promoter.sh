@@ -6,7 +6,7 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: promoter.sh [options]
+Usage: ./pmet promoter [options]
 
 Inputs
   -s <file>   genome FASTA, or .gz      [data/reference/TAIR10.fasta]
@@ -28,8 +28,7 @@ Motif scan and pairing
   -c <int>    information content threshold  [4]
   -t <int>    threads                   [4]
 Output
-  -o <dir>    index output              [results/cli/promoter/indexing]
-  -x <dir>    pairing output            [results/cli/promoter/pairing]
+  -o <dir>    results: indexing/ and pairing/  [results/cli/promoter]
   -I          build the index only
   -K          keep intermediate files
   -h          help
@@ -42,24 +41,24 @@ meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
 genes=data/genes/genes_cell_type_treatment.txt
 gff_key=gene_id= features=all length=1000 gap=0 overlap=NoOverlap utr=Yes
 maxk=5 topn=5000 fimo=0.05 ic=4 threads=4
-index=results/cli/promoter/indexing
-out=results/cli/promoter/pairing
+root=results/cli/promoter
 index_only= extra=()
 
-while getopts ':s:a:m:g:i:F:p:G:v:u:k:n:f:Pc:t:o:x:IKh' opt; do
+while getopts ':s:a:m:g:i:F:p:G:v:u:k:n:f:Pc:t:o:IKh' opt; do
     case $opt in
         s) genome=$OPTARG ;; a) anno=$OPTARG ;; m) meme=$OPTARG ;; g) genes=$OPTARG ;;
         i) gff_key=$OPTARG ;; F) features=$OPTARG ;; p) length=$OPTARG ;; G) gap=$OPTARG ;;
         v) overlap=$OPTARG ;; u) utr=$OPTARG ;; k) maxk=$OPTARG ;; n) topn=$OPTARG ;;
         f) fimo=$OPTARG ;; P) extra+=(--poisson) ;; c) ic=$OPTARG ;; t) threads=$OPTARG ;;
-        o) index=$OPTARG ;; x) out=$OPTARG ;; I) index_only=1 ;; K) extra+=(--keep-intermediate) ;;
+        o) root=$OPTARG ;; I) index_only=1 ;; K) extra+=(--keep-intermediate) ;;
         h) usage; exit 0 ;;
         *) usage >&2; die "bad option -$OPTARG" ;;
     esac
 done
 shift $((OPTIND - 1))
 (( $# == 0 )) || die "unexpected argument: $1"
-[[ -n $index && -n $out ]] || die "-o and -x must not be empty"
+[[ -n $root ]] || die "-o must not be empty"
+index=$root/indexing out=$root/pairing
 
 case $overlap in NoOverlap|AllowOverlap) ;; *) die "-v must be NoOverlap or AllowOverlap" ;; esac
 case $features in all|strict) ;; *) die "-F must be all or strict" ;; esac

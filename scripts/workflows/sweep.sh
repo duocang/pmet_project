@@ -7,7 +7,7 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: sweep.sh [-o <dir>] [-t <threads>] [-- <promoter.sh options>]
+Usage: ./pmet sweep [-o <dir>] [-t <threads>] [-- <promoter options>]
 
 Grid and gene lists come from the environment, space separated:
   LENGTHS   promoter lengths   [50 200 500 1000 1500 2500 5000]
@@ -46,7 +46,7 @@ for p in "${lengths[@]}"; do
             grep 'lowered to' "$root/logs/$combo.log" || true       # the folder name still says N$n
             for genes in "${lists[@]}"; do
                 name=$(basename "$genes" .txt)
-                summary=$(bash scripts/workflows/pair.sh -d "$root/index" -g "$genes" -t "$threads" \
+                summary=$(bash scripts/workflows/pair.sh -d "$root/index/indexing" -g "$genes" -t "$threads" \
                     -o "$root/${name}_$combo")
                 log "  $name: $(tail -n 1 <<<"$summary")"
             done

@@ -703,24 +703,22 @@ function SubmitPageContent() {
               <div>
                 <p className="font-medium">{t('submit.upload.cli_promoter_label')}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-snug text-slate-100">
-                  <code>{`bash scripts/workflows/promoter.sh \\
+                  <code>{`./pmet promoter \\
     -s my_genome.fa \\
     -a my_annot.gff3 \\
     -m my_motifs.meme \\
     -g my_clusters.txt \\
-    -o results/cli/myrun/indexing \\
-    -x results/cli/myrun/pairing`}</code>
+    -o results/cli/myrun`}</code>
                 </pre>
               </div>
               <div>
                 <p className="font-medium">{t('submit.upload.cli_intervals_label')}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-snug text-slate-100">
-                  <code>{`bash scripts/workflows/intervals.sh \\
+                  <code>{`./pmet intervals \\
     -s my_intervals.fa \\
     -m my_motifs.meme \\
     -g my_peaks.txt \\
-    -o results/cli/myrun/indexing \\
-    -x results/cli/myrun/pairing`}</code>
+    -o results/cli/myrun`}</code>
                 </pre>
               </div>
             </div>

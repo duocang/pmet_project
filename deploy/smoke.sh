@@ -24,7 +24,7 @@ mkdir -p results/app/tasks
 
 # Demo data; runs both engines.
 "${compose[@]}" exec -T worker bash scripts/workflows/intervals.sh \
-    -o /app/results/smoke/indexing -x /app/results/smoke/pairing
+    -o /app/results/smoke
 "${compose[@]}" exec -T worker test -s /app/results/smoke/pairing/motif_output.txt
 "${compose[@]}" exec -T worker celery -A pmet_backend.worker.celery_app inspect ping
 

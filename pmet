@@ -1,0 +1,34 @@
+#!/usr/bin/env bash
+# Entry point for the command line: ./pmet <command> [options]
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")"
+
+usage() {
+    cat <<'USAGE'
+Usage: ./pmet <command> [options]
+
+  promoter    promoters, from a genome and its annotation
+  intervals   ATAC / ChIP peaks or any FASTA
+  elements    mRNA, exon, CDS or UTR sequences
+  pair        a new gene list against an existing index
+  sweep       promoter runs over a grid of parameters
+  fetch       download TAIR10 and the pre-computed indexes
+
+./pmet <command> -h lists the options.
+USAGE
+}
+
+command=${1:-}
+case $command in
+    promoter|intervals|elements|pair|sweep) script=scripts/workflows/$command.sh ;;
+    fetch) script=scripts/fetch_data.sh ;;
+    ''|-h|--help|help) usage; exit 0 ;;
+    *) usage >&2; printf '\nerror: unknown command: %s\n' "$command" >&2; exit 2 ;;
+esac
+shift
+
+if [[ $command != fetch && ${1:-} != -h && ! ( -x build/pmet_index && -x build/pmet_pairing ) ]]; then
+    echo "Compiling the engines (first run only)"
+    make -s build
+fi
+exec bash "$script" "$@"

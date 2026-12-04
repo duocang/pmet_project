@@ -44,7 +44,7 @@ This document records the calibration sweep that picked the production default a
 | Gene files | `data/genes/random_genes_300.txt` (4 random clusters, 1136 genes); `data/genes/heat_top300.txt` (heat_up + heat_down, 600 genes) |
 | Significance criterion | adj.p (per-cluster Bonferroni) ≤ 0.05 |
 | Hardware | macOS arm64, 8 worker threads |
-| Sweep | `PMET_MINHASH_MIN` with `scripts/workflows/pair.sh` (below) |
+| Sweep | `PMET_MINHASH_MIN` with `./pmet pair` (below) |
 
 Ground truth is the `m=0` (prefilter off) run; every `m>0` run is compared against that set of significant pairs to compute false-negative rate and speedup. False positives are 0 by construction (skipped pairs become dummies with `pval=1.0`).
 
@@ -160,7 +160,7 @@ Three commands, run in order. The trailing `\` is a bash line continuation — l
 ```bash
 make build
 for m in 0 3 5 10 20; do
-  PMET_MINHASH_MIN=$m bash scripts/workflows/pair.sh -t 8 \
+  PMET_MINHASH_MIN=$m ./pmet pair -t 8 \
     -d data/precomputed_indexes/Arabidopsis_thaliana/CIS-BP2 \
     -g data/genes/random_genes_300.txt -o results/cli/minhash/m$m
 done
@@ -212,7 +212,7 @@ pair 阶段（`pmet_pairing`）对每对 motif `(i, j)` 评估它们在每个基
 | Gene 文件 | `data/genes/random_genes_300.txt`（4 个随机 cluster，1136 基因）；`data/genes/heat_top300.txt`（heat_up + heat_down，600 基因） |
 | 显著判定 | adj.p（per-cluster Bonferroni）≤ 0.05 |
 | 硬件 | macOS arm64，8 个 worker 线程 |
-| Sweep | 用 `PMET_MINHASH_MIN` 配合 `scripts/workflows/pair.sh`（见下） |
+| Sweep | 用 `PMET_MINHASH_MIN` 配合 `./pmet pair`（见下） |
 
 Ground truth 是 `m=0`（关粗筛）那次的输出；每次 `m>0` 的运行跟它对比，算 false-negative 率和加速比。false positive 因构造原因为 0（被跳过的 pair 都是 `pval=1.0` 的 dummy）。
 
@@ -328,7 +328,7 @@ bash 单元测试 [`tests/pipeline/test_minhash_resolver.sh`](../../tests/pipeli
 ```bash
 make build
 for m in 0 3 5 10 20; do
-  PMET_MINHASH_MIN=$m bash scripts/workflows/pair.sh -t 8 \
+  PMET_MINHASH_MIN=$m ./pmet pair -t 8 \
     -d data/precomputed_indexes/Arabidopsis_thaliana/CIS-BP2 \
     -g data/genes/random_genes_300.txt -o results/cli/minhash/m$m
 done
