@@ -26,6 +26,11 @@ The two motifs are evaluated independently because their strands may differ.
 Coordinates remain ascending; strand orientation is represented by the hit
 record rather than by reversing coordinates.
 
+A palindromic word scores identically on both strands, so the two hits tie.
+Indexing keeps the `+` hit, and its strand is what pairing evaluates. Without a
+fixed rule the survivor depended on the platform's `qsort`, and the same input
+gave different results on macOS and Linux.
+
 Implementation:
 
 - `core/pairing/src/motif.hpp`: `motifInstance` stores one `char` strand.
@@ -39,6 +44,7 @@ Regression coverage:
 - `core/pairing/tests/test_motif_instances_overlap.cpp`: asymmetric reverse-hit
   decisions at genomic-low and genomic-high ends.
 - `core/pairing/tests/test_input_loading.cpp`: text and binary strand retention.
+- `core/indexing/tests/test_utils.cpp`: tied hits put `+` first.
 
 Run:
 
@@ -70,3 +76,5 @@ hit 的 strand”分别选择 IC。坐标仍保持升序。
 PMET 要求两个 motif 出现在同一 promoter，但不要求它们物理重叠。高 IC 的
 重叠 hit 会被视为可能解释同一位点而剔除；非重叠或低 IC 重叠仍可保留。回归
 测试覆盖正反链不对称 IC 与 text/binary strand 读取。
+
+回文序列在正反链上打分完全相同。索引阶段固定保留 `+` 链的 hit，配对按它的链方向判断；否则保留哪一条取决于平台的 `qsort`，同样的输入在 macOS 和 Linux 上结果会不同。
