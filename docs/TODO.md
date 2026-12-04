@@ -1,6 +1,6 @@
 # TODO
 
-只保留未完成项。已完成的记录和完整背景见 [archive/TODO-history.md](archive/TODO-history.md)。
+只保留未完成项。已完成的记录见 git 历史。
 
 ## 管理员特性：后续可做
 
@@ -89,7 +89,7 @@ task JSON 加 `admin_note: str | null`。`POST /api/admin/task/<id>/note` 守 ad
 2. [files.py:226-263](../apps/pmet_backend/api/routes/files.py#L226-L263) 新端点 `POST /api/files/issue-session`：返 `{session_id, session_token, expires_in}`；自带 sliding-window 每 IP rate limit（10/min）。
 3. `/use-example` 强制带 `session_token`，错 token / token 过期 / 跨 session 全 401（缺字段由 FastAPI 返回 422）。
 4. **根本优化（2026-05-05 修正）**：底层不再 `copy2`，也不再 `symlink`。demo 文件是只读服务器资产，直接返回 `data/...` 原始路径给任务元数据即可。这样磁盘增量为 0，也消除了 symlink 被同名上传写穿覆盖 `/app/data` 的风险。
-5. [lib/api.ts:227-268](../apps/pmet_frontend/lib/api.ts#L227-L268) 加 `fileApi.issueSession()`；`useExample()` / `deleteUpload()` 接收 token 参数。
+5. [lib/api.ts:227-268](../apps/pmet_frontend/lib/api/files.ts) 加 `fileApi.issueSession()`；`useExample()` / `deleteUpload()` 接收 token 参数。
 6. [submit/page.tsx](../apps/pmet_frontend/app/submit/page.tsx) mount 时 `fileApi.issueSession()`，token 存内存（不入 localStorage——重启浏览器就要换 session，token harvest 寿命有限）；`handleSubmit` 加 `if (!uploadSession)` guard 防 race。
 7. [deploy/docker-compose.yml](../deploy/docker-compose.yml) 把 API / worker / watchdog 的 `/app/data` mount 改成 read-only (`:ro`)。
 
@@ -211,7 +211,7 @@ task JSON 加 `admin_note: str | null`。`POST /api/admin/task/<id>/note` 守 ad
 2. [files.py:_enforce_raw_upload_cap](../apps/pmet_backend/api/routes/files.py) 在保存前读取 `UploadFile.size` / spooled file seek 大小；gzip 和非 gzip 都先过 `_UPLOAD_MAX_BYTES = 200 MB` raw cap。
 3. [files.py:_copy_capped](../apps/pmet_backend/api/routes/files.py) 继续替代 `shutil.copyfileobj`，对 gzip 解压输出执行 `_DECOMPRESSED_MAX_BYTES = 500 MB` cap，超限删除 partial dest。
 4. [upload_sessions.py](../apps/pmet_backend/api/upload_sessions.py) 给每个 session 加 `uploaded_files` / `uploaded_bytes`，默认 `8 files / 1 GiB`。每次成功落盘后原子扣 quota，超限立刻删除刚写入文件并 413；用户清除上传文件时 best-effort 退回 quota。
-5. 前端 [lib/api.ts:fileApi.upload](../apps/pmet_frontend/lib/api.ts) 发 `X-PMET-Session-Id` + `X-PMET-Session-Token` header，不再把 task id 放 multipart form；未使用的 `uploadMultiple` client 和后端 `/upload-multiple` endpoint 删除，避免契约漂移和多余攻击面。
+5. 前端 [lib/api.ts:fileApi.upload](../apps/pmet_frontend/lib/api/files.ts) 发 `X-PMET-Session-Id` + `X-PMET-Session-Token` header，不再把 task id 放 multipart form；未使用的 `uploadMultiple` client 和后端 `/upload-multiple` endpoint 删除，避免契约漂移和多余攻击面。
 6. [submit/page.tsx](../apps/pmet_frontend/app/submit/page.tsx) 普通拖拽上传也 guard `uploadSession`，慢网下给 `session_pending` 明确提示，而不是空 token 401。
 
 **验证**：
@@ -238,7 +238,7 @@ DoS 表面没有显著扩大：单 session 仍封顶 5 GB / 8 文件，nginx 真
 - [files.py](../apps/pmet_backend/api/routes/files.py) `_RAW_MAX_BYTES_BY_TYPE` dict：`genes / meme = 2 MB`、`fasta / gff3 = 1 GB`。`_enforce_raw_upload_cap` 和 `_store_upload` 都按 `file_type` 取对应 cap。decompressed cap 仍 5 GB，但 gzip 路径只对 `fasta / gff3` 开放（`GZIP_ENABLED_FILE_TYPES`），所以 genes/meme 永远走 raw。
 - [FileUpload.tsx](../apps/pmet_frontend/components/FileUpload.tsx) 加 `sizeLimitText` prop，渲染在"支持格式"行下方——caller 决定文案。
 - [submit/page.tsx](../apps/pmet_frontend/app/submit/page.tsx) 每个 slot 传具体 limit 文案；顶部 hint 改成精确说明（"FASTA/GFF3 上限 1 GB / 5 GB；基因列表与 motif 数据库 2 MB"）。
-- 单测 [test_upload_routes.py](../tests/unit/test_upload_routes.py) 加 `test_upload_rejects_oversize_genes_small_cap` / `_meme_small_cap`，用 `patch.dict(_RAW_MAX_BYTES_BY_TYPE, {...})` 验证 per-type lookup 真的生效。
+- 单测 [test_upload_routes.py](../tests/backend/test_upload_routes.py) 加 `test_upload_rejects_oversize_genes_small_cap` / `_meme_small_cap`，用 `patch.dict(_RAW_MAX_BYTES_BY_TYPE, {...})` 验证 per-type lookup 真的生效。
 
 curl 验证：3 MB genes/meme → 413 "2 MB size cap"；5 MB FASTA → 200（共用 1 GB cap）；1 KB genes → 200。MCP browser zh/en 双语下，4 个 slot 各自显示对应 limit（"≤ 1 GB 原始 / gzip 解压 ≤ 5 GB" 或 "≤ 2 MB"）。25/25 单测 pass。
 
@@ -284,7 +284,7 @@ curl 验证：3 MB genes/meme → 413 "2 MB size cap"；5 MB FASTA → 200（共
 
 **接下来要做的几件事（按价值降序）**：
 
-1. ~~**UI 标出文件大小** —— 后端在 `partial_result_link` 旁加 `partial_result_size_bytes` 字段，前端把"Download partial result（~993 MB）"这样写出来，用户知情同意~~ ✓ 已落地：API 加 `partial_result_size_bytes`，前端 [page.tsx](../apps/pmet_frontend/app/tasks/[id]/page.tsx) 用 `formatBytes` helper 渲染 `Download partial result (993 MB)`；单测 [test_partial_result_link.py](../tests/unit/test_partial_result_link.py) 扩到 size 字段全状态分支
+1. ~~**UI 标出文件大小** —— 后端在 `partial_result_link` 旁加 `partial_result_size_bytes` 字段，前端把"Download partial result（~993 MB）"这样写出来，用户知情同意~~ ✓ 已落地：API 加 `partial_result_size_bytes`，前端 [page.tsx](../apps/pmet_frontend/app/tasks/[id]/page.tsx) 用 `formatBytes` helper 渲染 `Download partial result (993 MB)`；单测 [test_partial_result_link.py](../tests/backend/test_partial_result_link.py) 扩到 size 字段全状态分支
 2. **按需 gzip** —— `Content-Encoding: gzip` 流式压缩，~1 GB 的 TSV 通常压到 ~50-100 MB（重复字段名 + adj.p 重复值压得很好）。**暂缓**——先让 (1) 收集生产任务真实文件大小分布数据，再判断 gzip CPU 开销值不值得
 3. **预览/截断端点** —— `/partial-result?head=10000` 只返回前 N 行，给"看一眼能不能用"的场景，配上"完整 N MB 在这里"的二级按钮。**暂不做**——`motif_output.txt` 是按 motif1/motif2 字典序排，不是按 p-value，head N 给的是字母序前 N 个 pair 而非最显著的，没价值
 4. ~~**核对 nginx timeout** —— 如果当前默认 60 s，对 1 GB 链接太短，至少调到 600 s 或改用 `X-Accel-Redirect` 让 nginx 直发不经 uvicorn~~ ✓ 已落地：[deploy/nginx/nginx.conf](../deploy/nginx/nginx.conf) `proxy_read_timeout 300 → 600s`；partial-result endpoint 加 `X-Accel-Buffering: no` 让 nginx 直 stream 不 buffer 整个响应（对 buffering 风险这才是关键修，timeout 是 belt-and-suspenders）

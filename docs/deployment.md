@@ -43,7 +43,7 @@ A companion to [main README](../README.md) for the parts that don't fit there: S
               └───────────┘    └──────────────────┘
 ```
 
-Six services. Only `nginx` is published to the host (`5960`). The others are reachable only on the docker network. Build and lifecycle commands live in [`deploy/Makefile`](../deploy/Makefile); the top-level `Makefile` proxies the common ones.
+Six services. Only `nginx` is published to the host (`5960`). The others are reachable only on the docker network. Build and lifecycle commands are targets of the top-level [`Makefile`](../Makefile) (`make help`).
 
 <a id="en-2"></a>
 
@@ -285,7 +285,7 @@ The frontend image is the slow one (full Next.js build). Backend code changes do
               └───────────┘    └───────────────────┘
 ```
 
-6 个服务。只有 `nginx` 暴露给 host（`5960`）。其它仅在 docker 网络内可达。构建和生命周期命令在 [`deploy/Makefile`](../deploy/Makefile)，顶层 `Makefile` 只代理常用的几条。
+6 个服务。只有 `nginx` 暴露给 host（`5960`）。其它仅在 docker 网络内可达。构建和生命周期命令是顶层 [`Makefile`](../Makefile) 的目标（`make help`）。
 
 <a id="cn-2"></a>
 
