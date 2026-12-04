@@ -22,6 +22,7 @@ typedef struct options {
 
   int topk;
   int topn;
+  bool poisson; // score prefixes with a Poisson tail instead of a binomial one
 
   double pseudocount;
   double output_threshold;

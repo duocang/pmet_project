@@ -173,10 +173,10 @@ void writeScoreLabelPairVectorToTxt(ScoreLabelPairVector* vector, const char* fi
     return;
   }
 
-  FILE* file = fopen(filename, "a");
+  FILE* file = fopen(filename, "w");
   if (!file) {
     perror("Unable to open file for writing");
-    return;
+    exit(EXIT_FAILURE);
   }
 
   // // Assuming the first line to be headers
@@ -187,7 +187,9 @@ void writeScoreLabelPairVectorToTxt(ScoreLabelPairVector* vector, const char* fi
     fprintf(file, "%s\t%.15e\n", vector->items[i].label, vector->items[i].score);
   }
 
-  if (fclose(file) != 0) {
-    perror("Error closing the file");
+  const int failed = ferror(file);
+  if (fclose(file) != 0 || failed) {
+    perror("Error writing the file");
+    exit(EXIT_FAILURE);
   }
 }

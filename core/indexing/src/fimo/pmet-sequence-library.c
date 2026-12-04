@@ -33,6 +33,68 @@ static void ensure_sequence_library_capacity(PMET_SEQUENCE_LIBRARY* library) {
   library->capacity = new_capacity;
 }
 
+typedef struct {
+  const char* name;
+  size_t index;
+} NAMED_RECORD;
+
+static int compare_names(const void* lhs, const void* rhs) {
+  const NAMED_RECORD* a = (const NAMED_RECORD*)lhs;
+  const NAMED_RECORD* b = (const NAMED_RECORD*)rhs;
+  const int by_name = strcmp(a->name, b->name);
+  if (by_name != 0)
+    return by_name;
+  return a->index < b->index ? -1 : (a->index > b->index);
+}
+
+/* A repeated name would enter a motif's top-N twice, so only the first record
+ * counts (interval_lengths.py keeps the first as well). A listed length that
+ * differs from the sequence is legitimate for some callers but worth saying. */
+static void check_sequence_library(PMET_SEQUENCE_LIBRARY* library) {
+  if (library->count == 0) {
+    fprintf(stderr, "Error: No sequences read from the FASTA file.\n");
+    exit(EXIT_FAILURE);
+  }
+  NAMED_RECORD* names = (NAMED_RECORD*)mm_malloc(library->count * sizeof(NAMED_RECORD));
+  for (size_t i = 0; i < library->count; i++) {
+    names[i].name = get_seq_name(library->records[i].seq);
+    names[i].index = i;
+  }
+  qsort(names, library->count, sizeof(NAMED_RECORD), compare_names);
+  char* repeated = (char*)mm_malloc(library->count);
+  memset(repeated, 0, library->count);
+  for (size_t i = 1; i < library->count; i++) {
+    if (strcmp(names[i - 1].name, names[i].name) == 0)
+      repeated[names[i].index] = 1;
+  }
+  myfree(names);
+
+  size_t kept = 0, mismatches = 0;
+  for (size_t i = 0; i < library->count; i++) {
+    if (repeated[i]) {
+      free_seq(library->records[i].seq);
+      continue;
+    }
+    const size_t actual = (size_t)get_seq_length(library->records[i].seq);
+    if (library->records[i].promoter_length < actual) {
+      fprintf(stderr, "Error: Sequence %s is %zu bp but listed as %zu.\n", get_seq_name(library->records[i].seq),
+              actual, library->records[i].promoter_length);
+      exit(EXIT_FAILURE);
+    }
+    if (actual != library->records[i].promoter_length)
+      mismatches++;
+    library->records[kept++] = library->records[i];
+  }
+  myfree(repeated);
+  if (kept < library->count)
+    fprintf(stderr, "Warning: %zu duplicate sequence record(s) ignored.\n", library->count - kept);
+  library->count = kept;
+  if (mismatches > 0) {
+    fprintf(stderr, "Warning: %zu sequence(s) differ in length from the promoter lengths file; the listed lengths are used.\n",
+            mismatches);
+  }
+}
+
 PMET_SEQUENCE_LIBRARY* create_pmet_sequence_library(const FIMO_OPTIONS_T options, ALPH_T* alphabet,
                                                     PromoterList* promoter_len_list) {
   if (alphabet == NULL || promoter_len_list == NULL) {
@@ -91,6 +153,7 @@ PMET_SEQUENCE_LIBRARY* create_pmet_sequence_library(const FIMO_OPTIONS_T options
   }
 
   free_data_block_reader(fasta_reader);
+  check_sequence_library(library);
   return library;
 }
 

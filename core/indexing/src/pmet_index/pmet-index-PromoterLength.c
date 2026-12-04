@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -127,39 +128,47 @@ size_t readPromoterLengthFile(PromoterList* list, const char* filename) {
     fprintf(stderr, "Error: The provided PromoterList pointer is NULL. Cannot initialize.\n");
     exit(EXIT_FAILURE);
   }
-
-  // Initialize PromoterList
   initPromoterList(list);
 
   FILE* file = fopen(filename, "r");
   if (!file) {
-    perror("Failed to open file");
-    return 0; // Return 0 if unable to open the file
+    fprintf(stderr, "Error: Cannot open promoter lengths file %s\n", filename);
+    exit(EXIT_FAILURE);
   }
 
-  char promoterName[MAX_PROMOTER_NAME_LENGTH];
-  long length;
-  size_t lineCount = 0; // To keep track of the number of lines read
-
-  while (fscanf(file, "%99s %ld", promoterName, &length) == 2) {
-    // Read max 99 chars to prevent overflow
-    lineCount++; // Increase the count for every line read
-
-    if (strlen(promoterName) >= MAX_PROMOTER_NAME_LENGTH - 1) {
-      fprintf(stderr, "Promoter name too long: %s\n", promoterName);
-      continue; // Skip this line and move to next
+  char* line = NULL;
+  size_t capacity = 0;
+  size_t lineCount = 0;
+  while (getline(&line, &capacity, file) != -1) {
+    char* save = NULL;
+    char* name = strtok_r(line, " \t\r\n", &save);
+    if (!name)
+      continue; // blank line
+    char* value = strtok_r(NULL, " \t\r\n", &save);
+    char* end = NULL;
+    long length = value ? strtol(value, &end, 10) : 0;
+    if (!value || *end != '\0' || length <= 0 || length > INT_MAX) {
+      fprintf(stderr, "Error: Bad promoter length for %s in %s\n", name, filename);
+      exit(EXIT_FAILURE);
     }
-
-    insertPromoter(list, promoterName, length);
+    insertPromoter(list, name, (int)length);
+    lineCount++;
   }
+  free(line);
 
   if (list->size > 1) {
     qsort(list->items, list->size, sizeof(Promoter), comparePromotersByName);
+    for (size_t i = 1; i < list->size; i++) {
+      if (strcmp(list->items[i - 1].promoterName, list->items[i].promoterName) == 0) {
+        fprintf(stderr, "Error: Duplicate promoter length entry: %s\n", list->items[i].promoterName);
+        exit(EXIT_FAILURE);
+      }
+    }
   }
 
   if (fclose(file) != 0) {
     perror("Failed to close the file");
   }
 
-  return lineCount; // Return the number of lines read
+  return lineCount; // Return the number of entries read
 }

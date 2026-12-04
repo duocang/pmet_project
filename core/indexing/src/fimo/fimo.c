@@ -469,7 +469,8 @@ static void score_sequence_for_runtime(const FIMO_OPTIONS_T options, const PMET_
     retainTopKMotifHits(vec, (size_t)topk);
   }
 
-  Pair binom_p = geometricBinTest(vec, sequence_record->promoter_length, runtime->motif_length);
+  Pair binom_p = geometricBinTest(vec, sequence_record->promoter_length, runtime->motif_length,
+                                  options.scan_both_strands ? 2 : 1, options.poisson);
 
   if (vec->size > (size_t)(binom_p.idx + 1)) {
     retainTopKMotifHits(vec, (size_t)(binom_p.idx + 1));
@@ -492,12 +493,13 @@ static void finalize_motif_runtime(const char* out_dir_no_slash, bool text_outpu
   task_result->bare_motif_id = runtime->bare_motif_id ? new_strdup(runtime->bare_motif_id) : NULL;
 
   if (runtime->topn_promoters.size == 0) {
+    fprintf(stderr, "Warning: motif %s has no hits; no fimohits file or threshold is written.\n", runtime->motif_id);
     return;
   }
 
   const char* ext = text_output ? ".txt" : PMET_FIMO_BIN_EXT;
   char* motif_hit_file_path = paste(4, "", out_dir_no_slash, "/fimohits/", task_result->motif_output_id, ext);
-  FILE* motif_hit_file = fopen(motif_hit_file_path, text_output ? "a" : "wb");
+  FILE* motif_hit_file = fopen(motif_hit_file_path, text_output ? "w" : "wb");
   if (motif_hit_file == NULL) {
     fprintf(stderr, "Failed to open motif hit file for writing: %s (%s)\n", motif_hit_file_path, strerror(errno));
     exit(EXIT_FAILURE);
@@ -536,7 +538,8 @@ static void finalize_motif_runtime(const char* out_dir_no_slash, bool text_outpu
   task_result->has_threshold = 1;
   task_result->threshold_score = runtime->topn_promoters.items[runtime->topn_promoters.size - 1].score;
 
-  if (fclose(motif_hit_file) != 0) {
+  const int write_failed = ferror(motif_hit_file);
+  if (fclose(motif_hit_file) != 0 || write_failed) {
     fprintf(stderr, "Error closing motif hit file %s.\n", motif_hit_file_path);
     exit(EXIT_FAILURE);
   }
@@ -602,6 +605,7 @@ static FIMO_OPTIONS_T process_fimo_command_line(int argc, char* argv[]) {
                                     {"oc", REQUIRED_VALUE},
                                     {"no-qvalue", NO_VALUE},
                                     {"parse-genomic-coord", NO_VALUE},
+                                    {"poisson", NO_VALUE},
                                     {"text", NO_VALUE},
                                     {"topk", REQUIRED_VALUE},
                                     {"topn", REQUIRED_VALUE},
@@ -631,6 +635,7 @@ static FIMO_OPTIONS_T process_fimo_command_line(int argc, char* argv[]) {
                   "     --topk                   <int> (default: 5)\n"
                   "     --topn                   <int> (default: 5000)\n"
                   "     --norc\n"
+                  "     --poisson                (Poisson tail instead of binomial)\n"
                   "     --version (print the version and exit)\n"
                   "     --verbosity [1|2|3|4|5] (default: 2)\n"
                   "\n"
@@ -656,6 +661,7 @@ static FIMO_OPTIONS_T process_fimo_command_line(int argc, char* argv[]) {
 
   options.topk = 5;
   options.topn = 5000;
+  options.poisson = false;
 
   options.selected_motifs = new_string_list();
   options.alphabet = NULL;
@@ -693,6 +699,8 @@ static FIMO_OPTIONS_T process_fimo_command_line(int argc, char* argv[]) {
       options.output_dirname = option_value;
     } else if (strcmp(option_name, "oc") == 0) {
       options.output_dirname = option_value;
+    } else if (strcmp(option_name, "poisson") == 0) {
+      options.poisson = true;
     } else if (strcmp(option_name, "parse-genomic-coord") == 0) {
       options.parse_genomic_coord = true;
     } else if (strcmp(option_name, "thresh") == 0) {
@@ -717,6 +725,10 @@ static FIMO_OPTIONS_T process_fimo_command_line(int argc, char* argv[]) {
       fprintf(stdout, VERSION "\n");
       exit(EXIT_SUCCESS);
     }
+  }
+
+  if (options.topk < 1 || options.topn < 1) {
+    die("--topk and --topn must be at least 1.\n");
   }
 
   // Must have sequence and motif file names
@@ -770,6 +782,21 @@ static void fimo_read_motifs(FIMO_OPTIONS_T* options, ARRAYLST_T** motifs, ARRAY
     options->scan_both_strands = false;
   }
 
+  /* Output files are named after the upper-cased id, so ids that differ only
+   * by case would overwrite each other. */
+  for (int i = 0; i < num_motif_names; i++) {
+    char* id = create_output_motif_id(get_motif_id((MOTIF_T*)arraylst_get(i, *motifs)));
+    for (int j = 0; j < i; j++) {
+      char* other = create_output_motif_id(get_motif_id((MOTIF_T*)arraylst_get(j, *motifs)));
+      if (strcmp(id, other) == 0)
+        die("Duplicate motif id (ignoring case): %s\n", id);
+      new_free(other);
+    }
+    if (strchr(id, '/') || id[0] == '.')
+      die("Motif id may not contain '/' or start with '.': %s\n", id);
+    new_free(id);
+  }
+
   if (options->scan_both_strands == true) {
     add_reverse_complements(*motifs); // Make reverse complement motifs.
   }
@@ -792,6 +819,7 @@ static void fimo_record_score(const FIMO_OPTIONS_T options, SCANNED_SEQUENCE_T* 
  * Calculate the log odds score for a single motif-sized window.
  *************************************************************************/
 static inline bool fimo_score_site(const int8_t* encoded_seq, PSSM_T* pssm,
+                                   double round_cutoff, // sites above this are never reported
                                    double* pvalue, // OUT
                                    double* score   // OUT
 ) {
@@ -834,10 +862,14 @@ static inline bool fimo_score_site(const int8_t* encoded_seq, PSSM_T* pssm,
     }
     // Round scores and pvalues to 10 significant digits so they will be consistent across platforms
     // (especially cross-compiled Docker).
-    *score = scaled_to_raw(scaled_log_odds, w, pssm->scale, pssm->offset);
-    RND(*score, 10, *score);
     *pvalue = get_array_item((int)scaled_log_odds, pv_lookup);
-    RND(*pvalue, 10, *pvalue);
+    // Rounding costs a log() and a pow() per value; only reported sites need it.
+    // The margin is far wider than anything 10-digit rounding can move a value.
+    if (*pvalue <= round_cutoff) {
+      *score = scaled_to_raw(scaled_log_odds, w, pssm->scale, pssm->offset);
+      RND(*score, 10, *score);
+      RND(*pvalue, 10, *pvalue);
+    }
 
   } // scorable_site
 
@@ -877,6 +909,8 @@ static long fimo_score_sequence(const FIMO_OPTIONS_T options, const PMET_SEQUENC
   int motif_width = get_motif_length(motif);
   long num_positions = (seq_length >= (size_t)motif_width ? (long)(seq_length - (size_t)motif_width + 1U) : 0L);
 
+  const double round_cutoff = options.output_threshold * (1.0 + 1e-6);
+
   for (size_t position = 0; position + (size_t)motif_width <= seq_length; position++) {
     int fwd_start = (int)(seq_starting_coord + position + 1U);
     int rev_stop = fwd_start;
@@ -910,14 +944,14 @@ static long fimo_score_sequence(const FIMO_OPTIONS_T options, const PMET_SEQUENC
     double rev_pvalue = NAN;
 
     // Always score forward strand
-    scoreable_site = fimo_score_site(encoded_seq + position, pssm, &fwd_pvalue, &fwd_score);
+    scoreable_site = fimo_score_site(encoded_seq + position, pssm, round_cutoff, &fwd_pvalue, &fwd_score);
     if (scoreable_site) {
       set_matched_element_score(fwd_match, fwd_score);
       set_matched_element_pvalue(fwd_match, fwd_pvalue);
     }
     if (scoreable_site && rev_pssm != NULL) {
       // Score reverse strand if reverse PSSM available.
-      scoreable_site = fimo_score_site(encoded_seq + position, rev_pssm, &rev_pvalue, &rev_score);
+      scoreable_site = fimo_score_site(encoded_seq + position, rev_pssm, round_cutoff, &rev_pvalue, &rev_score);
       if (scoreable_site) {
         set_matched_element_score(rev_match, rev_score);
         set_matched_element_pvalue(rev_match, rev_pvalue);
@@ -1019,6 +1053,11 @@ static void fimo_score_each_motif(const FIMO_OPTIONS_T options, ARRAY_T* bg_freq
   char* fimohits_dir = paste(3, "", out_dir_no_slash, "/", "fimohits");
   ensure_dir_exists(out_dir_no_slash);
   ensure_dir_exists(fimohits_dir);
+  /* Thresholds are written last: a failed rerun must not keep old ones. */
+  char* stale_thresholds = paste(3, "", out_dir_no_slash, "/", "binomial_thresholds.txt");
+  if (remove(stale_thresholds) != 0 && errno != ENOENT)
+    die("Cannot remove the previous %s\n", stale_thresholds);
+  new_free(stale_thresholds);
 
   PMET_MOTIF_TASK_RESULT* task_results = (PMET_MOTIF_TASK_RESULT*)new_calloc((size_t)task_count,
                                                                              sizeof(PMET_MOTIF_TASK_RESULT));

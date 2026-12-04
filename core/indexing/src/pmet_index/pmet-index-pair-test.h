@@ -1,14 +1,14 @@
 /*
  * pmet-index-pair-test
  *
- * The three statistical helpers that the live indexing path (fimo.c) still
+ * The statistical helpers that the live indexing path (fimo.c) still
  * needs from the legacy "FimoFile" module:
  *
  *   - motifsOverlap     : positional overlap between two MotifHits
- *   - geometricBinTest  : geometric-mean binomial significance over a
- *                         MotifHitVector — returns the (idx, score) of the
- *                         best prefix
- *   - binomialCDF       : helper used by geometricBinTest
+ *   - geometricBinTest  : geometric-mean binomial (or Poisson) significance
+ *                         over a MotifHitVector — returns the (idx, score) of
+ *                         the best prefix
+ *   - binomialTail, poissonTail : P(X >= m), used by geometricBinTest
  *
  * Plus the small Pair struct that geometricBinTest returns.
  *
@@ -32,7 +32,8 @@ typedef struct {
 } Pair;
 
 bool motifsOverlap(MotifHit* m1, MotifHit* m2);
-Pair geometricBinTest(MotifHitVector* hitsVec, size_t promoterLength, size_t motifLength);
-double binomialCDF(size_t numPVals, size_t numLocations, double gm);
+Pair geometricBinTest(MotifHitVector* hitsVec, size_t promoterLength, size_t motifLength, int strands, bool poisson);
+double binomialTail(size_t m, size_t n, double p);
+double poissonTail(size_t m, double lambda);
 
 #endif /* PMET_INDEX_PAIR_TEST_H */

@@ -1,5 +1,5 @@
 // Unit tests for indexing's pair-test kernels (pmet-index-pair-test.c):
-// motifsOverlap, binomialCDF, geometricBinTest.
+// motifsOverlap, binomialTail, geometricBinTest.
 //
 // These exist alongside the *pairing* engine's same-named functions
 // (core/pairing/src/motifComparison.cpp) — the indexing build has its
@@ -43,8 +43,7 @@ MotifHit makeHitForPVal(double pVal) {
   return h;
 }
 
-// Reference binomial CDF using lgamma. Same formula and half-open
-// convention (P(X < numPVals)) as the production code.
+// Reference binomial CDF, P(X < k), using lgamma.
 double binomialCdfReference(size_t k, size_t n, double p) {
   double sum = 0.0;
   for (size_t i = 0; i < k; ++i) {
@@ -104,50 +103,37 @@ TEST_CASE("motifsOverlap: identical intervals overlap") {
 }
 
 // ------------------------------------------------------------------
-// binomialCDF
+// binomialTail / poissonTail  (P(X >= m))
 // ------------------------------------------------------------------
 
-TEST_CASE("indexing/binomialCDF: k=0 returns 0 (empty sum)") {
-  REQUIRE_NEAR(binomialCDF(0, 100, 0.5), 0.0, 1e-15);
+TEST_CASE("indexing/binomialTail: m=0 is certain, m>n impossible") {
+  REQUIRE_NEAR(binomialTail(0, 100, 0.5), 1.0, 1e-15);
+  REQUIRE_NEAR(binomialTail(11, 10, 0.3), 0.0, 1e-15);
 }
 
-TEST_CASE("indexing/binomialCDF: k=n+1 sums full distribution to 1") {
-  // Σ_{i=0}^{n} C(n,i) p^i (1-p)^(n-i) = (p + (1-p))^n = 1.
-  REQUIRE_NEAR(binomialCDF(11, 10, 0.3), 1.0, 1e-12);
+TEST_CASE("indexing/binomialTail: hand-computed n=4, p=0.5, m=3 is 5/16") {
+  REQUIRE_NEAR(binomialTail(3, 4, 0.5), 0.3125, 1e-12);
 }
 
-TEST_CASE("indexing/binomialCDF: hand-computed n=4, p=0.5, k=3 → 11/16") {
-  // Σ_{i=0,1,2} C(4,i) × 0.5^4 = (1 + 4 + 6) / 16.
-  REQUIRE_NEAR(binomialCDF(3, 4, 0.5), 0.6875, 1e-12);
-}
-
-TEST_CASE("indexing/binomialCDF: matches lgamma reference on a sweep") {
-  struct Case { size_t k; size_t n; double p; };
-  Case cases[] = {
-      {3, 10, 0.5}, {1, 20, 0.1}, {15, 50, 0.4}, {7, 100, 0.05},
-  };
+TEST_CASE("indexing/binomialTail: matches the lgamma complement on a sweep") {
+  struct Case { size_t m; size_t n; double p; };
+  Case cases[] = {{3, 10, 0.5}, {1, 20, 0.1}, {15, 50, 0.4}, {7, 100, 0.05}, {2, 1980, 0.04}};
   for (const auto& c : cases) {
-    double actual = binomialCDF(c.k, c.n, c.p);
-    double expected = binomialCdfReference(c.k, c.n, c.p);
-    REQUIRE_NEAR(actual, expected, 1e-10);
+    const double expected = 1 - binomialCdfReference(c.m, c.n, c.p);
+    REQUIRE_NEAR(binomialTail(c.m, c.n, c.p), expected, 1e-10);
   }
 }
 
-TEST_CASE("indexing/binomialCDF: matches the pairing-engine implementation") {
-  // The pairing engine (core/pairing) carries its own binomialCDF
-  // intended to be numerically identical. If they ever drift, p-values
-  // computed at index time and at pair time would disagree silently.
-  // Cross-check on a representative input.
-  //
-  // (We don't link the pairing impl from here — instead we trust the
-  // lgamma reference covers both.)
-  const size_t n = 20;
-  const double p = 0.15;
-  for (size_t k = 0; k <= n + 1; ++k) {
-    double actual = binomialCDF(k, n, p);
-    double expected = binomialCdfReference(k, n, p);
-    REQUIRE_NEAR(actual, expected, 1e-10);
-  }
+TEST_CASE("indexing/binomialTail: keeps relative precision where 1 - CDF cancels") {
+  // P(X >= 2) for n=2000, p=1e-12 is C(n,2) p^2 to leading order, ~2e-18.
+  // 1 - CDF returns 0 or rounding noise here.
+  const double expected = 1999000.0 * 1e-24;
+  REQUIRE_NEAR(binomialTail(2, 2000, 1e-12) / expected, 1.0, 1e-8);
+}
+
+TEST_CASE("indexing/poissonTail: matches closed forms") {
+  REQUIRE_NEAR(poissonTail(1, 2.0), 1 - std::exp(-2.0), 1e-12);
+  REQUIRE_NEAR(poissonTail(2, 1e-9) / 5e-19, 1.0, 1e-8);
 }
 
 // ------------------------------------------------------------------
@@ -178,7 +164,7 @@ struct VectorFixture {
 
 TEST_CASE("geometricBinTest: single-hit vector returns idx 0") {
   VectorFixture f({0.0001});
-  Pair r = geometricBinTest(&f.vec, /*promoterLength=*/100, /*motifLength=*/5);
+  Pair r = geometricBinTest(&f.vec, /*promoterLength=*/100, /*motifLength=*/5, 2, false);
   REQUIRE(r.idx == 0);
   // 1 - binomialCDF(1, 192, 0.0001) ≈ 0.019. Don't pin the exact value
   // (it goes through roundToSignificantDigits) — just sanity range.
@@ -192,7 +178,7 @@ TEST_CASE("geometricBinTest: best-prefix index falls on the cleanest p-value run
   // further. The function tracks the lowest binomP across prefixes,
   // which should land on prefix-1 → idx 0.
   VectorFixture f({0.001, 0.5, 0.5});
-  Pair r = geometricBinTest(&f.vec, 100, 5);
+  Pair r = geometricBinTest(&f.vec, 100, 5, 2, false);
   REQUIRE(r.idx == 0);
 }
 
@@ -201,7 +187,7 @@ TEST_CASE("geometricBinTest: a low p later in the list pulls the best prefix for
   // prefix-2 sees gm=√(0.1×0.0001)=√(1e-5)≈0.00316 (much better).
   // Lowest binomP is at prefix-2 → idx 1.
   VectorFixture f({0.1, 0.0001});
-  Pair r = geometricBinTest(&f.vec, 100, 5);
+  Pair r = geometricBinTest(&f.vec, 100, 5, 2, false);
   REQUIRE(r.idx == 1);
 }
 
@@ -209,7 +195,7 @@ TEST_CASE("geometricBinTest: monotone decreasing p-values pick the last prefix")
   // [0.1, 0.01, 0.001, 0.0001]. Each prefix improves the gm so the
   // last prefix should always win.
   VectorFixture f({0.1, 0.01, 0.001, 0.0001});
-  Pair r = geometricBinTest(&f.vec, 100, 5);
+  Pair r = geometricBinTest(&f.vec, 100, 5, 2, false);
   REQUIRE(r.idx == 3);
 }
 
@@ -217,9 +203,27 @@ TEST_CASE("geometricBinTest: idx in [0, size), score > 0") {
   // Property test: any input where every p ∈ (0, 1) should produce
   // a valid idx and a positive score.
   VectorFixture f({0.05, 0.02, 0.01, 0.5, 0.001, 0.3});
-  Pair r = geometricBinTest(&f.vec, 200, 8);
+  Pair r = geometricBinTest(&f.vec, 200, 8, 2, false);
   REQUIRE(r.idx >= 0);
   REQUIRE(r.idx < f.vec.size);
   REQUIRE(r.score > 0.0);
   REQUIRE(r.score < 1.0);
+}
+
+TEST_CASE("geometricBinTest: extremely significant promoters keep every informative hit") {
+  // Real case (ARF16-like, 1394 bp, width 21): 1 - CDF used to truncate it.
+  VectorFixture f({1.574627317e-13, 2.2796887760e-10, 1.6366966930e-09, 1.8324058730e-09, 2.2978982830e-09});
+  Pair r = geometricBinTest(&f.vec, 1394, 21, 2, false);
+  REQUIRE(r.idx == 4);
+  REQUIRE(r.score > 0.0);
+  REQUIRE(r.score < 1e-28);
+}
+
+TEST_CASE("compareMotifHitsByPVal: a palindromic site resolves to the + strand") {
+  char name[] = "g1";
+  MotifHit plus = makeHitForPVal(0.001), minus = makeHitForPVal(0.001);
+  plus.sequence_name = minus.sequence_name = name;
+  minus.strand = '-';
+  REQUIRE(compareMotifHitsByPVal(&plus, &minus) < 0);
+  REQUIRE(compareMotifHitsByPVal(&minus, &plus) > 0);
 }

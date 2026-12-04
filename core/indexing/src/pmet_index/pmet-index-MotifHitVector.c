@@ -95,7 +95,8 @@ int compareMotifHitsByPVal(const void* a, const void* b) {
     return -1;
   if (ha->pVal > hb->pVal)
     return 1;
-  // Tie-breaker: sort by sequence_name then startPos for cross-platform stability
+  // Total order, so qsort cannot decide anything by platform: sequence name,
+  // start, then + before - (a palindromic site scores the same on both).
   int cmp = strcmp(ha->sequence_name, hb->sequence_name);
   if (cmp != 0)
     return cmp;

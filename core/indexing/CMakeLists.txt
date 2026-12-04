@@ -50,7 +50,9 @@ if(NOT CMAKE_BUILD_TYPE)
   set(CMAKE_BUILD_TYPE Release)
 endif()
 # fimo 源码来自第三方，抑制不影响正确性的警告
-add_compile_options(-Wall -Wextra -O2
+# -ffp-contract=off: arm64 compilers otherwise fuse multiply-adds and move the
+# last bit of p-values, so platforms (and the other engines) would disagree.
+add_compile_options(-Wall -Wextra -O2 -ffp-contract=off
   -Wno-unused-variable
   -Wno-unused-but-set-variable
   -Wno-unused-parameter
