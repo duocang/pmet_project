@@ -28,6 +28,8 @@ Four pipelines and a sweep, all under `scripts/workflows/`. Each lists its optio
                   plot/                 heatmap.png, heatmap_overlap*.png, histogram/
 ```
 
+`intervals.sh` keeps at most a fifth of the intervals per motif: with fewer intervals than `-n`, every motif would match all of them and no pair could be enriched. `run.json` records the number used.
+
 `elements.sh` writes one `pairing/<gene list>/` per list. Command-line runs default to `results/cli/<workflow>/`; the web application writes the same two folders under `results/app/<task id>/`.
 
 The index format is specified in [methods/homotypic-contract.md](methods/homotypic-contract.md), promoter extraction in [methods/promoter-extraction.md](methods/promoter-extraction.md), and the statistics in [methods/pmet.md](methods/pmet.md).

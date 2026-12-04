@@ -10,9 +10,10 @@ Usage: intervals.sh [options]
 
   -s <file>   interval sequences, FASTA [data/demos/intervals/indexing/intervals.fa]
   -m <file>   MEME motif library        [data/demos/intervals/indexing/motif_more.meme]
-  -g <file>   interval list             [data/demos/intervals/indexing/peaks.txt]
+  -g <file>   interval list, "interval" or "cluster<TAB>interval" per line
+                                        [data/demos/intervals/indexing/peaks.txt]
   -k <int>    max hits per interval     [5]
-  -n <int>    intervals kept per motif  [5000]
+  -n <int>    intervals kept per motif, at most a fifth of them all  [5000]
   -f <num>    FIMO p-value threshold    [0.05]
   -c <int>    information content threshold  [4]
   -t <int>    threads                   [4]
@@ -54,37 +55,38 @@ fresh_dir "$index"
 fresh_dir "$out"
 mkdir -p "$index/fimohits"
 
-# FIMO and the binary hit format cannot carry ':' in sequence names: swap it
-# out here and back in the text results.
-work=$(mktemp -d)
-trap 'rm -rf "${work:?}"' EXIT
-awk '/^>/ { n = index($0, " "); id = n ? substr($0, 1, n - 1) : $0
-            gsub(/:/, "__COLON__", id); $0 = id (n ? substr($0, n) : "") }
-     { print }' "$fasta" > "$work/sequences.fa"
 # FIMO motif ids must match IC.txt, which is upper-cased.
-awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$work/motifs.meme"
-sed 's/:/__COLON__/g' "$genes" > "$work/genes.txt"
+motifs=$(mktemp)
+trap 'rm -f "${motifs:?}"' EXIT
+awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$motifs"
 
-python3 scripts/indexing/interval_lengths.py "$work/sequences.fa" "$index/promoter_lengths.txt"
+python3 scripts/indexing/interval_lengths.py "$fasta" "$index/promoter_lengths.txt"
 cut -f1 "$index/promoter_lengths.txt" > "$index/universe.txt"
-fasta-get-markov "$work/sequences.fa" > "$index/genome.bg"
+
+# Keeping every interval for every motif leaves nothing to enrich: the pairing
+# test needs a background without the motif. A fifth is about what -n 5000 is
+# to a plant genome's promoters.
+total=$(($(wc -l < "$index/universe.txt")))
+most=$((total < 5 ? 1 : total / 5))
+if (( topn > most )); then
+    log "-n $topn lowered to $most, a fifth of $total intervals"
+    topn=$most
+fi
+
+fasta-get-markov "$fasta" > "$index/genome.bg"
 python3 scripts/indexing/calculate_ic_from_meme.py "$meme" "$index/IC.txt"
 
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" indexing 1 3 "$label")
 OMP_NUM_THREADS=$threads build/pmet_index \
     --no-qvalue --text --verbosity 1 --thresh "$fimo" --topn "$topn" --topk "$maxk" \
     --bgfile "$index/genome.bg" --oc "$index" \
-    "$work/motifs.meme" "$work/sequences.fa" "$index/promoter_lengths.txt"
+    "$motifs" "$fasta" "$index/promoter_lengths.txt"
 stop_fimo_monitor "$monitor"
 rm -rf "${index:?}/memefiles"
 python3 scripts/indexing/check_homotypic_contract.py "$index" || die "index failed validation"
 
 stage heterotypic 2 3 "Heterotypic pairing"
-run_pairing "$index" "$work/genes.txt" "$out" "$ic" "$threads"
-for f in motif_output.txt genes_used_PMET.txt genes_not_found.txt; do
-    sed 's/__COLON__/:/g' "$out/$f" > "$work/restored"
-    cat "$work/restored" > "$out/$f"
-done
+run_pairing "$index" "$genes" "$out" "$ic" "$threads"
 
 stage heatmaps 3 3 "Generating heatmaps"
 finish_pairing intervals "$index" "$out" \

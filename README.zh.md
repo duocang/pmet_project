@@ -30,7 +30,7 @@ bash scripts/workflows/promoter.sh -g my_clusters.txt       # 默认用 TAIR10 �
 bash scripts/workflows/intervals.sh -s peaks.fa -m motifs.meme -g clusters.txt
 ```
 
-基因列表每行是 `cluster<TAB>gene`。每个脚本用 `-h` 列出全部选项；同一个字母含义一致（`-s` 序列、`-a` 注释、`-m` motif、`-g` 基因、`-c` IC 阈值、`-t` 线程）。
+基因列表每行是 `cluster<TAB>gene`；只写基因名时，整份列表算作一个 cluster。每个脚本用 `-h` 列出全部选项；同一个字母含义一致（`-s` 序列、`-a` 注释、`-m` motif、`-g` 基因、`-c` IC 阈值、`-t` 线程）。
 
 ## 结果
 

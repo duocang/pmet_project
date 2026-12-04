@@ -37,6 +37,10 @@ def main() -> int:
     if not table:
         print(f"error: no FASTA records in {sys.argv[1]}", file=sys.stderr)
         return 1
+    empty = [name for name, size in table.items() if not size]
+    if empty:
+        print(f"error: no sequence for: {', '.join(empty[:5])}", file=sys.stderr)
+        return 1
     with open(sys.argv[2], "w") as out:
         out.writelines(f"{name}\t{size}\n" for name, size in table.items())
     return 0
