@@ -1,7 +1,7 @@
 # PMET. `make help` lists the targets.
 ROOT    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
 BUILD   ?= $(ROOT)/build
-COMPOSE := docker compose -f deploy/docker-compose.yml
+COMPOSE := docker compose -f deploy/compose.yml -f deploy/compose.dev.yml
 CARGO   ?= cargo
 PYTHON  := $(shell [ -x /tmp/pmet_test_venv/bin/python ] && echo /tmp/pmet_test_venv/bin/python || echo python3)
 
@@ -128,7 +128,7 @@ restart-worker: _idle
 restart-nginx:
 	$(COMPOSE) restart nginx
 
-# Production: prebuilt images (deploy/compose.prod.yml), nothing is compiled.
+# Production: prebuilt images (deploy/compose.yml), nothing is compiled.
 deploy:
 	@bash deploy/deploy.sh
 

@@ -1,11 +1,11 @@
-# Production stack: published images only. Server state lives in
-# ../data, ./configure and ../results/app.
+# The stack, from published images (make deploy). make up adds compose.dev.yml.
+# State on the host: ../data, ./configure and ../results/app.
 x-backend: &backend
   image: ghcr.io/duocang/pmet-backend:${PMET_TAG:-latest}
   restart: unless-stopped
   environment: &backend-env
     REDIS_URL: redis://redis:6379/0
-    PMET_WORKERS: '2'
+    PMET_WORKERS: ${PMET_WORKERS:-2}  # tasks at a time
     PMET_RESULT_DIR_REL: results
     PMET_CONFIGURE_DIR: /app/deploy/configure
     PMET_VERSION: ${PMET_TAG:-}  # recorded in run.json
@@ -40,7 +40,7 @@ services:
 
   worker:
     <<: *backend
-    command: celery -A pmet_backend.worker.celery_app worker --loglevel=info --concurrency=2
+    command: celery -A pmet_backend.worker.celery_app worker --loglevel=info
     depends_on:
       redis:
         condition: service_healthy

@@ -13,7 +13,6 @@
 - [results.py](../apps/pmet_backend/api/routes/results.py) 把所有匹配行读进内存再排序，百万行的结果约占 250 MB。改用 `heapq.nsmallest` 可以只保留需要的行。
 - 失败任务的部分结果可能接近 1 GB，下载时没有压缩。先看线上文件的实际大小，再决定是否值得用 gzip。
 - 提交页的预计时间按旧引擎估算，明显偏长：拟南芥启动子示例实际 17 秒，页面写 4–9 分钟。系数在 `deploy/configure/runtime_calibration.json`。
-- worker 并发数在 `deploy/docker-compose.yml` 里固定为 2，没有随机器核数调整。
 
 ## 流程
 

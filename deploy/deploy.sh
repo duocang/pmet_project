@@ -16,7 +16,7 @@ require_idle() {
 # can rewrite it.
 main() {
     cd "$(dirname "$0")/.."
-    local compose=(docker compose -f deploy/compose.prod.yml)
+    local compose=(docker compose -f deploy/compose.yml)
 
     require_idle
 

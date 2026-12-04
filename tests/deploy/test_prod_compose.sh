@@ -2,7 +2,7 @@
 # The production stack must run published images only.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-f=deploy/compose.prod.yml
+f=deploy/compose.yml
 fail() { echo "FAIL: $1"; exit 1; }
 
 [[ -f $f ]] || fail "$f missing"

@@ -5,7 +5,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 # Own project name: `down -v` must never reach the real deploy_redis_data
 # volume, e.g. when `act` (which also sets CI=true) runs this on a dev box.
-compose=(docker compose -p pmet-smoke -f deploy/compose.prod.yml)
+compose=(docker compose -p pmet-smoke -f deploy/compose.yml)
 
 cleanup() {
     local rc=$?

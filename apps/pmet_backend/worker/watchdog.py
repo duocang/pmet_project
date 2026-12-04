@@ -14,7 +14,7 @@ Conversely a deadlocked task that hasn't moved in 15 min IS killed,
 freeing its worker slot.
 
 Runs in its own container so it can fire even when all celery worker
-slots are saturated. See deploy/docker-compose.yml service
+slots are saturated. See deploy/compose.yml service
 `liveness-watchdog`.
 
 Tunables (env, with defaults from config.py):

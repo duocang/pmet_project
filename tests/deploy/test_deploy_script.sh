@@ -31,7 +31,7 @@ called() { grep -q -- "$1" "$CALLS"; }
 
 run || fail "default deploy"
 called 'git pull --ff-only' || fail "checkout not updated"
-called 'compose.prod.yml pull tag=abc123' || fail "images not pulled by HEAD sha"
+called 'compose.yml pull tag=abc123' || fail "images not pulled by HEAD sha"
 called 'up -d --wait --wait-timeout 180 tag=abc123' || fail "stack not started"
 
 run PMET_TAG=old123 || fail "rollback deploy"

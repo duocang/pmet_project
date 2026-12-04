@@ -19,7 +19,7 @@ type PreviewSlot = 'genes' | 'fasta' | 'gff3' | 'meme';
 // subdir under `results/`. Be tolerant of both layouts the backend
 // writes — host-CLI default is `results/app/<id>/upload/...` and the
 // docker container (PMET_RESULT_DIR_REL=results, see
-// deploy/docker-compose.yml) drops the `app/` segment to
+// deploy/compose.yml) drops the `app/` segment to
 // `results/<id>/upload/...`. The `/upload/` segment is the unique
 // discriminator either way; server-side reference data
 // (data/reference/, data/precomputed_indexes/) doesn't go near it.
