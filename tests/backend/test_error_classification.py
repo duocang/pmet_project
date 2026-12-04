@@ -83,13 +83,13 @@ PERMANENT_FIXTURES = {
         "error: genes.txt: no gene cluster",
     # Existing environment-mismatch snippets (regression check)
     "macho_on_linux_worker":
-        "Required PMET binary /app/build/pmet_pairing is a macOS Mach-O "
+        "Required PMET binary /app/build/pmet_pair is a macOS Mach-O "
         "executable and cannot run inside the Linux Docker worker. "
         "Rebuild Linux binaries or run the worker on the host.",
     "exec_format_error":
-        "OSError: [Errno 8] Exec format error: '/app/build/pmet_pairing'",
+        "OSError: [Errno 8] Exec format error: '/app/build/pmet_pair'",
     "missing_binary":
-        "Required PMET binary is missing: /app/build/pmet_pairing",
+        "Required PMET binary is missing: /app/build/pmet_pair",
     "wrong_arch":
         "Required PMET binary /app/build/pmet_index targets Linux/aarch64, "
         "but the worker is running on Linux/x86_64.",
@@ -100,7 +100,7 @@ PERMANENT_FIXTURES = {
 # 60s backoff might actually fix.
 TRANSIENT_FIXTURES = {
     "command_failed_generic":
-        "Command failed: pmet_pairing: unknown error",
+        "Command failed: pmet_pair: unknown error",
     "connection_reset":
         "ConnectionResetError: [Errno 104] Connection reset by peer",
     "disk_io":
@@ -112,11 +112,11 @@ TRANSIENT_FIXTURES = {
         "subprocess returned non-zero exit status -9",
     # Wrapped form from executor.py for an arbitrary subprocess crash
     "command_failed_segfault":
-        "Command failed: pmet_pairing: Segmentation fault (core dumped)",
+        "Command failed: pmet_pair: Segmentation fault (core dumped)",
     # Pairing scripts emit this when shards are missing — could be
     # transient (worker killed mid-shard) so we leave it retryable.
     "no_temp_shards":
-        "ERROR: pmet_pairing produced no temp*.txt shards (see pmet.log)",
+        "ERROR: pmet_pair produced no temp*.txt shards (see pmet.log)",
     # Empty / falsy
     "empty_string":
         "",

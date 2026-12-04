@@ -4,7 +4,7 @@
 
 ## 之后的变化
 
-C 和 C++ 实现已经删除，`core/` 只保留 Rust：`common/`、`indexing/`（`pmet_index`）、`pairing/`（`pmet_pairing`），流水线、后端和 Dockerfile 都改用这两个程序（见 [core/README.md](../../core/README.md)）。下文是删除前的记录，其中的 C/C++ 目录、二进制和构建命令只能在 git 历史里找到。
+C 和 C++ 实现已经删除，`core/` 只保留 Rust：`common/`、`indexing/`（`pmet_index`）、`pairing/`（`pmet_pair`），流水线、后端和 Dockerfile 都改用这两个程序（见 [core/README.md](../../core/README.md)）。下文是删除前的记录，其中的 C/C++ 目录、二进制和构建命令只能在 git 历史里找到。
 
 切换后在 Linux arm64 的后端镜像里复验时发现：`round10` 用平台的 `pow(10, e)`，glibc 在 e=23 和 e=210 上给出的不是最接近的双精度数，使部分二进制 hit 文件里的 p 值末位与 macOS 不同。现已改为取最接近值（与原 golden 一致），规格和参考实现同步修改。修复后后端镜像构建、golden 检查、Rust 单测和 4 个端到端工作流在 Linux arm64 上通过。x86_64 仍未验证。
 
@@ -22,7 +22,7 @@ C 和 C++ 实现已经删除，`core/` 只保留 Rust：`common/`、`indexing/`�
 | 精简版 C indexing（扫描 + 打分，无 vendored FIMO） | `core/indexing_lean` | `build/pmet_index_c` |
 | Rust indexing | `core/indexing_rs` | `build/pmet_index` |
 | 修复并优化的 C++ pairing | `core/pairing` | `build/pairing_parallel` |
-| Rust pairing | `core/pairing_rs` | `build/pmet_pairing` |
+| Rust pairing | `core/pairing_rs` | `build/pmet_pair` |
 | 修复后的融合版 indexing | `core/indexing` | `build/indexing_fimo_fused` |
 | 行为规格 | [indexing-spec](../methods/indexing-spec.md)、[pairing-spec](../methods/pairing-spec.md) | |
 | 参考实现、修正版 C++ 打分器、golden | [tests/oracle](../../tests/oracle/README.md) | |

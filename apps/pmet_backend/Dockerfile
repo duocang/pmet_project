@@ -22,7 +22,7 @@ COPY apps/pmet_backend/requirements.lock .
 RUN pip install --no-cache-dir -r requirements.lock
 
 # PMET binaries, at the path config.PMET_SCRIPTS_DIR/build resolves to.
-COPY --from=engines /src/target/release/pmet_index /src/target/release/pmet_pairing /app/build/
+COPY --from=engines /src/target/release/pmet_index /src/target/release/pmet_pair /app/build/
 
 # Copy application code. data/ is excluded via .dockerignore and mounted
 # at runtime from the host (GB-scale).

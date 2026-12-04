@@ -39,7 +39,7 @@ help:
 
 build: _cargo
 	@$(CARGO) build --release --locked --manifest-path $(ROOT)/core/Cargo.toml --target-dir $(BUILD)/cargo
-	@cp $(BUILD)/cargo/release/pmet_index $(BUILD)/cargo/release/pmet_pairing $(BUILD)/
+	@cp $(BUILD)/cargo/release/pmet_index $(BUILD)/cargo/release/pmet_pair $(BUILD)/
 
 _cargo:
 	@command -v $(CARGO) >/dev/null || { echo "cargo not found: install Rust (https://rustup.rs) and put it on PATH"; exit 1; }
@@ -66,9 +66,9 @@ test-unit:
 # Golden outputs pinned by the independent reference implementations.
 test-oracle: build
 	@$(PYTHON) tests/oracle/check.py $(BUILD)/pmet_index
-	@$(PYTHON) tests/oracle/check_pairing.py $(BUILD)/pmet_pairing
+	@$(PYTHON) tests/oracle/check_pairing.py $(BUILD)/pmet_pair
 	@$(PYTHON) tests/oracle/check_errors.py indexer $(BUILD)/pmet_index
-	@$(PYTHON) tests/oracle/check_errors.py pairing $(BUILD)/pmet_pairing
+	@$(PYTHON) tests/oracle/check_errors.py pairing $(BUILD)/pmet_pair
 
 test-e2e: build
 	@$(PYTHON) tests/e2e/run.py

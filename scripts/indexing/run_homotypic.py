@@ -124,7 +124,7 @@ def main() -> int:
     # ---- 3. Motif scan and homotypic index via pmet_index ----
     # Upper-case MOTIF header lines so motif ids are consistent with the IC
     # helper (which also upper-cases the MOTIF header before extracting the id)
-    # — pmet_pairing joins fimohits ↔ IC ↔ binomial_thresholds by motif id.
+    # — pmet_pair joins fimohits ↔ IC ↔ binomial_thresholds by motif id.
     meme_upper = out / "meme_upper.meme"
     nummotifs = 0
     with args.meme.open() as src, meme_upper.open("w") as dst:

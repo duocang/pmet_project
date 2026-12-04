@@ -219,7 +219,7 @@ def check_fimohits_motifs(
     # Spot-check: gene ids in column 2 of each fimohits file ⊆ universe.
     # Bound the cost: read first 1000 hits per motif. A pipeline regression
     # almost always violates the invariant in the first few rows. Binary
-    # fimohits (.bin) cannot be parsed as text — pmet_pairing validates the
+    # fimohits (.bin) cannot be parsed as text — pmet_pair validates the
     # header magic on load, so we only check non-emptiness here.
     for motif, path in found_files.items():
         if path.stat().st_size == 0:

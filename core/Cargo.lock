@@ -14,7 +14,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "pmet-pairing"
+name = "pmet-pair"
 version = "0.1.0"
 dependencies = [
  "pmet-common",

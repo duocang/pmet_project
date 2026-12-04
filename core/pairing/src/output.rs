@@ -252,7 +252,7 @@ mod tests {
 
     #[test]
     fn uncommitted_file_leaves_nothing() {
-        let dir = std::env::temp_dir().join(format!("pmet-pairing-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("pmet-pair-test-{}", std::process::id()));
         fs::create_dir_all(&dir).unwrap();
         let mut f = PendingFile::create(&dir).unwrap();
         f.write(b"partial").unwrap();

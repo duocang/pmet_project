@@ -6,7 +6,7 @@ use std::path::PathBuf;
 use crate::Result;
 
 pub const USAGE: &str = "\
-Usage: pmet_pairing [options]
+Usage: pmet_pair [options]
   -d DIR   index directory (default .)
   -g FILE  gene list (default input.txt, not relative to -d)
   -i F     IC threshold (default 4)

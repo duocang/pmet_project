@@ -89,6 +89,6 @@ jobs:
         run: make build
       - name: Verify expected binaries exist
         run: |
-          for b in pmet_index pmet_pairing; do
+          for b in pmet_index pmet_pair; do
             test -x "build/$b" || { echo "missing: build/$b" >&2; exit 1; }
           done

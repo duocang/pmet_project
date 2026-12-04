@@ -38,7 +38,7 @@ def split_motifs(lines):
     for start, end in zip(boundaries[:-1], boundaries[1:]):
         header = lines[start]
         # Match the motif files written elsewhere: upper-case the entire MOTIF header
-        # before extracting the id. Downstream pmet_pairing joins fimohits ↔
+        # before extracting the id. Downstream pmet_pair joins fimohits ↔
         # IC.txt ↔ binomial_thresholds by motif id, and the pmet_index
         # path also feeds an uppercased meme — keep IC.txt's id column in the
         # same case so the join still works for mixed-case input MEMEs.
