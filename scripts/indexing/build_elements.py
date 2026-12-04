@@ -15,39 +15,64 @@ Writes promoter.fa, promoter_lengths.txt and universe.txt to --out-dir.
 from __future__ import annotations
 
 import argparse
+import re
 import sys
 from collections import defaultdict
 from pathlib import Path
+from typing import Callable, Iterable, Iterator
 
-MIN_LENGTH = 30  # shorter fragments are dropped
+MIN_LENGTH = 30  # fragments with fewer known bases are dropped
 COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
 
 Interval = tuple[str, int, int, str]  # chromosome, 0-based start, end, strand
 
 
-def read_gff3(path: Path, kinds: set[str]) -> tuple[dict, dict[str, str]]:
-    """{kind: {transcript: [Interval]}} and {transcript: gene}."""
-    found: dict = {kind: defaultdict(list) for kind in kinds}
-    gene_of: dict[str, str] = {}
-    with path.open() as handle:
+def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str, int], Callable[[str], str]]:
+    """{kind: {transcript: {Interval}}}, declared chromosome lengths, and a
+    function naming the gene of a transcript."""
+    id_key += "" if "=" in id_key else "="
+    found: dict = {kind: defaultdict(set) for kind in kinds}
+    parent_of: dict[str, str] = {}
+    names: dict[str, str] = {}
+    declared: dict[str, int] = {}
+    with path.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
+            if line.startswith("##sequence-region"):
+                words = line.split()
+                if len(words) == 4 and words[3].isdigit():
+                    declared[words[1]] = int(words[3])
             cols = line.rstrip("\r\n").split("\t")
             if line.startswith("#") or len(cols) < 9:
                 continue
-            attrs = dict(a.split("=", 1) for a in cols[8].split(";") if "=" in a)
+            fields = [part.strip() for part in cols[8].split(";")]
+            attrs = dict(part.split("=", 1) for part in fields if "=" in part)
             own, parents = attrs.get("ID", ""), attrs.get("Parent", "")
-            if own.startswith("transcript:") and parents.startswith("gene:"):
-                gene_of[own[11:]] = parents[5:]
-            if cols[2] not in kinds:
-                continue
-            names = own if cols[2] == "mRNA" else parents
-            for name in names.split(","):
-                if name.startswith("transcript:"):
-                    found[cols[2]][name[11:]].append((cols[0], int(cols[3]) - 1, int(cols[4]), cols[6]))
-    return found, gene_of
+            if own and parents:
+                parent_of.setdefault(own, parents.split(",")[0])
+            if own and cols[2].endswith("gene"):
+                name = next((part[len(id_key):] for part in fields if part.startswith(id_key)), "")
+                if len(name.split()) == 1:  # later steps split names at spaces
+                    names[own] = name
+            if cols[2] in kinds:
+                start, end = sorted((int(cols[3]), int(cols[4])))
+                for transcript in (own if cols[2] == "mRNA" else parents).split(","):
+                    if transcript:
+                        found[cols[2]][transcript].add((cols[0], start - 1, end, cols[6]))
+
+    def gene_of(transcript: str) -> str:
+        top, seen = transcript, set()
+        while top in parent_of and top not in seen:
+            seen.add(top)
+            top = parent_of[top]
+        if top in names:
+            return names[top]
+        plain = re.sub(r"^(gene|transcript|rna)[:-]", "", top)
+        return plain.split(".")[0] if top == transcript else plain
+
+    return found, declared, gene_of
 
 
-def total(intervals: list[Interval]) -> int:
+def total(intervals: Iterable[Interval]) -> int:
     return sum(end - start for _, start, end, _ in intervals)
 
 
@@ -62,46 +87,59 @@ def union(intervals: list[Interval]) -> list[Interval]:
     return merged
 
 
-def gene_intervals(gff3: Path, element: str, strategy: str, keep_utr: bool) -> dict[str, list[Interval]]:
-    coding_only = element == "mRNA" and strategy == "longest" and not keep_utr
-    found, gene_of = read_gff3(gff3, {element, "CDS"} if coding_only else {element})
+def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, strategy: str,
+                   coding_only: bool) -> dict[str, list[Interval]]:
     isoforms: dict[str, list[str]] = defaultdict(list)
-    for name in found[element]:
-        isoforms[gene_of.get(name, name.split(".")[0])].append(name)
+    for transcript in found[element]:
+        isoforms[gene_of(transcript)].append(transcript)
 
     chosen: dict[str, list[Interval]] = {}
-    for gene, names in isoforms.items():
+    for gene, transcripts in isoforms.items():
         if strategy == "merged":
-            chosen[gene] = union([i for name in names for i in found[element][name]])
+            chosen[gene] = union([i for t in transcripts for i in found[element][t]])
             continue
-        best = min(names, key=lambda name: (-total(found[element][name]), name))
+        best = min(transcripts, key=lambda t: (-total(found[element][t]), t))
         chosen[gene] = sorted(found[element][best])
         if coding_only:
-            cds = found["CDS"].get(best, [])
-            chosen[gene] = [(cds[0][0], min(i[1] for i in cds), max(i[2] for i in cds), cds[0][3])] if cds else []
+            cds = sorted(found["CDS"].get(best, ()))
+            chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])] if cds else []
     return chosen
 
 
-def read_fasta(path: Path) -> dict[str, str]:
-    parts: dict[str, list[str]] = {}
-    with path.open() as handle:
+def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
+    """One sequence at a time, as bytes: some chromosomes are over 800 Mb."""
+    name, sequence = None, bytearray()
+    with path.open("rb") as handle:
         for line in handle:
-            if line.startswith(">"):
-                current = parts.setdefault(line[1:].split()[0], [])
+            if line.startswith(b">"):
+                if name is not None:
+                    yield name, sequence
+                name, sequence = (line[1:].split() or [b""])[0].decode("utf-8", "replace"), bytearray()
             else:
-                current.append(line.strip())
-    return {name: "".join(lines) for name, lines in parts.items()}
+                sequence += line.strip()
+    if name is not None:
+        yield name, sequence
 
 
-def sequence(genome: dict[str, str], intervals: list[Interval]) -> str:
-    pieces = []
-    for chrom, start, end, strand in intervals:
-        piece = genome.get(chrom, "")[start:end]
-        if len(piece) >= MIN_LENGTH:
-            pieces.append(piece.translate(COMPLEMENT)[::-1] if strand == "-" else piece)
-    if intervals and intervals[0][3] == "-":
-        pieces.reverse()
-    return "N".join(pieces)
+def sequences(genome: Path, chosen: dict[str, list[Interval]], declared: dict[str, int]) -> dict[str, str]:
+    """The joined sequence of each gene that has one, by gene name."""
+    wanted = defaultdict(list)
+    for gene, intervals in chosen.items():
+        for position, (chrom, start, end, strand) in enumerate(intervals):
+            wanted[chrom].append((gene, position, start, end, strand))
+
+    pieces: dict[str, dict[int, str]] = defaultdict(dict)
+    for chrom, bases in read_fasta(genome):
+        if declared.get(chrom, 0) > len(bases):
+            sys.exit(f"error: sequence {chrom} has {len(bases)} bases, but {declared[chrom]} in the annotation: "
+                     "use a FASTA and a GFF3 of the same assembly")
+        for gene, position, start, end, strand in wanted.pop(chrom, ()):  # a repeated record is ignored
+            piece = bases[start:end].decode("ascii")
+            if end <= len(bases) and len(piece) - piece.upper().count("N") >= MIN_LENGTH:
+                pieces[gene][position] = piece.translate(COMPLEMENT)[::-1] if strand == "-" else piece
+
+    return {gene: "N".join(pieces[gene][p] for p in sorted(pieces[gene], reverse=chosen[gene][0][3] == "-"))
+            for gene in sorted(pieces)}
 
 
 def main() -> int:
@@ -112,14 +150,17 @@ def main() -> int:
                         choices=("mRNA", "exon", "CDS", "three_prime_UTR", "five_prime_UTR"))
     parser.add_argument("--strategy", choices=("longest", "merged"), default="longest")
     parser.add_argument("--keep-utr", action="store_true")
+    parser.add_argument("--id-key", default="gene_id=", help="gene row attribute holding the gene name")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    chosen = gene_intervals(args.gff3, args.element, args.strategy, args.keep_utr)
-    if not chosen:
-        sys.exit(f"error: no {args.element} rows with 'transcript:' ids in {args.gff3}")
-    genome = read_fasta(args.genome)
-    found = {gene: seq for gene in sorted(chosen) if (seq := sequence(genome, chosen[gene]))}
+    coding_only = args.element == "mRNA" and args.strategy == "longest" and not args.keep_utr
+    kinds = {args.element, "CDS"} if coding_only else {args.element}
+    features, declared, gene_of = read_gff3(args.gff3, kinds, args.id_key)
+    if not features[args.element]:
+        sys.exit(f"error: no {args.element} rows in {args.gff3}")
+    chosen = gene_intervals(features, gene_of, args.element, args.strategy, coding_only)
+    found = sequences(args.genome, chosen, declared)
     if not found:
         sys.exit(f"error: no {args.element} sequence of {MIN_LENGTH} bp or more")
 

@@ -33,14 +33,17 @@ def transcript(gene: str, name: str, strand: str, span, **features) -> list[str]
 
 
 class ElementTests(unittest.TestCase):
-    def build(self, rows: list[str], *options: str) -> dict[str, str]:
+    def run_script(self, rows: list[str], *options: str, genome: str = ""):
         tmp = Path(tempfile.mkdtemp())
         wrapped = "\n".join(GENOME[i:i + 60] for i in range(0, len(GENOME), 60))
-        (tmp / "g.fa").write_text(f">1 a description\n{wrapped}\n")
-        (tmp / "a.gff3").write_text("##gff-version 3\n" + "\n".join(rows) + "\n")
-        done = subprocess.run(
+        (tmp / "g.fa").write_text(genome or f">1 a description\n{wrapped}\n")
+        (tmp / "a.gff3").write_bytes(("##gff-version 3\n" + "\n".join(rows) + "\n").encode("latin-1"))
+        return tmp, subprocess.run(
             [sys.executable, str(REPO / "scripts/indexing/build_elements.py"), "--genome", str(tmp / "g.fa"),
              "--gff3", str(tmp / "a.gff3"), "--out-dir", str(tmp), *options], capture_output=True, text=True)
+
+    def build(self, rows: list[str], *options: str, genome: str = "") -> dict[str, str]:
+        tmp, done = self.run_script(rows, *options, genome=genome)
         self.assertEqual(done.returncode, 0, done.stderr)
         records = (tmp / "promoter.fa").read_text().split(">")[1:]
         found = dict(r.rstrip("\n").split("\n") for r in records)
@@ -87,6 +90,49 @@ class ElementTests(unittest.TestCase):
         rows = transcript("A", "A.1", "+", (1001, 1400)) + transcript("B", "B.1", "+", (1001, 1400))
         rows.append("1\tx\texon\t1001\t1100\t.\t+\t.\tParent=transcript:A.1,transcript:B.1")
         self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1100), "B": dna(1001, 1100)})
+
+    # ---- untidy input ----
+
+    EXON = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1400)])
+
+    def test_swapped_ends(self):
+        rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
+        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1400)})
+
+    def test_repeated_row_counts_once(self):
+        self.assertEqual(self.build(self.EXON + self.EXON[1:], "--element", "exon"), {"A": dna(1001, 1400)})
+
+    def test_text_that_is_not_utf8(self):
+        rows = self.EXON + ["1\tx\tregion\t1\t9\t.\t+\t.\tNote=caf\xe9"]
+        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1400)})
+
+    def test_first_of_two_fasta_records_with_one_name_is_used(self):
+        genome = f">1\n{GENOME}\n>1\n{GENOME[::-1]}\n"
+        self.assertEqual(self.build(self.EXON, "--element", "exon", genome=genome), {"A": dna(1001, 1400)})
+        short_first = f">1\n{GENOME[:1200]}\n>1\n{GENOME}\n"
+        self.assertNotEqual(self.run_script(self.EXON, "--element", "exon", genome=short_first)[1].returncode, 0)
+
+    def test_annotation_of_a_longer_assembly_is_an_error(self):
+        _, done = self.run_script(["##sequence-region 1 1 99999"] + self.EXON, "--element", "exon")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("same assembly", done.stderr)
+
+    def test_assembly_gaps_are_not_sequence(self):
+        rows = self.EXON + transcript("B", "B.1", "+", (3001, 3100), exon=[(3001, 3100)])
+        genome = f">1\n{GENOME[:1000]}{'N' * 400}{GENOME[1400:]}\n"
+        self.assertEqual(self.build(rows, "--element", "exon", genome=genome), {"B": dna(3001, 3100)})
+
+    def test_gene_names_in_other_annotation_styles(self):
+        def rows(gene, rna, attrs):
+            return [f"1\tx\tgene\t1001\t1400\t.\t+\t.\tID={gene};{attrs}",
+                    f"1\tx\tmRNA\t1001\t1400\t.\t+\t.\tID={rna};Parent={gene}",
+                    f"1\tx\texon\t1001\t1400\t.\t+\t.\tID=e1;Parent={rna}"]
+        for style, options in ((rows("gene-A", "rna-A.1", "gbkey=Gene"), ()),
+                               (rows("A.v1", "A.1.v1", "Name=A"), ("--id-key", "Name=")),
+                               (rows("gene:x", "transcript:x.1", "gene_id=A"), ())):
+            for element in ("exon", "mRNA"):
+                extra = ("--keep-utr",) if element == "mRNA" else ()
+                self.assertEqual(self.build(style, "--element", element, *extra, *options), {"A": dna(1001, 1400)})
 
 
 if __name__ == "__main__":

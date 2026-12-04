@@ -17,6 +17,7 @@ Usage: elements.sh [options]
   -U          longest + mRNA only: keep the UTRs (default: first to last CDS base)
   -s <file>   genome FASTA              [data/reference/TAIR10.fasta]
   -a <file>   GFF3 annotation           [data/reference/TAIR10.gff3]
+  -i <key>    GFF3 gene id attribute    [gene_id=]
   -m <file>   MEME motif library        [data/motifs/Franco-Zorrilla_et_al_2014.meme]
   -g <file>   gene list; repeatable     [every data/genes/*.txt]
   -k <int>    max hits per sequence     [5]
@@ -34,12 +35,12 @@ element=mRNA strategy=longest mrnaFull=No
 genome=data/reference/TAIR10.fasta
 anno=data/reference/TAIR10.gff3
 meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
-gene_lists=() maxk=5 topn=5000 fimo=0.05 ic=4 threads=4 root= keep=
+gff_key=gene_id= gene_lists=() maxk=5 topn=5000 fimo=0.05 ic=4 threads=4 root= keep=
 
-while getopts ':e:S:Us:a:m:g:k:n:f:c:t:o:Kh' opt; do
+while getopts ':e:S:Us:a:i:m:g:k:n:f:c:t:o:Kh' opt; do
     case $opt in
         e) element=$OPTARG ;; S) strategy=$OPTARG ;; U) mrnaFull=Yes ;;
-        s) genome=$OPTARG ;; a) anno=$OPTARG ;; m) meme=$OPTARG ;; g) gene_lists+=("$OPTARG") ;;
+        s) genome=$OPTARG ;; a) anno=$OPTARG ;; i) gff_key=$OPTARG ;; m) meme=$OPTARG ;; g) gene_lists+=("$OPTARG") ;;
         k) maxk=$OPTARG ;; n) topn=$OPTARG ;; f) fimo=$OPTARG ;; c) ic=$OPTARG ;;
         t) threads=$OPTARG ;; o) root=$OPTARG ;; K) keep=1 ;;
         h) usage; exit 0 ;;
@@ -81,7 +82,7 @@ universefile=$index/universe.txt
 stage homotypic 1 2 "Homotypic indexing ($strategy $element)"
 
 # One sequence per gene: see the script for how isoforms and fragments combine.
-build_options=(--element "$element" --strategy "$strategy")
+build_options=(--element "$element" --strategy "$strategy" --id-key "$gff_key")
 [[ $mrnaFull == No ]] || build_options+=(--keep-utr)
 python3 scripts/indexing/build_elements.py --genome "$genome" --gff3 "$gff" --out-dir "$index" "${build_options[@]}"
 
