@@ -84,8 +84,8 @@ function GlobeIcon() {
 export default function ContributorsPage() {
   const { t, locale } = useTranslation();
   return (
-    <div className="max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold mb-2">{t('contributors.title')}</h1>
+    <div className="max-w-5xl">
+      <h1 className="page-title mb-2">{t('contributors.title')}</h1>
       <p className="mb-6 text-slate-600">{t('contributors.intro')}</p>
 
       <div className="grid md:grid-cols-2 gap-4">

@@ -183,7 +183,7 @@ export default function GeneClusterFilter({ file, onSelectionChange }: Props) {
                   className={`rounded-full border px-2.5 py-1 text-xs font-medium transition-opacity ${
                     on
                       ? 'border-transparent text-slate-800 hover:opacity-90'
-                      : 'border-slate-200 bg-slate-100 text-slate-400 line-through hover:bg-slate-200'
+                      : 'border-slate-200 bg-slate-100 text-slate-500 line-through hover:bg-slate-200'
                   }`}
                   style={on ? { backgroundColor: `${color}33` } : undefined}
                   title={c.name}

@@ -1,91 +1,90 @@
 'use client';
 
-import { useTranslation } from '@/lib/i18n';
+import Link from 'next/link';
+import { GITHUB_URL } from '@/components/SiteFooter';
 import ZoomableImage from '@/components/ZoomableImage';
+import { useTranslation } from '@/lib/i18n';
+import type { TranslationKey } from '@/lib/translations';
+
+const FIGURE = 'w-full rounded-lg border border-hairline bg-white';
+const LINK = 'text-primary-700 hover:underline';
+
+// How PMET works: text, bullets and figure of each part.
+const PARTS = [
+  { id: 'what', bullets: 4, figure: 'pmet-promoter-pair-enrichment' },
+  { id: 'workflow', bullets: 2, figure: 'algorithm-two-stages' },
+  { id: 'modes', bullets: 4, figure: 'workflow-overview' },
+];
 
 export default function AboutPage() {
   const { t, locale } = useTranslation();
-  const langSuffix = locale === 'zh' ? 'cn' : 'en';
+  const lang = locale === 'zh' ? 'cn' : 'en';
   return (
-    <div className="max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">{t('about.title')}</h1>
-
-      <div className="card mb-6">
-        <h2 className="text-lg font-semibold mb-4">{t('about.what.heading')}</h2>
-        <p className="text-slate-600 mb-4">{t('about.what.intro')}</p>
-        <ul className="list-disc list-inside text-slate-600 space-y-2">
-          <li>{t('about.what.bullet1')}</li>
-          <li>{t('about.what.bullet2')}</li>
-          <li>{t('about.what.bullet3')}</li>
-          <li>{t('about.what.bullet4')}</li>
-        </ul>
-      </div>
-
-      <div className="card mb-6">
-        <h2 className="text-lg font-semibold mb-4">{t('about.modes.heading')}</h2>
-
-        <div className="space-y-4">
-          <div>
-            <h3 className="font-medium text-slate-900">{t('about.modes.pre.title')}</h3>
-            <p className="text-slate-600 text-sm">{t('about.modes.pre.desc')}</p>
-          </div>
-
-          <div>
-            <h3 className="font-medium text-slate-900">{t('about.modes.full.title')}</h3>
-            <p className="text-slate-600 text-sm">{t('about.modes.full.desc')}</p>
-          </div>
-
-          <div>
-            <h3 className="font-medium text-slate-900">{t('about.modes.intervals.title')}</h3>
-            <p className="text-slate-600 text-sm">{t('about.modes.intervals.desc')}</p>
-          </div>
-
-          <div className="pt-4 border-t border-slate-200">
-            <h3 className="font-medium text-slate-900">{t('about.modes.elements.title')}</h3>
-            <p className="text-slate-600 text-sm mb-4">{t('about.modes.elements.desc')}</p>
-            <ZoomableImage
-              src={`/figures/gff3-element-options-${langSuffix}.svg`}
-              alt={t('about.modes.elements.figure_alt')}
-              className="w-full rounded-lg border border-slate-200 bg-white"
-            />
-            <p className="mt-3 text-center text-xs text-slate-500">{t('about.modes.elements.figure_caption')}</p>
-          </div>
+    <div className="space-y-14">
+      <header className="flex flex-wrap items-start justify-between gap-8">
+        <div className="max-w-3xl">
+          <h1 className="page-title">{t('about.title')}</h1>
+          <p className="mt-4 leading-relaxed text-slate-600">{t('about.what.intro')}</p>
         </div>
-      </div>
+        <img src="/figures/logo_small.png" alt="PMET" className="h-28 w-auto rounded-lg" />
+      </header>
 
-      <div className="card mb-6">
-        <h2 className="text-lg font-semibold mb-4">{t('about.cite.heading')}</h2>
-        <p className="text-slate-600">{t('about.cite.intro')}</p>
-        <blockquote className="border-l-4 border-primary-500 pl-4 mt-4 text-slate-600 italic">
-          {t('about.cite.quote')}
-        </blockquote>
-      </div>
+      {PARTS.map(({ id, bullets, figure }) => (
+        <section key={id} className="grid gap-8 border-t border-hairline pt-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h2 className="text-xl font-bold">{t(`home.learn.${id}.title` as TranslationKey)}</h2>
+            <p className="mt-3 text-sm leading-relaxed text-slate-600">{t(`home.learn.${id}.intro` as TranslationKey)}</p>
+            <ul className="mt-4 list-disc space-y-2 pl-5 text-sm leading-relaxed text-slate-600 marker:text-primary-700">
+              {Array.from({ length: bullets }, (_, i) => (
+                <li key={i}>{t(`home.learn.${id}.bullet${i + 1}` as TranslationKey)}</li>
+              ))}
+            </ul>
+          </div>
+          <figure className="lg:col-span-8">
+            <ZoomableImage src={`/figures/${figure}-${lang}.svg`} alt={t(`home.learn.${id}.alt` as TranslationKey)} className={FIGURE} />
+            <figcaption className="mt-3 text-xs text-slate-600">{t(`home.learn.${id}.caption` as TranslationKey)}</figcaption>
+          </figure>
+        </section>
+      ))}
 
-      <div className="card">
-        <h2 className="text-lg font-semibold mb-4">{t('about.resources.heading')}</h2>
-        <ul className="space-y-2">
-          <li>
-            <a
-              href="https://github.com/duocang/PMET_project"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary-700 hover:underline"
-            >
-              {t('about.resources.github')}
-            </a>
-          </li>
-          <li>
-            <a
-              href="http://pmet.online"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="text-primary-700 hover:underline"
-            >
-              {t('about.resources.online')}
-            </a>
-          </li>
-        </ul>
-      </div>
+      <section className="border-t border-hairline pt-8">
+        <h2 className="text-xl font-bold">{t('about.modes.heading')}</h2>
+        <div className="mt-5 grid gap-5 md:grid-cols-3">
+          {['pre', 'full', 'intervals'].map((id, i) => (
+            <div key={id} className="card">
+              <p className="mono mb-2 text-xs text-primary-700">0{i + 1}</p>
+              <h3 className="font-semibold">{t(`about.modes.${id}.title` as TranslationKey)}</h3>
+              <p className="mt-2 text-sm leading-relaxed text-slate-600">{t(`about.modes.${id}.desc` as TranslationKey)}</p>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8 grid gap-8 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <h3 className="font-semibold">{t('about.modes.elements.title')}</h3>
+            <p className="mt-2 text-sm leading-relaxed text-slate-600">{t('about.modes.elements.desc')}</p>
+          </div>
+          <figure className="lg:col-span-8">
+            <ZoomableImage src={`/figures/gff3-element-options-${lang}.svg`} alt={t('about.modes.elements.figure_alt')} className={FIGURE} />
+            <figcaption className="mt-3 text-xs text-slate-600">{t('about.modes.elements.figure_caption')}</figcaption>
+          </figure>
+        </div>
+      </section>
+
+      <section className="grid gap-5 border-t border-hairline pt-8 md:grid-cols-2">
+        <div className="card">
+          <h2 className="text-lg font-bold">{t('about.cite.heading')}</h2>
+          <p className="mt-2 text-sm text-slate-600">{t('about.cite.intro')}</p>
+          <blockquote className="mono mt-4 rounded bg-slate-100 p-4 text-xs leading-relaxed">{t('about.cite.quote')}</blockquote>
+        </div>
+        <div className="card">
+          <h2 className="text-lg font-bold">{t('about.resources.heading')}</h2>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li><a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={LINK}>{t('about.resources.github')}</a></li>
+            <li><a href="http://pmet.online" target="_blank" rel="noopener noreferrer" className={LINK}>{t('about.resources.online')}</a></li>
+            <li><Link href="/contributors" className={LINK}>{t('nav.contributors')} →</Link></li>
+          </ul>
+        </div>
+      </section>
     </div>
   );
 }

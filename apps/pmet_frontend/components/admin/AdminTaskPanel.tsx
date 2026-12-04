@@ -98,7 +98,7 @@ export function AdminTaskPanel({ taskId, initialNote }: Props) {
           <button
             onClick={saveNote}
             disabled={noteSaving}
-            className="rounded-md border border-slate-300 bg-white px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            className="rounded-md border border-slate-300 bg-surface px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
             {noteSaving ? t('admin.task.note.saving') : t('admin.task.note.save')}
           </button>
@@ -114,7 +114,7 @@ export function AdminTaskPanel({ taskId, initialNote }: Props) {
         <button
           onClick={rerun}
           disabled={rerunBusy}
-          className="rounded-md border border-amber-400 bg-white px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+          className="rounded-md border border-amber-400 bg-surface px-3 py-1.5 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
         >
           {rerunBusy ? t('admin.task.rerun.busy') : t('admin.task.rerun.button')}
         </button>
@@ -130,7 +130,7 @@ export function AdminTaskPanel({ taskId, initialNote }: Props) {
           <button
             onClick={loadDebug}
             disabled={debugLoading}
-            className="rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+            className="rounded-md border border-slate-300 bg-surface px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
           >
             {debugLoading ? t('admin.task.debug.loading') : (debug ? t('admin.task.debug.refresh') : t('admin.task.debug.load'))}
           </button>
@@ -146,7 +146,7 @@ export function AdminTaskPanel({ taskId, initialNote }: Props) {
             <div>
               <div className="text-xs font-medium text-slate-600">{t('admin.task.debug.stderr')}</div>
               {debug.stderr_tail && debug.stderr_tail.length > 0 ? (
-                <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-slate-900 px-3 py-2 font-mono text-xs text-emerald-300">
+                <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-[#0c1a1a] px-3 py-2 font-mono text-xs text-[#7fb069]">
                   {debug.stderr_tail.join('\n')}
                 </pre>
               ) : (

@@ -42,7 +42,7 @@ export function HealthPanel() {
         <button
           onClick={run}
           disabled={running}
-          className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
+          className="rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
         >
           {running ? t('admin.health.running') : t('admin.health.run')}
         </button>

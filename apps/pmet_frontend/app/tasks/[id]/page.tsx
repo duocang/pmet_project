@@ -85,7 +85,7 @@ export default function TaskDetailPage({ params }: PageProps) {
 
   if (loading) {
     return (
-      <div className="max-w-5xl mx-auto text-center py-12 text-slate-500">
+      <div className="max-w-5xl text-center py-12 text-slate-500">
         {t('task.loading')}
       </div>
     );
@@ -93,7 +93,7 @@ export default function TaskDetailPage({ params }: PageProps) {
 
   if (!task) {
     return (
-      <div className="max-w-5xl mx-auto text-center py-12">
+      <div className="max-w-5xl text-center py-12">
         <p className="text-slate-500">{t('task.not_found')}</p>
         <Link href="/tasks" className="text-primary-700 hover:underline mt-4 inline-block">
           {t('task.back')}
@@ -110,7 +110,7 @@ export default function TaskDetailPage({ params }: PageProps) {
   const hasMotifOutput = task.status === 'completed' || !!task.partial_result_link;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-6">
+    <div className="max-w-5xl space-y-6">
       <Link href="/tasks" className="text-sm text-slate-500 hover:text-slate-700">
         {t('task.back')}
       </Link>
@@ -222,11 +222,11 @@ export default function TaskDetailPage({ params }: PageProps) {
               <span className="text-slate-700">
                 {summarizeError(task.error_message)}
               </span>
-              <span className="ml-2 text-slate-400">
+              <span className="ml-2 text-slate-500">
                 · {t('task.error.show_details')}
               </span>
             </summary>
-            <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-white p-2 font-mono text-xs leading-snug text-slate-600">
+            <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-2 font-mono text-xs leading-snug text-slate-600">
               {task.error_message}
             </pre>
           </details>
@@ -445,14 +445,14 @@ function FileRow({
             type="button"
             onClick={() => onPreview!(slot!)}
             title={previewLabel}
-            className="break-all font-mono text-sm font-medium text-teal-700 hover:text-teal-800 hover:underline"
+            className="break-all font-mono text-sm font-medium text-primary-700 hover:text-primary-800 hover:underline"
           >
             {basename}
           </button>
         ) : (
           <span className="break-all font-mono text-sm text-slate-900">{basename}</span>
         )}
-        <div className="break-all text-xs text-slate-400">{path}</div>
+        <div className="break-all text-xs text-slate-500">{path}</div>
       </dd>
     </div>
   );

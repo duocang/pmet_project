@@ -3,7 +3,9 @@
 import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { adminApi, errorDetail, taskApi } from '@/lib/api';
 import { TaskMode, TaskResponse, TaskStatus } from '@/lib/types';
-import TaskCard from '@/components/TaskCard';
+import StartView from '@/components/StartView';
+import TaskRow from '@/components/TaskRow';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n';
 import { useAdminStore } from '@/lib/adminStore';
@@ -23,7 +25,7 @@ const STORAGE_KEY = 'pmet:tasks:lastQuery';
 
 export default function TasksPage() {
   return (
-    <Suspense fallback={<div className="max-w-5xl mx-auto py-12 text-slate-500">Loading…</div>}>
+    <Suspense fallback={<div className="py-12 text-slate-600">Loading…</div>}>
       <TasksPageInner />
     </Suspense>
   );
@@ -41,8 +43,9 @@ function TasksPageInner() {
   const isAdmin = useAdminStore((s) => s.isAdmin);
   const adminChecked = useAdminStore((s) => s.checked);
 
-  // Admin-only filters
   const [statusFilter, setStatusFilter] = useState<TaskStatus | 'all'>('all');
+
+  // Admin-only filters
   const [modeFilter, setModeFilter] = useState<TaskMode | 'all'>('all');
   const [dateFrom, setDateFrom] = useState<string>('');
   const [dateTo, setDateTo] = useState<string>('');
@@ -119,29 +122,24 @@ function TasksPageInner() {
     else router.push(q ? `/tasks?q=${encodeURIComponent(q)}` : '/tasks');
   };
 
-  // Client-side filter pass for the admin-only knobs (status / mode / date).
-  // We do these client-side so the backend stays simple; with limit=200 the
-  // payload is tiny and the user never sees more than a screenful at a time.
-  const filteredTasks = useMemo(() => {
-    // The controls are hidden from non-admins, so their values must not apply.
+  // Mode and date are admin-only controls, so their values must not apply to
+  // others. All filtering is client-side: the list holds 200 tasks at most.
+  const matching = useMemo(() => {
     if (!isAdmin) return tasks;
     return tasks.filter((task) => {
-      if (statusFilter !== 'all' && task.status !== statusFilter) return false;
       if (modeFilter !== 'all' && task.mode !== modeFilter) return false;
       const created = new Date(task.created_at).getTime();
-      if (dateFrom) {
-        const from = new Date(dateFrom).getTime();
-        if (Number.isFinite(from) && created < from) return false;
-      }
-      if (dateTo) {
-        // dateTo input is YYYY-MM-DD — extend to end of day so the upper
-        // bound is inclusive of any task created on that date.
-        const to = new Date(dateTo + 'T23:59:59').getTime();
-        if (Number.isFinite(to) && created > to) return false;
-      }
-      return true;
+      // Both days are included.
+      if (dateFrom && created < new Date(dateFrom).getTime()) return false;
+      return !(dateTo && created > new Date(`${dateTo}T23:59:59`).getTime());
     });
-  }, [tasks, isAdmin, statusFilter, modeFilter, dateFrom, dateTo]);
+  }, [tasks, isAdmin, modeFilter, dateFrom, dateTo]);
+
+  // One tab per status that occurs. A tab whose last task changed status stays while it is open.
+  const tabs = (['all', 'pending', 'running', 'completed', 'failed', 'cancelled'] as const)
+    .map((id) => ({ id, count: id === 'all' ? matching.length : matching.filter((task) => task.status === id).length }))
+    .filter(({ id, count }) => id === 'all' || count > 0 || id === statusFilter);
+  const filteredTasks = statusFilter === 'all' ? matching : matching.filter((task) => task.status === statusFilter);
 
   const handleCancel = async (taskId: string) => {
     const reason = window.prompt(t('admin.cancel.prompt')) ?? undefined;
@@ -161,154 +159,133 @@ function TasksPageInner() {
   const showEmpty =
     !isAdmin && !urlQuery; // non-admin with no query → please-search prompt
 
-  return (
-    <div className="max-w-5xl mx-auto">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold">
-          {isAdmin ? t('tasks.title.admin') : t('tasks.title')}
-        </h1>
-        <div className="flex items-center gap-3">
-          <button onClick={() => router.push('/submit')} className="btn-primary">
-            {t('tasks.new')}
-          </button>
-        </div>
-      </div>
+  const search = (
+    <>
+      <form
+        className="flex gap-3"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleSearch();
+        }}
+      >
+        <input
+          type="text"
+          className="input-field flex-1"
+          placeholder={t('tasks.search.placeholder')}
+          aria-label={t('tasks.search.button')}
+          value={searchInput}
+          onChange={(e) => setSearchInput(e.target.value)}
+        />
+        <button type="submit" className="btn-primary" disabled={!isAdmin && !searchInput.trim()}>
+          {t('tasks.search.button')}
+        </button>
+      </form>
+      {/* The list belongs to ?q=, not to what is being typed. */}
+      {urlQuery && searchInput.trim() !== urlQuery && <p className="mt-2 text-xs text-amber-700">{t('tasks.search.stale_hint')}</p>}
+    </>
+  );
 
-      <div className="card mb-6 space-y-4">
+  if (showEmpty) {
+    return (
+      <StartView title={t('tasks.title')} intro={t('tasks.search.label')}>
+        <div className="card py-10 text-left sm:px-10">{search}</div>
+        <p className="mt-6 text-sm">
+          <Link href="/submit" className="text-primary-700 hover:underline">{t('tasks.new')} →</Link>
+        </p>
+      </StartView>
+    );
+  }
+
+  return (
+    <div>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-6">
         <div>
-          <label className="block text-sm text-slate-600 mb-2">
-            {t(isAdmin ? 'tasks.search.label.admin' : 'tasks.search.label')}
+          <h1 className="page-title">{isAdmin ? t('tasks.title.admin') : t('tasks.title')}</h1>
+          <p className="mt-2 text-slate-600">{t(isAdmin ? 'tasks.search.label.admin' : 'tasks.search.label')}</p>
+        </div>
+        <button onClick={() => router.push('/submit')} className="btn-secondary">{t('tasks.new')}</button>
+      </header>
+
+      <div className="max-w-2xl">{search}</div>
+
+      {isAdmin && (
+        <div className="mt-5 grid max-w-2xl gap-3 sm:grid-cols-3">
+          <label className="text-xs text-slate-600">
+            {t('tasks.filter.mode')}
+            <select value={modeFilter} onChange={(e) => setModeFilter(e.target.value as TaskMode | 'all')} className="select-field mt-1">
+              <option value="all">{t('tasks.filter.all')}</option>
+              <option value="promoters_pre">{t('mode.promoters_pre')}</option>
+              <option value="promoters">{t('mode.promoters')}</option>
+              <option value="intervals">{t('mode.intervals')}</option>
+            </select>
           </label>
-          <div className="flex gap-4">
-            <input
-              type="text"
-              className="input-field flex-1"
-              placeholder={t('tasks.search.placeholder')}
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              onKeyDown={(e) => e.key === 'Enter' && handleSearch()}
-            />
+          <label className="text-xs text-slate-600">
+            {t('tasks.filter.from')}
+            <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className="input-field mt-1" />
+          </label>
+          <label className="text-xs text-slate-600">
+            {t('tasks.filter.to')}
+            <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className="input-field mt-1" />
+          </label>
+        </div>
+      )}
+
+      {tasks.length > 0 && (
+        <div className="mt-8 flex flex-wrap items-center gap-x-6 border-b border-hairline text-sm">
+          {tabs.map(({ id, count }) => (
             <button
-              onClick={handleSearch}
-              className="btn-primary disabled:opacity-40 disabled:cursor-not-allowed"
-              disabled={!isAdmin && !searchInput.trim()}
+              key={id}
+              type="button"
+              aria-pressed={statusFilter === id}
+              onClick={() => setStatusFilter(id)}
+              className={`-mb-px border-b-2 py-3 ${
+                statusFilter === id ? 'border-primary-700 font-medium text-primary-700' : 'border-transparent text-slate-600 hover:text-slate-900'
+              }`}
             >
-              {t('tasks.search.button')}
+              {t(id === 'all' ? 'tasks.filter.all' : `tasks.status.${id}`)} <span className="mono text-xs">({count})</span>
             </button>
-          </div>
-          {/* Stale-input hint: results below correspond to ?q=, but the
-              user has edited the box without re-submitting. Surface that
-              gap so the list isn't silently misaligned with the search
-              text. Cheap visual cue, no new behavior. */}
-          {searchInput.trim() !== urlQuery && (
-            <p className="mt-1 text-xs text-amber-700">
-              {t('tasks.search.stale_hint')}
+          ))}
+          {urlQuery && (
+            <p className="ml-auto py-2 text-xs text-slate-600">
+              {t('tasks.results_for')} <span className="mono text-slate-900">{urlQuery}</span>
             </p>
           )}
         </div>
-
-        {isAdmin && (
-          <div className="grid gap-3 border-t border-slate-200 pt-4 md:grid-cols-4">
-            <div>
-              <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-slate-500">
-                {t('tasks.filter.status')}
-              </label>
-              <select
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as TaskStatus | 'all')}
-                className="input-field"
-              >
-                <option value="all">{t('tasks.filter.all')}</option>
-                <option value="pending">{t('tasks.status.pending')}</option>
-                <option value="running">{t('tasks.status.running')}</option>
-                <option value="completed">{t('tasks.status.completed')}</option>
-                <option value="failed">{t('tasks.status.failed')}</option>
-                <option value="cancelled">{t('tasks.status.cancelled')}</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-slate-500">
-                {t('tasks.filter.mode')}
-              </label>
-              <select
-                value={modeFilter}
-                onChange={(e) => setModeFilter(e.target.value as TaskMode | 'all')}
-                className="input-field"
-              >
-                <option value="all">{t('tasks.filter.all')}</option>
-                <option value="promoters_pre">{t('mode.promoters_pre')}</option>
-                <option value="promoters">{t('mode.promoters')}</option>
-                <option value="intervals">{t('mode.intervals')}</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-slate-500">
-                {t('tasks.filter.from')}
-              </label>
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-                className="input-field"
-              />
-            </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium uppercase tracking-wider text-slate-500">
-                {t('tasks.filter.to')}
-              </label>
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-                className="input-field"
-              />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* What query the list below actually represents. Search is
-          submit-only, so we surface the "active query" explicitly to
-          stop the input box and the rendered list from silently
-          drifting apart in the user's mental model. */}
-      {urlQuery && !showEmpty && (
-        <p className="mb-3 text-xs text-slate-500">
-          {t('tasks.results_for')} <span className="font-mono text-slate-700">{urlQuery}</span>
-        </p>
       )}
 
-      {showEmpty ? (
-        <div className="text-center py-12 text-slate-500">{t('tasks.empty.no_query')}</div>
-      ) : loading ? (
-        <div className="text-center py-12 text-slate-500">{t('tasks.empty.loading')}</div>
-      ) : filteredTasks.length === 0 ? (
-        <div className="text-center py-12 text-slate-500">
-          {urlQuery ? (
-            <>
-              {t('tasks.empty.none_prefix')} <span className="font-mono">{urlQuery}</span>.
-            </>
-          ) : (
-            t('tasks.empty.admin_no_match')
-          )}
-        </div>
+      {loading || filteredTasks.length === 0 ? (
+        <p className="py-16 text-center text-slate-600">
+          {loading
+            ? t('tasks.empty.loading')
+            : urlQuery && tasks.length === 0
+              ? `${t('tasks.empty.none_prefix')} ${urlQuery}`
+              : t('tasks.empty.admin_no_match')}
+        </p>
       ) : (
-        <div className="space-y-4">
-          {filteredTasks.map((task) => (
-            <div key={task.task_id} className="relative">
-              <TaskCard task={task} onSelect={() => router.push(`/tasks/${task.task_id}`)} />
-              {isAdmin && (task.status === 'pending' || task.status === 'running') && (
-                <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    handleCancel(task.task_id);
-                  }}
-                  className="absolute right-4 top-4 rounded-md border border-red-200 bg-white px-3 py-1.5 text-xs font-medium text-red-700 hover:bg-red-50"
-                >
-                  {t('admin.cancel.button')}
-                </button>
-              )}
-            </div>
-          ))}
+        <div className="mt-5 overflow-x-auto rounded-lg border border-hairline bg-surface">
+          <table className="data-table">
+            <thead>
+              <tr>
+                <th>{t('tasks.col.id')}</th>
+                <th>{t('submit.upload.label.gene_list')}</th>
+                <th>{t('tasks.filter.mode')}</th>
+                <th>{t('tasks.col.reference')}</th>
+                <th>{t('tasks.col.created')}</th>
+                <th>{t('tasks.filter.status')}</th>
+                <th><span className="sr-only">{t('tasks.col.actions')}</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredTasks.map((task) => (
+                <TaskRow
+                  key={task.task_id}
+                  task={task}
+                  showEmail={isAdmin}
+                  onCancel={isAdmin ? () => handleCancel(task.task_id) : undefined}
+                />
+              ))}
+            </tbody>
+          </table>
         </div>
       )}
     </div>

@@ -52,14 +52,14 @@ export function DangerZone({ onLogout }: { onLogout: () => void }) {
       <button
         onClick={rotate}
         disabled={busy}
-        className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
+        className="rounded-md border border-red-300 bg-surface px-3 py-1.5 text-sm font-medium text-red-700 hover:bg-red-100 disabled:opacity-50"
       >
         {busy ? t('admin.danger.rotate.busy') : t('admin.danger.rotate.button')}
       </button>
       {err && <div className="mt-3 text-sm text-red-700">{err}</div>}
 
       {newToken && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-sm p-4">
           <div className="card max-w-lg space-y-4">
             <h4 className="text-base font-semibold text-slate-900">
               {t('admin.danger.rotate.modal.title')}
@@ -73,7 +73,7 @@ export function DangerZone({ onLogout }: { onLogout: () => void }) {
             <div className="flex items-center gap-3">
               <button
                 onClick={() => navigator.clipboard.writeText(newToken)}
-                className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+                className="rounded-md border border-slate-300 bg-surface px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
               >
                 {t('admin.danger.rotate.modal.copy')}
               </button>

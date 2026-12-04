@@ -480,9 +480,35 @@ function SubmitPageContent() {
 
   const submissionsPaused = useAdminStore((s) => s.submissionsPaused);
 
+  // What the summary lists: the references of this mode, then the gene list.
+  const summary: [string, string | undefined][] = [
+    [t('submit.mode.heading'), modeLabels[mode]],
+    ...(mode === 'promoters_pre'
+      ? ([
+          [t('submit.db.species'), humanize(selectedSpecies)],
+          [t('submit.db.motif'), selectedEntry && humanize(selectedEntry.motif_db)],
+        ] as [string, string | undefined][])
+      : ([
+          [t(mode === 'intervals' ? 'submit.upload.label.intervals_fa' : 'submit.upload.label.genome'), files.fasta?.name],
+          ...(mode === 'promoters' ? [[t('submit.upload.label.annotation'), files.gff3?.name]] : []),
+          [t('submit.upload.label.motif'), files.meme?.name],
+        ] as [string, string | undefined][])),
+    [t(mode === 'intervals' ? 'submit.upload.label.peaks' : 'submit.upload.label.gene_list'), files.genes?.name],
+  ];
+
   return (
-    <div className="max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">{t('submit.title')}</h1>
+    <div>
+      <header className="mb-8">
+        <h1 className="page-title">{t('submit.title')}</h1>
+        <p className="mt-2 max-w-3xl text-slate-600">{t(`submit.mode.${mode}.subtitle` as TranslationKey)}</p>
+        <details className="group mt-2 max-w-3xl">
+          <summary className="cursor-pointer select-none text-xs font-medium text-slate-600 hover:text-slate-900">
+            <span className="group-open:hidden">{t('submit.mode.show_details')}</span>
+            <span className="hidden group-open:inline">{t('submit.mode.hide_details')}</span>
+          </summary>
+          <p className="mt-2 text-sm leading-relaxed">{t(`submit.mode.${mode}.details` as TranslationKey)}</p>
+        </details>
+      </header>
 
       {submissionsPaused && (
         <div className="mb-6 rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -491,47 +517,33 @@ function SubmitPageContent() {
         </div>
       )}
 
-      {/* Mode Selection — buttons say what the user provides; a short
-          subtitle below the active button explains it in one line, and
-          a collapsible details block expands the full when-to-pick. */}
-      <div className="card mb-6">
-        <h3 className="text-lg font-semibold mb-4">{t('submit.mode.heading')}</h3>
-        <div className="flex flex-wrap gap-3">
-          {(['promoters_pre', 'promoters', 'intervals'] as AnalysisMode[]).map((m) => (
-            <button
-              key={m}
-              onClick={() => setMode(m)}
-              className={`px-4 py-2 rounded-lg ${mode === m ? 'bg-primary-700 text-white' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}`}
-            >
-              {modeLabels[m]}
-            </button>
-          ))}
-        </div>
-        <p className="mt-3 text-sm text-slate-600">{t(`submit.mode.${mode}.subtitle` as TranslationKey)}</p>
-        <details className="mt-2 group">
-          <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">
-            <span className="group-open:hidden">{t('submit.mode.show_details')}</span>
-            <span className="hidden group-open:inline">{t('submit.mode.hide_details')}</span>
-          </summary>
-          <p className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 text-sm leading-relaxed text-slate-700">{t(`submit.mode.${mode}.details` as TranslationKey)}</p>
-        </details>
-      </div>
+      <div className="grid items-start gap-8 lg:grid-cols-12">
+        <div className="space-y-5 lg:col-span-8">
+          <div className="inline-flex flex-wrap gap-1 rounded-lg border border-hairline bg-surface p-1.5">
+            {(['promoters_pre', 'promoters', 'intervals'] as AnalysisMode[]).map((m) => (
+              <button
+                key={m}
+                type="button"
+                aria-pressed={mode === m}
+                onClick={() => setMode(m)}
+                className={`rounded px-4 py-2 text-sm font-medium transition-colors ${
+                  mode === m ? 'bg-primary-700 text-on-primary' : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                {modeLabels[m]}
+              </button>
+            ))}
+          </div>
 
-      {/* Email */}
-      <div className="card mb-6">
-        <label className="label">{t('submit.email.label')}</label>
-        <input type="email" className="input-field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('submit.email.placeholder')} />
-        <p className="mt-1 text-sm text-slate-500">{t('submit.email.help')}</p>
-      </div>
-
+          <div className="card space-y-7">
       {/* Pre-computed Selection */}
       {mode === 'promoters_pre' && (
-        <div className="card mb-6">
-          <h3 className="text-lg font-semibold mb-4">{t('submit.db.heading')}</h3>
-          <div className="grid grid-cols-2 gap-4">
+        <div>
+          <div className="grid gap-5 sm:grid-cols-2">
             <div>
-              <label className="label">{t('submit.db.species')}</label>
+              <label htmlFor="species" className="label">{t('submit.db.species')}</label>
               <select
+                id="species"
                 className="select-field"
                 value={selectedSpecies}
                 onChange={(e) => {
@@ -548,8 +560,8 @@ function SubmitPageContent() {
               </select>
             </div>
             <div>
-              <label className="label">{t('submit.db.motif')}</label>
-              <select className="select-field" value={files.premade_index} onChange={(e) => updateFiles({ premade_index: e.target.value })} disabled={!selectedSpecies}>
+              <label htmlFor="motif-db" className="label">{t('submit.db.motif')}</label>
+              <select id="motif-db" className="select-field" value={files.premade_index} onChange={(e) => updateFiles({ premade_index: e.target.value })} disabled={!selectedSpecies}>
                 <option value="">{selectedSpecies ? t('submit.db.motif.placeholder') : t('submit.db.motif.placeholder_pick_species')}</option>
                 {motifDbOptions.map((entry) => (
                   <option key={entry.value} value={entry.value}>
@@ -609,7 +621,7 @@ function SubmitPageContent() {
                           {currentSpecies.gene_sample.map((g) => (
                             <li key={g}>{g}</li>
                           ))}
-                          {currentSpecies.gene_count > currentSpecies.gene_sample.length && <li className="list-none text-slate-400">…</li>}
+                          {currentSpecies.gene_count > currentSpecies.gene_sample.length && <li className="list-none text-slate-500">…</li>}
                         </ul>
                         <div className="text-emerald-700 font-medium">
                           {t('submit.db.detail.total')} {currentSpecies.gene_count.toLocaleString()}
@@ -642,7 +654,7 @@ function SubmitPageContent() {
                               {currentMotifDb.motif_sample.map((m) => (
                                 <li key={m}>{m}</li>
                               ))}
-                              {currentMotifDb.motif_count > currentMotifDb.motif_sample.length && <li className="list-none text-slate-400">…</li>}
+                              {currentMotifDb.motif_count > currentMotifDb.motif_sample.length && <li className="list-none text-slate-500">…</li>}
                             </ul>
                             <div className="text-emerald-700 font-medium">
                               {t('submit.db.detail.total')} {currentMotifDb.motif_count.toLocaleString()}
@@ -683,48 +695,7 @@ function SubmitPageContent() {
       )}
 
       {/* File Uploads */}
-      <div className="card mb-6">
-        <div className="flex items-center justify-between mb-2">
-          <h3 className="text-lg font-semibold">{t('submit.upload.heading')}</h3>
-          <span className="text-xs text-slate-500">
-            {t('submit.upload.example_hint_pre')} <span className="font-medium text-primary-700">{t('submit.upload.example_hint_link')}</span>{' '}
-            {t('submit.upload.example_hint_post')}
-          </span>
-        </div>
-        <div className="mb-4 text-xs text-slate-500">
-          <p>{t('submit.upload.size_hint')}</p>
-          <details className="mt-1 group">
-            <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">
-              <span className="group-open:hidden">{t('submit.upload.cli_show')}</span>
-              <span className="hidden group-open:inline">{t('submit.upload.cli_hide')}</span>
-            </summary>
-            <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 leading-relaxed text-slate-700 space-y-2">
-              <p>{t('submit.upload.cli_intro')}</p>
-              <div>
-                <p className="font-medium">{t('submit.upload.cli_promoter_label')}</p>
-                <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-snug text-slate-100">
-                  <code>{`./pmet promoter \\
-    -s my_genome.fa \\
-    -a my_annot.gff3 \\
-    -m my_motifs.meme \\
-    -g my_clusters.txt \\
-    -o results/cli/myrun`}</code>
-                </pre>
-              </div>
-              <div>
-                <p className="font-medium">{t('submit.upload.cli_intervals_label')}</p>
-                <pre className="mt-1 overflow-x-auto rounded bg-slate-900 p-3 text-xs leading-snug text-slate-100">
-                  <code>{`./pmet intervals \\
-    -s my_intervals.fa \\
-    -m my_motifs.meme \\
-    -g my_peaks.txt \\
-    -o results/cli/myrun`}</code>
-                </pre>
-              </div>
-            </div>
-          </details>
-        </div>
-
+      <div>
         {/* [&>*]:mb-0 cancels FileUpload's own bottom margin so grid gap stays uniform. */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 [&>*]:mb-0">
           {(mode === 'promoters' || mode === 'intervals') && (
@@ -829,37 +800,86 @@ function SubmitPageContent() {
             <GeneClusterFilter file={files.genes ?? null} onSelectionChange={setActiveClusters} />
           </div>
         </div>
+        <div className="mt-4 text-xs text-slate-500">
+          <p>{t('submit.upload.size_hint')}</p>
+          <details className="mt-1 group">
+            <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">
+              <span className="group-open:hidden">{t('submit.upload.cli_show')}</span>
+              <span className="hidden group-open:inline">{t('submit.upload.cli_hide')}</span>
+            </summary>
+            <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 leading-relaxed text-slate-700 space-y-2">
+              <p>{t('submit.upload.cli_intro')}</p>
+              <div>
+                <p className="font-medium">{t('submit.upload.cli_promoter_label')}</p>
+                <pre className="mt-1 overflow-x-auto rounded bg-[#0c1a1a] p-3 text-xs leading-snug text-[#eef4f1]">
+                  <code>{`./pmet promoter \\
+    -s my_genome.fa \\
+    -a my_annot.gff3 \\
+    -m my_motifs.meme \\
+    -g my_clusters.txt \\
+    -o results/cli/myrun`}</code>
+                </pre>
+              </div>
+              <div>
+                <p className="font-medium">{t('submit.upload.cli_intervals_label')}</p>
+                <pre className="mt-1 overflow-x-auto rounded bg-[#0c1a1a] p-3 text-xs leading-snug text-[#eef4f1]">
+                  <code>{`./pmet intervals \\
+    -s my_intervals.fa \\
+    -m my_motifs.meme \\
+    -g my_peaks.txt \\
+    -o results/cli/myrun`}</code>
+                </pre>
+              </div>
+            </div>
+          </details>
+        </div>
       </div>
 
-      {/* Parameters */}
-      <ParameterPanel mode={mode} params={params} onChange={handleParamChange} fixedParams={indexingEntries.find((e) => e.value === files.premade_index)?.fixed_params} />
+      <div>
+        <label htmlFor="email" className="label">{t('submit.email.label')}</label>
+        <input id="email" type="email" className="input-field" value={email} onChange={(e) => setEmail(e.target.value)} placeholder={t('submit.email.placeholder')} />
+        <p className="mt-1.5 text-xs text-slate-600">{t('submit.email.help')}</p>
+      </div>
 
-      {/* Submit + estimate */}
-      <div className="mt-6 flex flex-col items-end gap-2">
-        {(estimate || estimateLoading) && (
-          <div className="text-sm text-slate-600">
-            {estimateLoading && !estimate ? (
-              <span className="text-slate-400">{t('submit.estimate.loading')}</span>
-            ) : estimate ? (
-              <>
-                <span className="text-slate-500">{t('submit.estimate.label')}: </span>
-                <span className="text-base font-bold text-red-600">{formatRuntimeRange(estimate.lower_seconds, estimate.upper_seconds, t)}</span>
-                <span className="ml-2 text-xs text-slate-400">{t('submit.estimate.note')}</span>
-              </>
-            ) : null}
+      <details>
+        <summary className="cursor-pointer text-sm font-medium text-slate-900 hover:text-primary-700">{t('params.heading')}</summary>
+        {mode === 'promoters_pre' && <p className="mt-2 text-xs text-slate-600">{t('params.fixed')}</p>}
+        <div className="mt-4">
+          <ParameterPanel mode={mode} params={params} onChange={handleParamChange} fixedParams={selectedEntry?.fixed_params} />
+        </div>
+      </details>
           </div>
-        )}
-        <button
-          onClick={handleSubmit}
-          disabled={submitting || submissionsPaused}
-          className="btn-primary disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          {submissionsPaused
-            ? t('submit.paused.button')
-            : submitting
-              ? t('submit.button.submitting')
-              : t('submit.button.submit')}
-        </button>
+        </div>
+
+        <aside className="card lg:sticky lg:top-20 lg:col-span-4">
+          <h2 className="text-lg font-bold">{t('submit.summary')}</h2>
+          <dl className="mt-5 space-y-3.5 text-sm">
+            {summary.map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-6">
+                <dt className="shrink-0 text-slate-600">{label}</dt>
+                <dd className={`break-all text-right ${value ? 'font-medium text-slate-900' : 'text-slate-500'}`}>{value || t('submit.summary.missing')}</dd>
+              </div>
+            ))}
+            {(estimate || estimateLoading) && (
+              <div className="flex justify-between gap-6 border-t border-hairline pt-3.5">
+                <dt className="shrink-0 text-slate-600">{t('submit.estimate.label')}</dt>
+                <dd className="text-right">
+                  {estimate ? (
+                    <>
+                      <span className="font-medium text-slate-900">{formatRuntimeRange(estimate.lower_seconds, estimate.upper_seconds, t)}</span>
+                      <span className="mt-0.5 block text-xs text-slate-600">{t('submit.estimate.note')}</span>
+                    </>
+                  ) : (
+                    t('submit.estimate.loading')
+                  )}
+                </dd>
+              </div>
+            )}
+          </dl>
+          <button onClick={handleSubmit} disabled={submitting || submissionsPaused} className="btn-primary mt-6 w-full py-3">
+            {submissionsPaused ? t('submit.paused.button') : submitting ? t('submit.button.submitting') : t('submit.button.submit')}
+          </button>
+        </aside>
       </div>
     </div>
   );

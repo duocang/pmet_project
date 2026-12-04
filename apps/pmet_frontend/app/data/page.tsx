@@ -3,12 +3,6 @@
 import { useEffect, useState } from 'react';
 import { apiUrl, indexingApi, GenomeCatalogEntry, MotifDbCatalogEntry } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
-import type { TranslationKey } from '@/lib/translations';
-
-// Lengths beyond which the species description is collapsed behind a
-// "show more" toggle. Picked so a single sentence stays visible without
-// wrapping more than 2-3 lines on a typical card width.
-const DESCRIPTION_PREVIEW_CHARS = 140;
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -16,70 +10,13 @@ function formatBytes(bytes: number): string {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-function SpeciesCard({ entry, t }: { entry: GenomeCatalogEntry; t: (key: TranslationKey) => string }) {
-  const [expanded, setExpanded] = useState(false);
-  const desc = entry.description ?? '';
-  const needsToggle = desc.length > DESCRIPTION_PREVIEW_CHARS;
-  const shown = !needsToggle || expanded ? desc : `${desc.slice(0, DESCRIPTION_PREVIEW_CHARS).trimEnd()}…`;
-
+function FileLink({ name, href }: { name: string | null; href: string | null }) {
+  if (!name) return <>—</>;
+  if (!href) return <>{name}</>;
   return (
-    <div className="card">
-      <h3 className="font-semibold mb-2 italic">{entry.humanized}</h3>
-      {desc && (
-        <p className="text-sm text-slate-600 mb-3 leading-relaxed">
-          {shown}
-          {needsToggle && (
-            <button
-              type="button"
-              onClick={() => setExpanded((v) => !v)}
-              className="ml-1 text-primary-700 hover:underline"
-            >
-              {expanded ? t('data.species.collapse') : t('data.species.expand')}
-            </button>
-          )}
-        </p>
-      )}
-      <dl className="text-sm space-y-1">
-        {entry.genome_name && (
-          <div className="flex gap-2">
-            <dt className="text-slate-500 shrink-0">{t('data.species.genome')}</dt>
-            <dd className="text-slate-700 break-all">
-              {entry.genome_link ? (
-                <a
-                  href={entry.genome_link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary-700 hover:underline"
-                >
-                  {entry.genome_name}
-                </a>
-              ) : (
-                entry.genome_name
-              )}
-            </dd>
-          </div>
-        )}
-        {entry.annotation_name && (
-          <div className="flex gap-2">
-            <dt className="text-slate-500 shrink-0">{t('data.species.annotation')}</dt>
-            <dd className="text-slate-700 break-all">
-              {entry.annotation_link ? (
-                <a
-                  href={entry.annotation_link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-primary-700 hover:underline"
-                >
-                  {entry.annotation_name}
-                </a>
-              ) : (
-                entry.annotation_name
-              )}
-            </dd>
-          </div>
-        )}
-      </dl>
-    </div>
+    <a href={href} target="_blank" rel="noopener noreferrer" className="text-primary-700 hover:underline">
+      {name}
+    </a>
   );
 }
 
@@ -89,6 +26,10 @@ export default function DataPage() {
   const [databases, setDatabases] = useState<MotifDbCatalogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const shown = species.filter((s) =>
+    [s.humanized, s.genome_name, s.annotation_name].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
+  );
 
   useEffect(() => {
     Promise.all([indexingApi.genomes(), indexingApi.motifDatabases()])
@@ -114,88 +55,101 @@ export default function DataPage() {
   }, [loading]);
 
   return (
-    <div className="max-w-5xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">{t('data.title')}</h1>
-
-      {/* Download moved to the top so visitors see the bulk-download path
-          before scrolling through the catalogs. */}
-      <div className="card mb-8">
-        <h2 className="text-lg font-semibold mb-2">{t('data.download.heading')}</h2>
-        <p className="text-slate-600 mb-4">{t('data.download.intro')}</p>
-        <a
-          href="https://zenodo.org/record/8435321"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="btn-primary inline-block"
-        >
+    <div className="space-y-12">
+      <header className="flex flex-wrap items-end justify-between gap-6">
+        <div>
+          <h1 className="page-title">{t('data.title')}</h1>
+          <p className="mt-2 text-slate-600">{t('data.download.intro')}</p>
+        </div>
+        <a href="https://zenodo.org/record/8435321" target="_blank" rel="noopener noreferrer" className="btn-primary">
           {t('data.download.button')}
         </a>
-      </div>
+      </header>
 
-      {loading && <div className="card text-slate-500">{t('data.loading')}</div>}
-      {!loading && error && <div className="card text-red-600">{error}</div>}
+      {loading && <p className="text-slate-600">{t('data.loading')}</p>}
+      {!loading && error && <p className="text-red-600">{error}</p>}
 
       {!loading && !error && (
         <>
-          <section id="motif-databases" className="scroll-mt-24 mb-8">
-            <h2 className="text-lg font-semibold mb-1">{t('data.motif.heading')}</h2>
-            <p className="text-sm text-slate-500 mb-4">
-              {t('data.motif.intro').replace('{count}', String(databases.length))}
-            </p>
-            <div className="grid md:grid-cols-2 gap-4">
-              {databases.map((db) => (
-                <div key={db.name} className="card">
-                  <h3 className="font-semibold mb-2">{db.humanized}</h3>
-                  <dl className="text-sm space-y-1">
-                    <div className="flex gap-2">
-                      <dt className="text-slate-500 shrink-0">{t('data.motif.source')}</dt>
-                      <dd className="text-slate-700 break-all">
-                        {db.source_link ? (
-                          <a
-                            href={db.source_link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary-700 hover:underline"
-                          >
-                            {db.source_link}
-                          </a>
+          <section id="species" className="scroll-mt-24">
+            <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
+              <div>
+                <h2 className="text-xl font-bold">{t('data.species.heading')}</h2>
+                <p className="mt-1 text-sm text-slate-600">{t('data.species.intro').replace('{count}', String(species.length))}</p>
+              </div>
+              <input
+                type="search"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('data.species.search')}
+                aria-label={t('data.species.search')}
+                className="input-field sm:w-72"
+              />
+            </div>
+            <div className="overflow-x-auto rounded-lg border border-hairline bg-surface">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('data.col.species')}</th>
+                    <th>{t('data.col.genome')}</th>
+                    <th>{t('data.col.annotation')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((entry) => (
+                    <tr key={entry.name}>
+                      <td className="min-w-[220px] max-w-sm">
+                        {entry.description ? (
+                          <details>
+                            <summary className="cursor-pointer font-medium italic text-slate-900">{entry.humanized}</summary>
+                            <p className="mt-2 text-xs leading-relaxed text-slate-600">{entry.description}</p>
+                          </details>
                         ) : (
-                          <span className="text-slate-400">{t('data.motif.no_link')}</span>
+                          <span className="font-medium italic text-slate-900">{entry.humanized}</span>
                         )}
-                      </dd>
-                    </div>
-                    <div className="flex gap-2">
-                      <dt className="text-slate-500 shrink-0">{t('data.motif.download')}</dt>
-                      <dd className="text-slate-700 break-all">
-                        {db.local_file ? (
-                          <a
-                            href={apiUrl.motifDatabaseFile(db.name)}
-                            className="text-primary-700 hover:underline"
-                            download={db.local_file.filename}
-                          >
-                            {db.local_file.filename}{' '}
-                            <span className="text-slate-500">({formatBytes(db.local_file.size_bytes)})</span>
-                          </a>
-                        ) : (
-                          <span className="text-slate-400">{t('data.motif.no_file')}</span>
-                        )}
-                      </dd>
-                    </div>
-                  </dl>
-                </div>
-              ))}
+                      </td>
+                      <td className="mono break-all text-xs"><FileLink name={entry.genome_name} href={entry.genome_link} /></td>
+                      <td className="mono break-all text-xs"><FileLink name={entry.annotation_name} href={entry.annotation_link} /></td>
+                    </tr>
+                  ))}
+                  {shown.length === 0 && (
+                    <tr><td colSpan={3} className="text-center text-slate-600">{t('data.species.no_match')}</td></tr>
+                  )}
+                </tbody>
+              </table>
             </div>
           </section>
 
-          <section id="species" className="scroll-mt-24">
-            <h2 className="text-lg font-semibold mb-1">{t('data.species.heading')}</h2>
-            <p className="text-sm text-slate-500 mb-4">
-              {t('data.species.intro').replace('{count}', String(species.length))}
-            </p>
-            <div className="grid md:grid-cols-2 gap-4">
-              {species.map((entry) => (
-                <SpeciesCard key={entry.name} entry={entry} t={t} />
-              ))}
+          <section id="motif-databases" className="scroll-mt-24">
+            <h2 className="text-xl font-bold">{t('data.motif.heading')}</h2>
+            <p className="mb-4 mt-1 text-sm text-slate-600">{t('data.motif.intro').replace('{count}', String(databases.length))}</p>
+            <div className="overflow-x-auto rounded-lg border border-hairline bg-surface">
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>{t('data.col.database')}</th>
+                    <th>{t('data.col.file')}</th>
+                    <th>{t('data.col.size')}</th>
+                    <th>{t('data.col.source')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {databases.map((db) => (
+                    <tr key={db.name}>
+                      <td className="font-medium text-slate-900">{db.humanized}</td>
+                      <td className="mono break-all text-xs">
+                        {db.local_file ? (
+                          <a href={apiUrl.motifDatabaseFile(db.name)} download={db.local_file.filename} className="text-primary-700 hover:underline">
+                            {db.local_file.filename}
+                          </a>
+                        ) : t('data.motif.no_file')}
+                      </td>
+                      <td className="mono whitespace-nowrap text-xs">{db.local_file ? formatBytes(db.local_file.size_bytes) : '—'}</td>
+                      <td className="break-all text-xs"><FileLink name={db.source_link ?? t('data.motif.no_link')} href={db.source_link} /></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
           </section>
         </>
