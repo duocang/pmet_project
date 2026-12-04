@@ -19,7 +19,7 @@ A walkthrough of the two-stage algorithm at the level a bioinformatician needs t
 
 ## 1. Why this algorithm exists
 
-PMET answers: *which transcription-factor motif **pairs** co-occur in the promoters of a gene set more than chance?* Co-occurrence (both motifs hit the same promoter) is a circumstantial signal that the two TFs may bind cooperatively to drive transcription of that gene set. The algorithm has two stages because the heavy work — scanning every motif against every promoter — depends only on the genome and the motif library, not on the user's gene list. So we do it **once** (indexing) and reuse the index across many gene-list queries (pairing).
+PMET answers: *which transcription-factor motif **pairs** co-occur in the promoters of a gene set more than chance?* Co-occurrence (both motifs hit the same promoter) provides a sequence-level hypothesis for follow-up; it does not by itself establish TF binding or cooperation. The algorithm has two stages because the heavy work — scanning every motif against every promoter — depends only on the genome and the motif library, not on the user's gene list. So we do it **once** (indexing) and reuse the index across many gene-list queries (pairing).
 
 <a id="en-2"></a>
 
@@ -71,9 +71,9 @@ A row of `motif_output.txt` after stage 2 looks like (see main README §6 for th
 cortex   AHL12   AHL12_2   3   248   442   0.784   0.784   1.0   1.0   AT1G05680;…
 ```
 
-Translation: in cortex (442 cluster genes), 3 had both AHL12 and AHL12_2 in their promoters; 248 background promoters had both pair-positive — the cortex hit rate (3/442 = 0.7 %) is not above the background rate (248/N), so raw p = 0.78 and adj_p_BH = 0.78. **Not a cooperative pair for cortex.**
+Translation: in cortex (442 cluster genes), 3 had both AHL12 and AHL12_2 in their promoters; 248 background promoters had both pair-positive — the cortex hit rate (3/442 = 0.7 %) is not above the background rate (248/N), so raw p = 0.78 and adj_p_BH = 0.78. **Not an enriched pair for cortex.**
 
-Treat `adj_p_BH < 0.05` as the call for "cooperative pair worth biological follow-up". The `Genes` column gives concrete cluster genes contributing the co-occurrence — useful for ChIP-validation candidates.
+Treat `adj_p_BH < 0.05` as an enriched motif-pair association worth biological follow-up. It is not by itself evidence of TF cooperation. The `Genes` column gives concrete cluster genes contributing the co-occurrence — useful for ChIP-validation candidates.
 
 ---
 
