@@ -119,7 +119,7 @@
   <rect x="910" y="469" width="85" height="16" rx="2" fill="#fde9c6" stroke="#b7791f" stroke-width="0.8"/>
   <rect x="1010" y="469" width="50" height="16" rx="2" fill="#fde9c6" stroke="#b7791f" stroke-width="0.8"/>
 
-  <text x="817" y="500" text-anchor="middle" font-size="10" fill="#64748b">↓ bedtools merge（重叠区间合并）</text>
+  <text x="817" y="500" text-anchor="middle" font-size="10" fill="#64748b">↓ 合并重叠区间</text>
 
   <text x="585" y="525" font-size="10" fill="#0f172a" font-weight="700">合并后:</text>
   <rect x="670" y="514" width="115" height="20" rx="3" fill="#d4e3fc" stroke="#1f6feb" stroke-width="1.2"/>

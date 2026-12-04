@@ -17,6 +17,14 @@ unpacked() {  # <file> <copy>
     gzip -dc "$1" > "$2" || die "cannot unpack $1"
     printf '%s\n' "$2"
 }
+# Print the annotation to read: a GFF3 copy of a GTF, else the file itself.
+as_gff3() {  # <annotation> <copy>
+    if ! awk -F'\t' '!/^#/ && NF > 8 { gtf = $9 ~ /^ *[A-Za-z_]+ +"/; exit }  END { exit !gtf }' "$1"; then
+        printf '%s\n' "$1"; return
+    fi
+    python3 scripts/indexing/gtf_to_gff3.py "$1" > "$2" || die "cannot read the GTF $1"
+    printf '%s\n' "$2"
+}
 need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || die "required tool not found: $c"; done; }
 need_bin()  { local b; for b in "$@"; do [[ -x build/$b ]] || die "build/$b not found — run 'make build'"; done; }
 

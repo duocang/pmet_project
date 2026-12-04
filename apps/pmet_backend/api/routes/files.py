@@ -71,7 +71,7 @@ _UPLOAD_CHUNK_BYTES = 1 * 1024 * 1024            # 1 MiB per loop iteration
 ALLOWED_EXTENSIONS: dict[str, tuple[str, ...]] = {
     "genes": (".txt", ".tsv"),
     "fasta": (".fa", ".fasta", ".fa.gz", ".fasta.gz"),
-    "gff3": (".gff", ".gff3", ".gff.gz", ".gff3.gz"),
+    "gff3": (".gff", ".gff3", ".gtf", ".gff.gz", ".gff3.gz", ".gtf.gz"),
     "meme": (".meme",),
 }
 

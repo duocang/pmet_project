@@ -30,7 +30,7 @@ Output (canonical homotypic_dir contract — see docs/methods/homotypic-contract
     universe.txt
     fimohits/<motif>.bin
 
-Needs fasta-get-markov and build/pmet_index.
+Needs build/pmet_index.
 """
 
 from __future__ import annotations
@@ -112,7 +112,7 @@ def main() -> int:
         "--id-key", args.gff3_id_key, "--gene-features", args.gene_features,
     ])
     with promoters_bg.open("w") as fh:
-        run(["fasta-get-markov", str(promoters_fa)], stdout=fh)
+        run(["python3", str(PY_DIR / "background.py"), str(promoters_fa)], stdout=fh)
 
     # ---- 2. IC ----
     step("2. Computing IC (per-motif)")

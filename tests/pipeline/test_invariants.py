@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
-"""Invariants that have broken real runs: strand and chromosome names."""
+"""Chromosome names that differ between FASTA and annotation have broken real runs."""
 
 from __future__ import annotations
 
 import gzip
-import shutil
 import subprocess
 import tempfile
 import unittest
@@ -64,17 +63,6 @@ class ChromosomeNameTests(unittest.TestCase):
     def test_workflows_with_annotation_match_the_names(self):
         for name in ("promoter.sh", "elements.sh"):
             self.assertIn("$(match_chromosomes ", (REPO / "scripts" / "workflows" / name).read_text(), name)
-
-
-class StrandTests(unittest.TestCase):
-    @unittest.skipUnless(shutil.which("bedtools"), "bedtools not installed")
-    def test_bedtools_reverse_complements_minus_strand(self):
-        tmp = Path(tempfile.mkdtemp())
-        (tmp / "g.fa").write_text(">1\nAAACGGGGGG\n")
-        (tmp / "p.bed").write_text("1\t0\t4\tm\t1\t-\n")
-        out = subprocess.run(["bedtools", "getfasta", "-s", "-fi", str(tmp / "g.fa"), "-bed", str(tmp / "p.bed")],
-                             check=True, capture_output=True, text=True).stdout
-        self.assertEqual(out.split()[1], "GTTT")
 
 
 if __name__ == "__main__":

@@ -298,8 +298,7 @@ class SequenceTests(unittest.TestCase):
             extract(genome, write("##sequence-region   1 1 201\n" + rows), Path(tempfile.mkdtemp()), length=50)
 
 
-@unittest.skipUnless((REPO / "build" / "pmet_index").exists() and shutil.which("fasta-get-markov"),
-                     "needs 'make build' and the MEME suite")
+@unittest.skipUnless((REPO / "build" / "pmet_index").exists(), "needs 'make build'")
 class WorkflowTests(unittest.TestCase):
     MOTIFS = "data/demos/intervals/indexing/motif.meme"
 

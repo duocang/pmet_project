@@ -48,13 +48,13 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
             if line.startswith("#") or len(cols) < 9:
                 continue
             if re.match(r'\s*\w+ "', cols[8]):
-                sys.exit(f"error: {path} is GTF: convert it with 'gffread in.gtf -o out.gff3'")
+                sys.exit(f"error: {path} is GTF: convert it with gtf_to_gff3.py")
             fields = [part.strip() for part in cols[8].split(";")]
             attrs = dict(part.split("=", 1) for part in fields if "=" in part)
             own, parents = attrs.get("ID", ""), attrs.get("Parent", "")
             if own and parents:
                 parent_of.setdefault(own, parents.split(",")[0])
-            if own and (cols[2].endswith("gene") or not parents):  # without gene rows, gffread writes geneID
+            if own and (cols[2].endswith("gene") or not parents):  # some files without gene rows have geneID
                 name = next((part[len(id_key):] for part in fields if part.startswith(id_key)), attrs.get("geneID", ""))
                 if len(name.split()) == 1:  # later steps split names at spaces
                     names[own] = name

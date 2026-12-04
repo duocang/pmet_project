@@ -17,7 +17,7 @@ Usage: elements.sh [options]
   -U          longest + mRNA only: keep the UTRs (default: first to last CDS base)
   -N          exon only: also use genes and transcripts without a CDS
   -s <file>   genome FASTA, or .gz      [data/reference/TAIR10.fasta]
-  -a <file>   GFF3 annotation, or .gz   [data/reference/TAIR10.gff3]
+  -a <file>   GFF3 or GTF, or .gz       [data/reference/TAIR10.gff3]
   -i <key>    GFF3 gene id attribute    [gene_id=]
   -m <file>   MEME motif library        [data/motifs/Franco-Zorrilla_et_al_2014.meme]
   -g <file>   gene list; repeatable     [every data/genes/*.txt]
@@ -69,12 +69,13 @@ need_file "$genome" genome
 need_file "$anno" annotation
 need_file "$meme" "motif library"
 for f in "${gene_lists[@]}"; do need_file "$f" "gene list"; done
-need_cmd fasta-get-markov python3
+need_cmd python3
 need_bin pmet_index pmet_pairing
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp:?}"' EXIT
 fasta=$(unpacked "$genome" "$tmp/genome.fa")
 gff=$(unpacked "$anno" "$tmp/unpacked.gff3")
+gff=$(as_gff3 "$gff" "$tmp/from_gtf.gff3")
 gff=$(match_chromosomes "$fasta" "$gff" "$tmp/annotation.gff3")
 
 root=${root:-results/cli/elements/${strategy}_${element}}
@@ -93,7 +94,7 @@ python3 scripts/indexing/build_elements.py --genome "$fasta" --gff3 "$gff" --out
 topn=$(python3 scripts/indexing/top_n.py "$topn" "$universefile")
 
 # Background from the scanned sequences, so p-values fit their composition.
-fasta-get-markov "$index/promoter.fa" > "$index/promoter.bg"
+python3 scripts/indexing/background.py "$index/promoter.fa" > "$index/promoter.bg"
 
 # Motif ids join IC.txt, binomial_thresholds.txt and fimohits/, so all are upper case.
 awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$index/meme_upper.meme"

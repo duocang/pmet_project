@@ -22,7 +22,7 @@ trap cleanup EXIT
 mkdir -p results/app/tasks
 "${compose[@]}" up -d --wait --wait-timeout 180
 
-# Demo data; runs both engines and the MEME tools.
+# Demo data; runs both engines.
 "${compose[@]}" exec -T worker bash scripts/workflows/intervals.sh \
     -o /app/results/smoke/indexing -x /app/results/smoke/pairing
 "${compose[@]}" exec -T worker test -s /app/results/smoke/pairing/motif_output.txt

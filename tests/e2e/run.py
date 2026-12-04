@@ -5,8 +5,8 @@
     python3 tests/e2e/run.py --full     # adds TAIR10 promoter and element runs
     python3 tests/e2e/run.py --update   # record new checksums (with --full for all)
 
-Needs `make build`, the MEME suite and bedtools on PATH. The checksum is of the
-sorted lines of each file, so only content changes fail.
+Needs `make build`. The checksum is of the sorted lines of each file, so only
+content changes fail.
 """
 
 from __future__ import annotations

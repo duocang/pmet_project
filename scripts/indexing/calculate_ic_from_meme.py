@@ -14,9 +14,6 @@ import math
 import re
 from pathlib import Path
 
-import numpy as np
-import pandas as pd
-
 
 def parse_args():
     p = argparse.ArgumentParser(description=__doc__)
@@ -60,35 +57,25 @@ def motif_length(block):
 
 
 def extract_matrix(block, length):
-    """Return the LPM as a (length, 4) float array."""
-    for i, line in enumerate(block):
-        if 'letter-probability matrix' in line:
-            mat_start = i + 1
-            mat_end = mat_start + length
-            break
-    else:
-        raise ValueError("letter-probability matrix line not found in motif block")
-    rows = []
-    for raw in block[mat_start:mat_end]:
-        # Whitespace split (not tab) — MEME matrices may be space-padded.
-        rows.extend(raw.split()[:4])
-    return np.asarray(rows, dtype=float).reshape((length, 4))
+    """Return the letter-probability matrix as `length` rows of 4 floats."""
+    start = next(i for i, line in enumerate(block) if 'letter-probability matrix' in line) + 1
+    # Whitespace split (not tab) — MEME matrices may be space-padded.
+    rows = [[float(v) for v in line.split()[:4]] for line in block[start:start + length]]
+    if len(rows) != length or any(len(row) != 4 for row in rows):
+        raise ValueError(f"{block[0].strip()}: expected {length} matrix rows of 4 numbers")
+    return rows
 
 
 def calculate_ic(matrix):
-    """Return per-position IC as a list. Mirrors the prior implementation:
-    Shannon IC with 0-probability cells dropped; nansum is used only when NaNs
-    are actually present (faster path otherwise)."""
-    nrows = matrix.shape[0]
-    ic_vec = [None] * nrows
-    has_nan = np.isnan(matrix).any()
-    for i in range(nrows):
-        row = [v for v in matrix[i, :] if v != 0]
-        if has_nan:
-            ic_vec[i] = 2 + np.nansum([x * math.log2(x) for x in row])
-        else:
-            ic_vec[i] = 2 + sum(x * math.log2(x) for x in row)
-    return ic_vec
+    """Shannon information content per position; zero cells add nothing."""
+    ic = []
+    for row in matrix:
+        entropy = 0.0       # not sum(): since Python 3.12 it rounds differently
+        for x in row:
+            if x != 0:
+                entropy += x * math.log2(x)
+        ic.append(2 + entropy)
+    return ic
 
 
 def main():
@@ -109,9 +96,7 @@ def main():
         seen.add(name)
         rows.append(name + ' ' + ' '.join(str(v) for v in ic))
 
-    # Single-column TSV — matches the prior file shape exactly.
-    df = pd.DataFrame(rows)
-    df.to_csv(args.outfile, mode='w', sep='\t', header=False, index=False)
+    args.outfile.write_text(''.join(row + '\n' for row in rows))
 
 
 if __name__ == "__main__":

@@ -45,8 +45,6 @@ jobs:
           node-version: '20'
           cache: npm
           cache-dependency-path: apps/pmet_frontend/package-lock.json
-      - name: Install bedtools
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq bedtools
       - name: Install backend Python deps into the canonical /tmp venv
         run: |
           python -m venv /tmp/pmet_test_venv

@@ -14,7 +14,7 @@ bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demo
 head results/cli/demo/motif_output.txt
 ```
 
-Needs Rust 1.88 or newer (`cargo` on `PATH`), Python 3 with `apps/pmet_backend/requirements.lock`, the MEME suite (`fasta-get-markov`), `bedtools` and `samtools`.
+Needs Rust 1.88 or newer (`cargo` on `PATH`) and Python 3. The heatmaps also need `matplotlib` and `pandas`; without them the rest still runs.
 
 ## Workflows
 
@@ -99,7 +99,7 @@ bash scripts/workflows/pair.sh -d data/demos/promoters/pairing/demo -g data/demo
 head results/cli/demo/motif_output.txt
 ```
 
-需要 Rust 1.88 或更新版本（`cargo` 在 `PATH` 中）、装好 `apps/pmet_backend/requirements.lock` 的 Python 3、MEME suite（`fasta-get-markov`）、`bedtools` 和 `samtools`。
+需要 Rust 1.88 或更新版本（`cargo` 在 `PATH` 中）和 Python 3。画热图还需要 `matplotlib` 和 `pandas`，不装也不影响其余步骤。
 
 ## 流程
 

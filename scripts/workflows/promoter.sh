@@ -10,7 +10,7 @@ Usage: promoter.sh [options]
 
 Inputs
   -s <file>   genome FASTA, or .gz      [data/reference/TAIR10.fasta]
-  -a <file>   GFF3 annotation, or .gz   [data/reference/TAIR10.gff3]
+  -a <file>   GFF3 or GTF, or .gz       [data/reference/TAIR10.gff3]
   -m <file>   MEME motif library        [data/motifs/Franco-Zorrilla_et_al_2014.meme]
   -g <file>   gene list                 [data/genes/genes_cell_type_treatment.txt]
 Promoters
@@ -75,13 +75,14 @@ need_file "$genome" genome
 need_file "$anno" annotation
 need_file "$meme" "motif library"
 [[ -n $index_only ]] || need_file "$genes" "gene list"
-need_cmd fasta-get-markov python3
+need_cmd python3
 need_bin pmet_index
 [[ -n $index_only ]] || need_bin pmet_pairing
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp:?}"' EXIT
 fasta=$(unpacked "$genome" "$tmp/genome.fa")
 gff=$(unpacked "$anno" "$tmp/unpacked.gff3")
+gff=$(as_gff3 "$gff" "$tmp/from_gtf.gff3")
 gff=$(match_chromosomes "$fasta" "$gff" "$tmp/annotation.gff3")
 
 total=3; [[ -z $index_only ]] || total=1

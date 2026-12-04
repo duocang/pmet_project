@@ -47,7 +47,7 @@ need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"
 need_file "$genes" "interval list"
 need_unpacked "$meme" "$genes"
-need_cmd fasta-get-markov python3
+need_cmd python3
 need_bin pmet_index pmet_pairing
 
 tmp=$(mktemp -d)
@@ -69,7 +69,7 @@ cut -f1 "$index/promoter_lengths.txt" > "$index/universe.txt"
 
 topn=$(python3 scripts/indexing/top_n.py "$topn" "$index/universe.txt")
 
-fasta-get-markov "$tmp/intervals.fa" > "$index/genome.bg"
+python3 scripts/indexing/background.py "$tmp/intervals.fa" > "$index/genome.bg"
 python3 scripts/indexing/calculate_ic_from_meme.py "$meme" "$index/IC.txt"
 
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" indexing 1 3 "$label")

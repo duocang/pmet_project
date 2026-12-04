@@ -26,8 +26,7 @@ def rows(table: Path) -> list[list[str]]:
     return [line.split("\t") for line in table.read_text().splitlines()[1:]]
 
 
-@unittest.skipUnless((REPO / "build" / "pmet_index").exists() and shutil.which("fasta-get-markov"),
-                     "needs 'make build' and the MEME suite")
+@unittest.skipUnless((REPO / "build" / "pmet_index").exists(), "needs 'make build'")
 class IntervalTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):

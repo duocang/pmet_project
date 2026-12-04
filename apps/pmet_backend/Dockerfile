@@ -13,36 +13,8 @@ FROM python:3.11-slim
 
 WORKDIR /app
 
-# Install system dependencies: build tools + PMET runtime dependencies.
-# bedtools, samtools, parallel, zip are invoked by the PMET shell scripts;
-# perl is used by MEME helper scripts; curl fetches the MEME tarball; zlib1g-dev is
-# needed by MEME's configure.
-RUN apt-get update && apt-get install -y \
-    gcc g++ make git pkg-config \
-    libxml2-dev libxslt1-dev zlib1g-dev \
-    bedtools samtools parallel zip \
-    curl perl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Build MEME suite from source — the `meme` apt package was dropped from
-# Debian 12. fasta-get-markov is invoked directly by the shell pipeline;
-# a full MEME install keeps the pipeline resilient to script additions.
-# Steps are split so failures surface on the actual failing command and
-# not hidden behind a shell pipe (curl | tar swallows curl failures).
-ENV MEME_VERSION=5.5.9
-RUN set -eux \
-    && curl -fL -o /tmp/meme.tar.gz \
-       "https://meme-suite.org/meme/meme-software/${MEME_VERSION}/meme-${MEME_VERSION}.tar.gz" \
-    && tar -xzf /tmp/meme.tar.gz -C /tmp \
-    && rm /tmp/meme.tar.gz \
-    && cd "/tmp/meme-${MEME_VERSION}" \
-    && ./configure --prefix=/opt/meme \
-                   --enable-build-libxml2 \
-                   --enable-build-libxslt \
-    && make -j"$(nproc)" \
-    && make install \
-    && cd / && rm -rf "/tmp/meme-${MEME_VERSION}"
-ENV PATH="/opt/meme/bin:/opt/meme/libexec/meme-${MEME_VERSION}:${PATH}"
+# For the container health check.
+RUN apt-get update && apt-get install -y --no-install-recommends curl && rm -rf /var/lib/apt/lists/*
 
 # Install Python dependencies
 # Build context is the repo root; backend lives at apps/pmet_backend/.

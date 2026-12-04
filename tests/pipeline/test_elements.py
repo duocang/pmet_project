@@ -124,7 +124,7 @@ class ElementTests(unittest.TestCase):
                          {"A": dna(1001, 1900), "B": dna(3001, 3400)})
 
     def test_transcript_rows_are_mrnas_if_coding(self):
-        # GENCODE: gene rows present. gffread: none, the transcript names its gene.
+        # GENCODE: gene rows present. Others: none, the transcript names its gene.
         gene = "1\tx\tgene\t1001\t2000\t.\t+\t.\tID=ENSG01.7;gene_id=ENSG01.7"
         for owner, extra in (("Parent=ENSG01.7", [gene]), ("geneID=ENSG01.7", [])):
             rows = list(extra)
@@ -135,11 +135,21 @@ class ElementTests(unittest.TestCase):
             for element in ("exon", "mRNA", "CDS"):
                 self.assertEqual(self.build(rows, "--element", element), {"ENSG01.7": dna(1001, 2000)}, (owner, element))
 
-    def test_gtf_is_refused_with_a_hint(self):
-        row = '1\tx\texon\t1001\t1400\t.\t+\t.\tgene_id "A"; transcript_id "A.1";'
-        _, done = self.run_script([row], "--element", "exon")
-        self.assertNotEqual(done.returncode, 0)
-        self.assertIn("gffread", done.stderr)
+    def test_gtf_gives_what_gff3_gives(self):
+        # The GTF has no gene or transcript rows, and the stop codon is not in the CDS.
+        ids = 'gene_id "A"; transcript_id "A.1";'
+        gtf = [f"1\tx\t{kind}\t{start}\t{end}\t.\t+\t.\t{ids}" for kind, start, end in
+               (("exon", 1001, 1500), ("exon", 1701, 2000), ("CDS", 1101, 1500), ("CDS", 1701, 1797),
+                ("stop_codon", 1798, 1800))]
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text("\n".join(gtf) + "\n")
+        done = subprocess.run(["bash", "-c", f"source scripts/workflows/common.sh; cat $(as_gff3 {path} {path}.gff3)"],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        gff3 = transcript("A", "A.1", "+", (1001, 2000), exon=[(1001, 1500), (1701, 2000)], CDS=[(1101, 1500), (1701, 1800)])
+        for element in ("exon", "CDS", "mRNA", "three_prime_UTR", "five_prime_UTR"):
+            expected = self.build(gff3, "--element", element)
+            self.assertTrue(expected, element)
+            self.assertEqual(self.build(done.stdout.splitlines(), "--element", element), expected, element)
 
     # ---- untidy input ----
 
@@ -186,8 +196,7 @@ class ElementTests(unittest.TestCase):
                 self.assertEqual(self.build(style, "--element", element, *extra, *options), {"A": dna(1001, 1400)})
 
 
-@unittest.skipUnless((REPO / "build" / "pmet_index").exists() and shutil.which("fasta-get-markov"),
-                     "needs 'make build' and the MEME suite")
+@unittest.skipUnless((REPO / "build" / "pmet_index").exists(), "needs 'make build'")
 class WorkflowTests(unittest.TestCase):
     def test_gz_input_and_at_most_a_fifth_of_the_genes_per_motif(self):
         tmp = Path(tempfile.mkdtemp())

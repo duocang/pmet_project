@@ -750,7 +750,7 @@ function SubmitPageContent() {
           {mode === 'promoters' && (
             <FileUpload
               label={t('submit.upload.label.annotation')}
-              accept=".gff3,.gff,.gff3.gz,.gff.gz"
+              accept=".gff3,.gff,.gtf,.gff3.gz,.gff.gz,.gtf.gz"
               onUpload={(file, p) => handleFileUpload(file, 'gff3', p)}
               onClear={() => handleFileClear('gff3')}
               currentFile={files.gff3?.name}
