@@ -734,41 +734,6 @@
     "body": {
       "tasks": [
         {
-          "admin_note": "note",
-          "completed_at": "<time>",
-          "created_at": "2026-01-01T00:00:00",
-          "effective_status": "completed_with_warnings",
-          "email": "alice@example.com",
-          "mode": "intervals",
-          "result_link": "http://x/tasks/a",
-          "result_size_bytes": 3,
-          "stages": [
-            {
-              "name": "indexing",
-              "state": "completed"
-            },
-            {
-              "name": "pairing",
-              "state": "completed"
-            },
-            {
-              "name": "heatmap",
-              "note": "no heatmap output found",
-              "state": "skipped"
-            },
-            {
-              "name": "zip",
-              "state": "completed"
-            }
-          ],
-          "started_at": "2026-01-01T00:00:05",
-          "status": "completed",
-          "task_id": "pmet_aaaaaaaaaaaa",
-          "warnings": [
-            "heatmap: no heatmap output found"
-          ]
-        },
-        {
           "created_at": "2026-01-01T00:00:00",
           "effective_status": "running",
           "email": "alice@example.com",
@@ -832,6 +797,41 @@
           "warnings": [
             "heatmap: rendering failed; motif_output.txt is complete",
             "zip: late-stage failure; partial result still available"
+          ]
+        },
+        {
+          "admin_note": "note",
+          "completed_at": "<time>",
+          "created_at": "2026-01-01T00:00:00",
+          "effective_status": "completed_with_warnings",
+          "email": "alice@example.com",
+          "mode": "intervals",
+          "result_link": "http://x/tasks/a",
+          "result_size_bytes": 3,
+          "stages": [
+            {
+              "name": "indexing",
+              "state": "completed"
+            },
+            {
+              "name": "pairing",
+              "state": "completed"
+            },
+            {
+              "name": "heatmap",
+              "note": "no heatmap output found",
+              "state": "skipped"
+            },
+            {
+              "name": "zip",
+              "state": "completed"
+            }
+          ],
+          "started_at": "2026-01-01T00:00:05",
+          "status": "completed",
+          "task_id": "pmet_aaaaaaaaaaaa",
+          "warnings": [
+            "heatmap: no heatmap output found"
           ]
         }
       ],

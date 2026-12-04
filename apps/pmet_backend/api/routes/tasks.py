@@ -638,7 +638,10 @@ async def list_tasks(
     # Newest first. Tasks missing created_at (shouldn't happen, but
     # defensive: corrupt writes / partial migrations) sort to the
     # bottom rather than crashing the listing.
-    matched.sort(key=lambda d: d.get("created_at") or "", reverse=True)
+    # Tasks created in the same instant are ordered by id: the order of the
+    # files in the directory differs between file systems, and pages must not
+    # shuffle between two requests.
+    matched.sort(key=lambda d: (d.get("created_at") or "", d.get("task_id") or ""), reverse=True)
 
     page = matched[offset:offset + limit]
 
