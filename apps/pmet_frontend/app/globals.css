@@ -177,6 +177,17 @@ body {
   animation: none;
 }
 
+/* Home page promoters: shapes move to their new place, names blend in. */
+.glide {
+  transition: transform 600ms cubic-bezier(0.22, 1, 0.36, 1), d 600ms cubic-bezier(0.22, 1, 0.36, 1), opacity 400ms ease;
+}
+@keyframes text-in {
+  from { opacity: 0.2; }
+}
+.text-in {
+  animation: text-in 400ms ease-out;
+}
+
 @keyframes fade-in {
   from { opacity: 0; transform: translateY(-4px); }
 }

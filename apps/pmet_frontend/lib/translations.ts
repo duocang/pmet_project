@@ -44,7 +44,7 @@ const en = {
   'home.subtitle': 'Give PMET a gene list. It tests every pair of transcription factor motifs.',
   'home.start': 'Start analysis',
   'home.open': 'Open existing results',
-  'home.example': 'A real PMET run: {n} Arabidopsis genes that go up in the epidermis after pep1 treatment. Hover a cell to see where the two motifs sit.',
+  'home.example': 'An illustration of a PMET result. Click a cell for its genes.',
   'home.map.count': '{n} of {total} genes have both motifs in their promoter',
   'home.map.none': 'No promoter to show for this pair',
   'home.learn.what.title': 'What is PMET?',
@@ -541,9 +541,10 @@ const en = {
   'viz.page.page_of_prefix': 'Page',
   'viz.page.page_of_mid': 'of',
   'viz.modal.metric.padj': 'Adj. P-value',
-  'viz.modal.metric.genes': 'Genes',
-  'viz.modal.copy': 'Copy to clipboard',
   'viz.modal.close': 'Close',
+  'viz.panel.genes': 'shared genes',
+  'viz.panel.copy': 'Copy gene list',
+  'viz.panel.copied': 'Copied',
 
   // table column labels — also reused by the embedded TaskQuickLook
   'tviz.col.cluster': 'Cluster',
@@ -615,7 +616,7 @@ const zh: Record<keyof typeof en, string> = {
   'home.subtitle': '交给 PMET 一份基因列表，它会检验每一对转录因子 motif。',
   'home.start': '开始分析',
   'home.open': '打开已有结果',
-  'home.example': '真实的 PMET 运行结果：拟南芥表皮细胞经 pep1 处理后上调的 {n} 个基因。指向格子可以看到两个 motif 的位置。',
+  'home.example': 'PMET 结果示意图。点击格子查看基因。',
   'home.map.count': '{total} 个基因中，{n} 个的启动子同时含有这两个 motif',
   'home.map.none': '这对 motif 没有可展示的启动子',
   'home.learn.what.title': 'PMET 是什么？',
@@ -1105,9 +1106,10 @@ const zh: Record<keyof typeof en, string> = {
   'viz.page.page_of_prefix': '第',
   'viz.page.page_of_mid': '页 / 共',
   'viz.modal.metric.padj': '校正 P 值',
-  'viz.modal.metric.genes': '基因数',
-  'viz.modal.copy': '复制到剪贴板',
   'viz.modal.close': '关闭',
+  'viz.panel.genes': '共有基因',
+  'viz.panel.copy': '复制基因列表',
+  'viz.panel.copied': '已复制',
 
   // tasks/[id]/visualize
   'tviz.col.cluster': 'Cluster',

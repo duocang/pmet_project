@@ -51,6 +51,10 @@ module.exports = {
     },
   },
   plugins: [
-    plugin(({ addBase }) => addBase({ ':root': variables(LIGHT), '.dark': variables(DARK) })),
+    plugin(({ addBase, addVariant }) => {
+      addBase({ ':root': variables(LIGHT), '.dark': variables(DARK) })
+      // Little height: a phone on its side, or a low window.
+      addVariant('flat', '@media (min-width: 600px) and (max-height: 500px), (min-width: 1024px) and (max-height: 680px)')
+    }),
   ],
 }

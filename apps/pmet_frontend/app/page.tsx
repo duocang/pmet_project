@@ -1,26 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
+import PairPanel from '@/components/PairPanel';
 import PromoterMap, { PairGene } from '@/components/PromoterMap';
 import example from '@/lib/homeExample.json';
 import { useTranslation } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/translations';
 
-// A real run on TAIR10 promoters, the 24 motifs with the strongest pairs.
-// Each pair: row, column, p-value, genes with both motifs, positions in some of them.
-const PAIRS = (example.pairs as [number, number, number, number, PairGene[]][]).map(
-  ([row, col, p, count, genes]) => ({ row, col, p, count, genes }),
-);
+// An illustration. It started from a real run, but the motifs were picked to show three groups
+// of pairs and every promoter is drawn at full length.
+// Each pair: row, column, p-value, and the genes with both motifs.
+const PAIRS = (example.pairs as [number, number, number, PairGene[]][]).map(([row, col, p, genes]) => ({ row, col, p, genes }));
 type Pair = (typeof PAIRS)[number];
 const pairAt = ({ row, col }: Cell) => PAIRS[cellIndex(row, col)];
 
 // -log10(p) where each colour after the first one starts.
-const LEVELS = [1, 2, 4];
+const LEVELS = [1, 2, 3];
 const FILLS = PAIRS.map(({ p }) => `var(--cell-${LEVELS.filter((level) => -Math.log10(p) >= level).length})`);
 
-const TOUR = PAIRS.filter((pair) => pair.p < 1e-3 && pair.genes.length > 1).sort((a, b) => a.p - b.p);
+const TOUR = PAIRS.filter((pair) => pair.p < 0.01).sort((a, b) => a.p - b.p);
 
 const ENTRIES = [
   { mode: 'promoters_pre', label: 'GENE LIST' },
@@ -33,6 +33,8 @@ export default function HomePage() {
   const [selected, setSelected] = useState<Pair>(TOUR[0]);
   const [hovered, setHovered] = useState<Pair | null>(null);
   const [touring, setTouring] = useState(true);
+  const [panelOpen, setPanelOpen] = useState(false);
+  const closePanel = useCallback(() => setPanelOpen(false), []);
   const shown = hovered ?? selected;
   const a = example.motifs[shown.col];
   const b = example.motifs[shown.row];
@@ -47,14 +49,15 @@ export default function HomePage() {
     return () => clearInterval(timer);
   }, [touring, hovered]);
 
+  // On a computer all of this fits in the window: the heatmap takes the height that is left.
   return (
-    <div className="flex flex-col gap-12">
+    <div className="flex flex-col gap-8 lg:-mt-4 lg:h-[calc(100svh-6rem)] lg:min-h-[480px] lg:gap-4">
       {/* On small screens the headline comes first. */}
-      <section className="card max-lg:order-1">
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-xs text-slate-600">
+      <section className="card max-lg:order-1 lg:shrink-0 lg:py-4">
+        <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-xs text-slate-600">
           <p>
             <span className="mono mr-2 text-sm font-medium text-slate-900">{a} × {b}</span>
-            {t('home.map.count').replace('{n}', String(shown.count)).replace('{total}', String(example.clusterGenes))}
+            {t('home.map.count').replace('{n}', String(shown.genes.length)).replace('{total}', String(example.clusterGenes))}
           </p>
           <p className="mono flex gap-5">
             <span><i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm bg-[var(--motif-a)]" />{a}</span>
@@ -64,32 +67,21 @@ export default function HomePage() {
         <PromoterMap a={a} b={b} p={shown.p} genes={shown.genes} />
       </section>
 
-      <section className="grid items-center gap-10 lg:grid-cols-12">
-        <div className="lg:col-span-5">
-          <h1 className="whitespace-pre-line text-[40px] font-bold leading-[1.15] tracking-tight sm:text-[54px]">
+      <section className="grid min-h-[calc(100svh-7rem)] grid-rows-[auto_minmax(15rem,1fr)] gap-6 flat:grid-cols-2 flat:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-10">
+        <div className="self-center lg:col-span-5">
+          <h1 className="whitespace-pre-line text-[clamp(1.75rem,min(7svh,8.2vw),3.375rem)] font-bold flat:text-[1.75rem] leading-[1.15] tracking-tight">
             {t('home.title')}
           </h1>
-          <p className="mt-6 max-w-md text-lg leading-relaxed text-slate-600">{t('home.subtitle')}</p>
-          <div className="mt-8 flex flex-wrap items-center gap-6">
-            <Link href="/submit?mode=promoters_pre" className="btn-primary px-6 py-3 text-base">{t('home.start')}</Link>
+          <p className="mt-4 max-w-md text-lg leading-relaxed flat:mt-2 flat:text-sm text-slate-600">{t('home.subtitle')}</p>
+          <div className="mt-6 flex flex-wrap items-center gap-6 flat:mt-4 flat:gap-4">
+            <Link href="/submit?mode=promoters_pre" className="btn-primary px-6 py-3 text-base flat:py-2 flat:text-sm">{t('home.start')}</Link>
             <Link href="/visualize" className="text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900">
               {t('home.open')}
             </Link>
           </div>
-          <div className="mono mt-8 max-w-sm border-t border-hairline pt-6 text-xs text-slate-600">
-            <p className="mb-2">-log10(p)</p>
-            <div className="grid grid-cols-4 gap-px">
-              {['0', ...LEVELS.map(String)].map((from, i) => (
-                <span key={from}>
-                  <i className="mb-1 block h-2" style={{ background: `var(--cell-${i})` }} />
-                  {i === LEVELS.length ? `≥ ${from}` : `${from} – ${LEVELS[i]}`}
-                </span>
-              ))}
-            </div>
-          </div>
         </div>
 
-        <div className="lg:col-span-7">
+        <div className="relative lg:col-span-7">
           <PairHeatmap
             motifs={example.motifs}
             fills={FILLS}
@@ -97,21 +89,48 @@ export default function HomePage() {
             onHover={(cell) => setHovered(cell && pairAt(cell))}
             onSelect={(cell) => {
               setTouring(false);
+              setPanelOpen(true);
               setSelected(pairAt(cell));
             }}
+            className="absolute inset-0 h-full"
+            align="left"
           />
-          <p className="mt-2 text-xs text-slate-600">{t('home.example').replace('{n}', String(example.clusterGenes))}</p>
+          <PairPanel
+            pair={
+              panelOpen
+                ? {
+                    title: `${example.motifs[selected.col]} × ${example.motifs[selected.row]}`,
+                    entries: [{ label: example.cluster, colour: 'var(--motif-b)', p: selected.p, genes: selected.genes.map(([gene]) => gene) }],
+                  }
+                : null
+            }
+            pLabel={t('viz.data.col.pvalue')}
+            onClose={closePanel}
+          />
+          {/* In the empty half of the triangle. */}
+          <div className="mono pointer-events-none absolute right-0 top-0 w-36 text-[11px] leading-snug text-slate-600 sm:w-52 flat:!w-28">
+            <p className="mb-1.5">-log10(p)</p>
+            <div className="grid grid-cols-4 gap-px">
+              {['0', ...LEVELS.map(String)].map((from, i) => (
+                <span key={from}>
+                  <i className="mb-1 block h-2" style={{ background: `var(--cell-${i})` }} />
+                  {i === LEVELS.length ? `≥${from}` : `${from}–${LEVELS[i]}`}
+                </span>
+              ))}
+            </div>
+            <p className="mt-3 hidden font-sans sm:block flat:!hidden">{t('home.example')}</p>
+          </div>
         </div>
       </section>
 
-      <section className="grid gap-x-8 gap-y-6 border-t max-lg:order-2 border-hairline pt-8 md:grid-cols-3">
+      <section className="grid gap-x-8 gap-y-6 border-t border-hairline pt-8 max-lg:order-2 md:grid-cols-3 lg:shrink-0 lg:pt-4">
         {ENTRIES.map(({ mode, label }, i) => (
           <Link key={mode} href={`/submit?mode=${mode}`} className="group">
-            <p className="mono mb-1.5 text-xs text-primary-700">0{i + 1} / {label}</p>
-            <h2 className="mb-1 text-lg font-semibold group-hover:text-primary-700">
+            <p className="mono mb-1 text-xs text-primary-700">0{i + 1} / {label}</p>
+            <h2 className="text-base font-semibold group-hover:text-primary-700">
               {t(`submit.mode.${mode}` as TranslationKey)}
             </h2>
-            <p className="text-sm leading-relaxed text-slate-600">{t(`submit.mode.${mode}.subtitle` as TranslationKey)}</p>
+            <p className="mt-1 text-sm leading-relaxed text-slate-600 lg:line-clamp-2 lg:leading-snug">{t(`submit.mode.${mode}.subtitle` as TranslationKey)}</p>
           </Link>
         ))}
       </section>

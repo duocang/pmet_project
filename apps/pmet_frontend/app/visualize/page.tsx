@@ -4,6 +4,7 @@ import { processPmetResult } from '@/lib/pmetSelection';
 import { useState, useMemo, useCallback, useEffect, Suspense } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
+import PairPanel from '@/components/PairPanel';
 import StartView from '@/components/StartView';
 import { useTranslation } from '@/lib/i18n';
 import { buildHeatmap, clusterColours, Entry, fills, logP, overlapColour, savePng } from '@/lib/pairHeatmap';
@@ -135,20 +136,7 @@ function VisualizePageContent() {
   const [sortAsc, setSortAsc] = useState(kept.sortAsc);
   const [clickedCell, setClickedCell] = useState<OpenPair | null>(null);
   const [hovered, setHovered] = useState<(Cell & { panel: number; x: number; y: number }) | null>(null);
-  const [modalTabIdx, setModalTabIdx] = useState(0);
-  // How far the pair panel was dragged. It stays there for the next pair.
-  const [dragged, setDragged] = useState({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setClickedCell(null);
-    const onResize = () => setDragged({ x: 0, y: 0 }); // or it could be left outside the window
-    document.addEventListener('keydown', onKey);
-    window.addEventListener('resize', onResize);
-    return () => {
-      document.removeEventListener('keydown', onKey);
-      window.removeEventListener('resize', onResize);
-    };
-  }, []);
+  const closePair = useCallback(() => setClickedCell(null), []);
 
   useEffect(() => {
     Object.assign(kept, { allResults, fileName, uniquePairs, selectedCluster, maxMotifs, pAdj, tab, tablePage, pageSize, searchQuery, sortCol, sortAsc });
@@ -473,13 +461,10 @@ function VisualizePageContent() {
     setTablePage(0);
     setClickedCell(null);
   };
-  const open = clickedCell?.entries[modalTabIdx];
   const isOpen = (r: MotifResult) =>
-    open?.cluster === r.cluster && [r.motif1, r.motif2].every((m) => m === clickedCell?.motif1 || m === clickedCell?.motif2);
-  const openRow = (r: MotifResult) => {
-    setModalTabIdx(0);
+    clickedCell?.entries[0].cluster === r.cluster && [r.motif1, r.motif2].every((m) => m === clickedCell.motif1 || m === clickedCell.motif2);
+  const openRow = (r: MotifResult) =>
     setClickedCell({ motif1: r.motif1, motif2: r.motif2, entries: [{ cluster: r.cluster, pAdj: r.p_adj_bonf, genes: r.genes }] });
-  };
 
   // The cell under the pointer is marked in every panel, so clusters can be compared.
   const openAt = clickedCell && heatmap && [clickedCell.motif1, clickedCell.motif2].map((m) => heatmap.motifs.indexOf(m));
@@ -493,23 +478,6 @@ function VisualizePageContent() {
     { id: 'motifs', label: `Motif (${motifCount})`, download: downloadMotifsTsv, button: t('viz.motifs.download') },
   ] as const;
   const activeTab = tabs.find(({ id }) => id === tab)!;
-
-  const startDrag = (down: React.PointerEvent<HTMLElement>) => {
-    if ((down.target as Element).closest('button')) return;
-    const handle = down.currentTarget;
-    const box = handle.parentElement!.getBoundingClientRect();
-    const within = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-    handle.setPointerCapture(down.pointerId);
-    handle.onpointermove = (move) =>
-      setDragged({
-        x: dragged.x + within(move.clientX - down.clientX, 8 - box.left, window.innerWidth - 8 - box.right),
-        // Below the navigation bar, with at least the title in view.
-        y: dragged.y + within(move.clientY - down.clientY, 72 - box.top, window.innerHeight - 60 - box.top),
-      });
-    handle.onlostpointercapture = () => {
-      handle.onpointermove = null;
-    };
-  };
 
   const numberField = 'input-field w-20 px-2.5 py-1.5';
 
@@ -653,67 +621,18 @@ function VisualizePageContent() {
 
       <div className="relative mt-5">
         {/* Over the empty upper half of the triangle, and in view while the page scrolls. */}
-        {clickedCell && open && (
-          <div className="pointer-events-none sticky top-20 z-30 h-0">
-            <section
-              role="dialog"
-              aria-label={`${clickedCell.motif1} × ${clickedCell.motif2}`}
-              style={{ translate: `${dragged.x}px ${dragged.y}px` }}
-              className="fade-in pointer-events-auto absolute right-0 top-0 w-[340px] rounded-lg border border-slate-400 bg-surface p-5 shadow-xl max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto"
-            >
-              <div
-                onPointerDown={startDrag}
-                className="-mx-5 -mt-5 flex cursor-grab touch-none select-none items-start justify-between gap-4 px-5 pt-5 active:cursor-grabbing"
-              >
-                <h2 className="mono break-all font-semibold">
-                  {clickedCell.motif1} × {clickedCell.motif2}
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setClickedCell(null)}
-                  aria-label={t('viz.modal.close')}
-                  className="-mr-2 -mt-2 flex h-9 w-9 shrink-0 items-center justify-center text-xl leading-none text-slate-600 hover:text-slate-900"
-                >
-                  ×
-                </button>
-              </div>
-              <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                {clickedCell.entries.map((entry, i) => (
-                  <button
-                    key={entry.cluster}
-                    type="button"
-                    onClick={() => setModalTabIdx(i)}
-                    aria-pressed={entry.cluster === open.cluster}
-                    className={entry.cluster === open.cluster ? 'font-medium text-slate-900' : 'text-slate-600 hover:text-slate-900'}
-                  >
-                    <i className="mr-1.5 inline-block h-2.5 w-2.5 rounded-sm" style={{ background: clusterColorMap[entry.cluster] }} />
-                    {entry.cluster}
-                  </button>
-                ))}
-              </p>
-              <p className="mt-4 flex justify-between gap-4 text-xs text-slate-600">
-                <span>
-                  {t('viz.modal.metric.padj')} <b className="mono ml-1 text-sm text-slate-900">{open.pAdj.toExponential(2)}</b>
-                </span>
-                <span>
-                  {t('viz.modal.metric.genes')} <b className="mono ml-1 text-sm text-slate-900">{open.genes.length}</b>
-                </span>
-              </p>
-              <div className="mt-3 flex max-h-40 flex-wrap gap-1.5 overflow-y-auto">
-                {open.genes.map((g) => (
-                  <span key={g} className="mono rounded border border-hairline px-1.5 py-0.5 text-xs">{g}</span>
-                ))}
-              </div>
-              <button
-                type="button"
-                onClick={() => navigator.clipboard?.writeText(open.genes.join('\n'))}
-                className="mt-4 text-xs text-primary-700 underline underline-offset-4"
-              >
-                {t('viz.modal.copy')}
-              </button>
-            </section>
-          </div>
-        )}
+        <div className="pointer-events-none sticky top-20 z-30 h-0">
+          <PairPanel
+            pair={
+              clickedCell && {
+                title: `${clickedCell.motif1} × ${clickedCell.motif2}`,
+                entries: clickedCell.entries.map((e) => ({ label: e.cluster, colour: clusterColorMap[e.cluster], p: e.pAdj, genes: e.genes })),
+              }
+            }
+            pLabel={t('viz.modal.metric.padj')}
+            onClose={closePair}
+          />
+        </div>
 
         {pAdjWarning ? (
           <p className="py-16 text-center text-slate-600">{pAdjWarning}</p>
@@ -755,7 +674,6 @@ function VisualizePageContent() {
                     onHover={(cell, e) => setHovered(cell && { ...cell, panel, x: e.clientX, y: e.clientY })}
                     onSelect={({ row, col }) => {
                       const entries = cells[cellIndex(row, col)];
-                      setModalTabIdx(0);
                       setClickedCell(entries ? { motif1: heatmap.motifs[col], motif2: heatmap.motifs[row], entries } : null);
                     }}
                   />

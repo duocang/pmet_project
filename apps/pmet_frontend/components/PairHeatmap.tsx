@@ -53,10 +53,13 @@ interface Props {
   ripple?: boolean;
   onHover: (cell: Cell | null, event: PointerEvent) => void;
   onSelect: (cell: Cell) => void;
+  /** Its size: the drawing is scaled to fit inside. */
+  className?: string;
+  align?: 'left' | 'centre';
 }
 
 /** Lower triangle of a motif by motif table. Row 0 and the last column would be empty, so they are left out. */
-export default function PairHeatmap({ motifs, fills, active, ripple = true, onHover, onSelect }: Props) {
+export default function PairHeatmap({ motifs, fills, active, ripple = true, onHover, onSelect, className = 'max-h-[82vh]', align = 'centre' }: Props) {
   const cells = useRef<SVGGElement>(null);
   const size = motifs.length;
   const side = (size - 1) * CELL;
@@ -87,8 +90,9 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
   return (
     <svg
       viewBox={`0 0 ${width} ${side + label * 0.8 + 18}`}
-      className="heatmap mx-auto max-h-[82vh] w-full select-none font-mono text-[12px]"
+      className={`heatmap ${align === 'centre' ? 'mx-auto' : ''} w-full select-none font-mono text-[12px] ${className}`}
       style={{ maxWidth: width * 1.6 }}
+      preserveAspectRatio={align === 'centre' ? 'xMidYMin' : 'xMinYMin'}
       aria-hidden="true"
       onPointerOver={(e) => {
         const cell = cellOf(e);
