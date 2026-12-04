@@ -254,7 +254,7 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 5. Heterotypic 输出（另一份契约）
 
-`$heterotypic_output/motif_output.txt` 是 pairing 二进制的产物；它自己的 11 列 TSV 表头见主 [README](../../README.zh.md#结果)。
+`$heterotypic_output/motif_output.txt` 是 pairing 二进制的产物；它自己的 11 列 TSV 表头见主 [README](../../README.md#结果)。
 
 <a id="cn-6"></a>
 

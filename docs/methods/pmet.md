@@ -65,7 +65,7 @@ Goal: for each motif pair `(A, B)` and each user-defined gene cluster, score whe
 
 ## 4. From p-value to interpretation
 
-A row of `motif_output.txt` after stage 2 looks like (see main README §6 for the full column list and a worked example):
+A row of `motif_output.txt` after stage 2 looks like (see the [main README](../../README.md#results) for the full column list):
 
 ```
 cortex   AHL12   AHL12_2   3   248   442   0.784   0.784   1.0   1.0   AT1G05680;…
@@ -136,7 +136,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 
 ## 4. 从 p 值到结论
 
-阶段 2 跑完，`motif_output.txt` 一行长这样（完整列说明 + 翻译详见主 README §6）：
+阶段 2 跑完，`motif_output.txt` 一行长这样（完整列说明见[主 README](../../README.md#结果)）：
 
 ```
 cortex   AHL12   AHL12_2   3   248   442   0.784   0.784   1.0   1.0   AT1G05680;…

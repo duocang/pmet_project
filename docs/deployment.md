@@ -248,7 +248,7 @@ Periodic tasks worth scripting via cron or your scheduler:
 
 ## 8. Operational troubleshooting
 
-For first-run / "does it work at all" issues see [main README §10](../README.md#en-10). The list here is for "it was working and now it isn't":
+For first-run / "does it work at all" issues see [main README](../README.md#en). The list here is for "it was working and now it isn't":
 
 ### Worker stops processing tasks
 
@@ -553,7 +553,7 @@ make destroy
 
 ## 8. 运行期排错
 
-首跑 / "到底能不能用" 类问题看 [主 README §10](../README.md#cn-10)。这里列的是"原本能跑、现在不能"：
+首跑 / "到底能不能用" 类问题看 [主 README](../README.md#cn)。这里列的是"原本能跑、现在不能"：
 
 ### Worker 不再处理任务
 
