@@ -10,6 +10,33 @@ need_unpacked() {
         [[ $(od -An -tx1 -N2 "$f" | tr -d ' \n') != 1f8b ]] || die "$f is compressed: run gunzip on it first"
     done
 }
+# Fill `args` with the command line, long options replaced by the short ones that
+# the caller's usage text lists next to them. File names given from another folder
+# (PMET_FROM, set by ./pmet) become absolute, unless they only exist here.
+short_options() {
+    local help arg name short='' from=${PMET_FROM:-$PWD}
+    help=$(usage)
+    args=()
+    while (( $# )); do
+        arg=$1; shift
+        if [[ $arg == -- ]]; then args+=(-- "$@"); return; fi
+        if [[ $arg == --* ]]; then
+            name=${arg%%=*}
+            short=$(awk -v name="$name" '$1 ~ /^-[A-Za-z],$/ && $2 == name { print substr($1, 1, 2) }' <<< "$help")
+            [[ -n $short ]] || { usage >&2; die "unknown option $name"; }
+            args+=("$short")
+            [[ $arg == *=* ]] || continue
+            arg=${arg#*=}
+        fi
+        if [[ $short == -[samgdo] && -n $arg && $arg != /* && $from != "$PWD" ]] &&
+            [[ $short == -o || -e $from/$arg ]]; then
+            arg=$from/$arg
+        fi
+        short=$arg
+        args+=("$arg")
+    done
+}
+
 # Print the file to read: an unpacked copy of a .gz, else the file itself. Goes by
 # name only: the web application unpacks uploads itself, up to a size limit.
 unpacked() {  # <file> <copy>
@@ -127,7 +154,7 @@ count_motifs() {  # <meme_file>
 
 # ---- pairing ------------------------------------------------------------------
 
-# MinHash prefilter value for pmet_pairing -m. Off unless asked for: see
+# MinHash prefilter value for pmet_pair -m. Off unless asked for: see
 # docs/reference/minhash-calibration.md.
 #   PMET_MINHASH_MIN=N        use N
 #   PMET_MINHASH_DEFAULT=N    use N once the library reaches
@@ -189,7 +216,7 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     done
     [[ -d $index/fimohits ]] || die "index has no fimohits/: $index"
     need_file "$genes" "gene list"
-    need_bin pmet_pairing
+    need_bin pmet_pair
     mkdir -p "${out:?}"
     filter_genes "$genes" "$index/universe.txt" "$out/genes_used_PMET.txt" "$out/genes_not_found.txt"
     [[ -s $out/genes_used_PMET.txt ]] || die "no gene in $genes is in the index universe"
@@ -201,7 +228,7 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     [[ ! -f $index/poisson_model ]] || poisson=1
     # The engine reports progress and errors on stderr; both go to the log, and
     # a failure is repeated so that the caller sees the reason.
-    if ! build/pmet_pairing \
+    if ! build/pmet_pair \
         -x "$poisson" \
         -d "$index" -g "$out/genes_used_PMET.txt" -i "$4" \
         -p promoter_lengths.txt -b binomial_thresholds.txt -c IC.txt -f fimohits \
@@ -210,7 +237,7 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
         die "pairing failed (see $out/pmet.log)"
     fi
 
-    [[ -s $work/temp_results.txt ]] || die "pmet_pairing wrote no results (see $out/pmet.log)"
+    [[ -s $work/temp_results.txt ]] || die "pmet_pair wrote no results (see $out/pmet.log)"
     mv -f "$work/temp_results.txt" "$out/motif_output.txt"
     rm -rf "${work:?}"
 }

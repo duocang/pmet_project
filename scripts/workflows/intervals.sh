@@ -8,17 +8,17 @@ usage() {
     cat <<'EOF'
 Usage: ./pmet intervals [options]
 
-  -s <file>   interval sequences, FASTA or .gz  [data/demos/intervals/indexing/intervals.fa]
-  -m <file>   MEME motif library        [data/demos/intervals/indexing/motif_more.meme]
-  -g <file>   interval list, "interval" or "cluster<TAB>interval" per line
-                                        [data/demos/intervals/indexing/peaks.txt]
-  -k <int>    max hits per interval     [5]
-  -n <int>    intervals kept per motif, at most a fifth of them all  [5000]
-  -f <num>    FIMO p-value threshold    [0.05]
-  -c <int>    information content threshold  [4]
-  -t <int>    threads                   [4]
-  -o <dir>    results: indexing/ and pairing/  [results/cli/intervals]
-  -h          help
+  -s, --sequences <file>  interval sequences, FASTA or .gz  [data/demos/intervals/indexing/intervals.fa]
+  -m, --motifs <file>     MEME motif library  [data/demos/intervals/indexing/motif_more.meme]
+  -g, --genes <file>      interval list, "interval" or "cluster<TAB>interval" per line
+                          [data/demos/intervals/indexing/peaks.txt]
+  -k, --max-hits <int>    max hits per interval  [5]
+  -n, --top <int>         intervals kept per motif, at most a fifth of them all  [5000]
+  -f, --pvalue <num>      p-value threshold of a motif hit  [0.05]
+  -c, --ic <int>          information content threshold  [4]
+  -t, --threads <int>     threads  [4]
+  -o, --output <dir>      results: indexing/ and pairing/  [results/cli/intervals]
+  -h, --help              help
 EOF
 }
 
@@ -28,6 +28,8 @@ genes=data/demos/intervals/indexing/peaks.txt
 maxk=5 topn=5000 fimo=0.05 ic=4 threads=4
 root=results/cli/intervals
 
+short_options "$@"
+set -- ${args[@]+"${args[@]}"}
 while getopts ':s:m:g:k:n:f:c:t:o:h' opt; do
     case $opt in
         s) fasta=$OPTARG ;; m) meme=$OPTARG ;; g) genes=$OPTARG ;; k) maxk=$OPTARG ;;
@@ -47,7 +49,7 @@ need_file "$meme" "motif library"
 need_file "$genes" "interval list"
 need_unpacked "$meme" "$genes"
 need_cmd python3
-need_bin pmet_index pmet_pairing
+need_bin pmet_index pmet_pair
 
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp:?}"' EXIT

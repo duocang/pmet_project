@@ -12,23 +12,23 @@ usage() {
     cat <<'EOF'
 Usage: ./pmet elements [options]
 
-  -e <elem>   mRNA | exon | CDS | 3UTR | 5UTR          [mRNA]
-  -S <name>   isoform strategy: longest | merged       [longest]
-  -U          longest + mRNA only: keep the UTRs (default: first to last CDS base)
-  -N          exon only: also use genes and transcripts without a CDS
-  -s <file>   genome FASTA, or .gz      [data/reference/TAIR10.fasta]
-  -a <file>   GFF3 or GTF, or .gz       [data/reference/TAIR10.gff3]
-  -i <key>    GFF3 gene id attribute    [gene_id=]
-  -m <file>   MEME motif library        [data/motifs/Franco-Zorrilla_et_al_2014.meme]
-  -g <file>   gene list; repeatable     [every data/genes/*.txt]
-  -k <int>    max hits per sequence     [5]
-  -n <int>    sequences kept per motif, at most a fifth of them all  [5000]
-  -f <num>    FIMO p-value threshold    [0.05]
-  -c <int>    information content threshold  [4]
-  -t <int>    threads                   [4]
-  -o <dir>    output root               [results/cli/elements/<strategy>_<element>]
-  -K          keep intermediate files
-  -h          help
+  -e, --element <elem>     mRNA | exon | CDS | 3UTR | 5UTR  [mRNA]
+  -S, --strategy <name>    isoforms: longest | merged  [longest]
+  -U, --keep-utr           longest + mRNA only: keep the UTRs (default: first to last CDS base)
+  -N, --non-coding         exon only: also use genes and transcripts without a CDS
+  -s, --genome <file>      genome FASTA, or .gz  [data/reference/TAIR10.fasta]
+  -a, --annotation <file>  GFF3 or GTF, or .gz  [data/reference/TAIR10.gff3]
+  -i, --gene-id <key>      annotation attribute with the gene name  [gene_id=]
+  -m, --motifs <file>      MEME motif library  [data/motifs/Franco-Zorrilla_et_al_2014.meme]
+  -g, --genes <file>       gene list; repeatable  [every data/genes/*.txt]
+  -k, --max-hits <int>     max hits per sequence  [5]
+  -n, --top <int>          sequences kept per motif, at most a fifth of them all  [5000]
+  -f, --pvalue <num>       p-value threshold of a motif hit  [0.05]
+  -c, --ic <int>           information content threshold  [4]
+  -t, --threads <int>      threads  [4]
+  -o, --output <dir>       results  [results/cli/elements/<strategy>_<element>]
+  -K, --keep               keep intermediate files
+  -h, --help               help
 EOF
 }
 
@@ -38,6 +38,8 @@ anno=data/reference/TAIR10.gff3
 meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
 gff_key=gene_id= gene_lists=() maxk=5 topn=5000 fimo=0.05 ic=4 threads=4 root= keep=
 
+short_options "$@"
+set -- ${args[@]+"${args[@]}"}
 while getopts ':e:S:UNs:a:i:m:g:k:n:f:c:t:o:Kh' opt; do
     case $opt in
         e) element=$OPTARG ;; S) strategy=$OPTARG ;; U) mrnaFull=Yes ;; N) noncoding=Yes ;;
@@ -70,7 +72,7 @@ need_file "$anno" annotation
 need_file "$meme" "motif library"
 for f in "${gene_lists[@]}"; do need_file "$f" "gene list"; done
 need_cmd python3
-need_bin pmet_index pmet_pairing
+need_bin pmet_index pmet_pair
 tmp=$(mktemp -d)
 trap 'rm -rf "${tmp:?}"' EXIT
 fasta=$(unpacked "$genome" "$tmp/genome.fa")

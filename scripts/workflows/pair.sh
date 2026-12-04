@@ -6,19 +6,21 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: ./pmet pair -d <index_dir> -g <gene_list> [options]
+Usage: ./pmet pair -d <index> -g <gene_list> [options]
 
-  -d <dir>    index folder, or the name of a pre-computed one,
-              e.g. Arabidopsis_thaliana/CIS-BP2
-  -g <file>   gene list: "gene" or "cluster<TAB>gene" per line
-  -o <dir>    results                                  [results/cli/pair]
-  -c <int>    information content threshold            [4]
-  -t <int>    threads                                  [4]
-  -h          help
+  -d, --index <dir>     index folder, or the name of a pre-computed one,
+                        e.g. Arabidopsis_thaliana/CIS-BP2
+  -g, --genes <file>    gene list: "gene" or "cluster<TAB>gene" per line
+  -o, --output <dir>    results  [results/cli/pair]
+  -c, --ic <int>        information content threshold  [4]
+  -t, --threads <int>   threads  [4]
+  -h, --help            help
 EOF
 }
 
 index= genes= out=results/cli/pair ic=4 threads=4
+short_options "$@"
+set -- ${args[@]+"${args[@]}"}
 while getopts ':d:g:o:c:t:h' opt; do
     case $opt in
         d) index=$OPTARG ;; g) genes=$OPTARG ;; o) out=$OPTARG ;;

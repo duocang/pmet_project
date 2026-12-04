@@ -50,7 +50,7 @@ class BackendCommandTests(unittest.TestCase):
 
 
 class EntryPointTests(unittest.TestCase):
-    @unittest.skipUnless((REPO / "build" / "pmet_pairing").exists(), "needs 'make build'")
+    @unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "needs 'make build'")
     def test_paths_are_relative_to_the_callers_folder(self):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "my genes.txt").write_text("c\tAT1G05680\nc\tAT2G20120\n")
@@ -68,8 +68,27 @@ class ReadmeTests(unittest.TestCase):
                     continue
                 with self.subTest(script.name, language=part[:20]):
                     letters = re.search(r"getopts ':([^']+)'", script.read_text()).group(1).replace(":", "")
-                    listed = re.findall(r"^\| `-(\w)` \|", sections[script.stem], re.M)
-                    self.assertEqual(sorted(listed), sorted(letters))
+                    help_text = re.findall(r"^  -(\w), --([\w-]+)", script.read_text(), re.M)
+                    self.assertEqual(sorted(short for short, _ in help_text), sorted(letters))
+                    listed = re.findall(r"^\| `-(\w)`, `--([\w-]+)` \|", sections[script.stem], re.M)
+                    self.assertEqual(sorted(listed), sorted(help_text))
+
+
+class LongOptionTests(unittest.TestCase):
+    def expand(self, script, *args):
+        source = (REPO / "scripts" / "workflows" / f"{script}.sh").read_text()
+        usage = re.search(r"^usage\(\) \{.*?^\}", source, re.M | re.S).group(0)
+        done = subprocess.run(["bash", "-c", f"""set -euo pipefail
+            source scripts/workflows/common.sh; {usage}
+            short_options "$@"; printf '%s\\n' "${{args[@]}}" """, "-", *args], cwd=REPO, capture_output=True, text=True)
+        return done.stdout.splitlines() if done.returncode == 0 else done.stderr
+
+    def test_long_options_become_short_ones(self):
+        self.assertEqual(self.expand("promoter", "--genes", "my genes.txt", "-k", "3", "--length=500", "--poisson"),
+                         ["-g", "my genes.txt", "-k", "3", "-p", "500", "-P"])
+        self.assertEqual(self.expand("sweep", "--threads", "2", "--", "--genome", "g.fa"),
+                         ["-t", "2", "--", "--genome", "g.fa"])
+        self.assertIn("unknown option --genom", self.expand("promoter", "--genom", "x"))
 
 
 class DefaultsTests(unittest.TestCase):
@@ -183,7 +202,7 @@ class OutputSafetyTests(unittest.TestCase):
         self.assertIn("unknown species", done.stderr)
 
 
-@unittest.skipUnless((REPO / "build" / "pmet_pairing").exists(), "run 'make build' first")
+@unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "run 'make build' first")
 class ThreadCountTests(unittest.TestCase):
     def test_more_threads_than_comparisons_changes_nothing(self):
         demo = "data/demos/promoters/pairing/demo"

@@ -7,18 +7,23 @@ source scripts/workflows/common.sh
 
 usage() {
     cat <<'EOF'
-Usage: ./pmet sweep [-o <dir>] [-t <threads>] [-- <promoter options>]
+Usage: ./pmet sweep [options] [-- <promoter options>]
+
+  -o, --output <dir>    results, one folder per run: <list>_LEN*_K*_N*/  [results/cli/sweep]
+  -t, --threads <int>   threads  [8]
+  -h, --help            help
 
 Grid and gene lists come from the environment, space separated:
   LENGTHS   promoter lengths   [50 200 500 1000 1500 2500 5000]
   MAXKS     max hits           [1 2 3 4 5 6 7 8 9]
   TOPNS     promoters kept     [5000]
   GENES     gene list files    [the three TAIR10 example lists]
-Output: <dir>/<list>_LEN*_K*_N*/ [dir: results/cli/sweep]
 EOF
 }
 
 root=results/cli/sweep threads=8
+short_options "$@"
+set -- ${args[@]+"${args[@]}"}
 while getopts ':o:t:h' opt; do
     case $opt in
         o) root=$OPTARG ;; t) threads=$OPTARG ;;
@@ -28,6 +33,7 @@ while getopts ':o:t:h' opt; do
 done
 shift $((OPTIND - 1))
 [[ -n $root ]] || die "-o must not be empty"
+[[ $root == /* ]] || root=$PWD/$root       # promoter and pair resolve paths again
 
 read -r -a lengths <<< "${LENGTHS:-50 200 500 1000 1500 2500 5000}"
 read -r -a maxks   <<< "${MAXKS:-1 2 3 4 5 6 7 8 9}"

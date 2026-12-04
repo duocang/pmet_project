@@ -66,7 +66,7 @@ Gene names must be spelled as in the annotation. Files can be anywhere; relative
 
 ## Commands
 
-`./pmet <command> -h` prints the same options in the terminal. Every option has a default unless marked *required*.
+`./pmet <command> --help` prints the same options in the terminal. Each has a short and a long form: `-g my_genes.txt` and `--genes my_genes.txt` mean the same. Every option has a default unless marked *required*.
 
 ### `./pmet pair`
 
@@ -80,12 +80,12 @@ Tests a gene list against an index that already exists. This is the fastest way,
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-d` | index: a folder, or the name of a pre-computed one (`species/library`) | *required* |
-| `-g` | gene list | *required* |
-| `-o` | folder for the results | `results/cli/pair` |
-| `-c` | information content threshold, in bits: where hits of the two motifs overlap, they are dropped if both motifs have more than this in the shared bases | `4` |
-| `-t` | threads | `4` |
-| `-h` | show the help | |
+| `-d`, `--index` | index: a folder, or the name of a pre-computed one (`species/library`) | *required* |
+| `-g`, `--genes` | gene list | *required* |
+| `-o`, `--output` | folder for the results | `results/cli/pair` |
+| `-c`, `--ic` | information content threshold, in bits: where hits of the two motifs overlap, they are dropped if both motifs have more than this in the shared bases | `4` |
+| `-t`, `--threads` | threads | `4` |
+| `-h`, `--help` | show the help | |
 
 ### `./pmet promoter`
 
@@ -93,32 +93,32 @@ Cuts the promoters out of a genome, scans them for motifs, then tests your gene 
 
 ```bash
 ./pmet promoter -g my_genes.txt                                                          # Arabidopsis
-./pmet promoter -s genome.fa -a genes.gff3 -m motifs.meme -g my_genes.txt -o my_run      # another species
+./pmet promoter --genome genome.fa --annotation genes.gff3 --motifs motifs.meme --genes my_genes.txt --output my_run   # another species
 ./pmet promoter -g my_genes.txt -p 1500 -u No -t 8                                       # 1500 bp, without the 5' UTR
 ```
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-s` | genome | `data/reference/TAIR10.fasta` |
-| `-a` | annotation | `data/reference/TAIR10.gff3` |
-| `-m` | motifs | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
-| `-g` | gene list | `data/genes/genes_cell_type_treatment.txt` |
-| `-o` | folder for the results | `results/cli/promoter` |
-| `-i` | annotation attribute that holds the gene name | `gene_id=` |
-| `-F` | genes to index: `all`, or `strict` for rows of type `gene` only | `all` |
-| `-p` | promoter length upstream of the transcription start, in bp | `1000` |
-| `-G` | leave out this many bp next to the transcription start; above 0 this turns `-u` off | `0` |
-| `-v` | `NoOverlap` stops a promoter at the neighbouring gene, `AllowOverlap` does not | `NoOverlap` |
-| `-u` | include the 5' UTR, up to its first intron: `Yes` or `No` | `Yes` |
-| `-k` | most hits counted per motif and promoter | `5` |
-| `-n` | promoters kept per motif, at most a fifth of them all | `5000` |
-| `-f` | p-value up to which a match counts as a motif hit | `0.05` |
-| `-P` | score promoters with the Poisson instead of the binomial distribution | off |
-| `-c` | information content threshold, as for `pair` | `4` |
-| `-t` | threads | `4` |
-| `-I` | build the index only, without testing a gene list | off |
-| `-K` | keep intermediate files | off |
-| `-h` | show the help | |
+| `-s`, `--genome` | genome | `data/reference/TAIR10.fasta` |
+| `-a`, `--annotation` | annotation | `data/reference/TAIR10.gff3` |
+| `-m`, `--motifs` | motifs | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
+| `-g`, `--genes` | gene list | `data/genes/genes_cell_type_treatment.txt` |
+| `-o`, `--output` | folder for the results | `results/cli/promoter` |
+| `-i`, `--gene-id` | annotation attribute that holds the gene name | `gene_id=` |
+| `-F`, `--gene-features` | genes to index: `all`, or `strict` for rows of type `gene` only | `all` |
+| `-p`, `--length` | promoter length upstream of the transcription start, in bp | `1000` |
+| `-G`, `--gap` | leave out this many bp next to the transcription start; above 0 this turns `-u` off | `0` |
+| `-v`, `--overlap` | `NoOverlap` stops a promoter at the neighbouring gene, `AllowOverlap` does not | `NoOverlap` |
+| `-u`, `--utr` | include the 5' UTR, up to its first intron: `Yes` or `No` | `Yes` |
+| `-k`, `--max-hits` | most hits counted per motif and promoter | `5` |
+| `-n`, `--top` | promoters kept per motif, at most a fifth of them all | `5000` |
+| `-f`, `--pvalue` | p-value up to which a match counts as a motif hit | `0.05` |
+| `-P`, `--poisson` | score promoters with the Poisson instead of the binomial distribution | off |
+| `-c`, `--ic` | information content threshold, as for `pair` | `4` |
+| `-t`, `--threads` | threads | `4` |
+| `-I`, `--index-only` | build the index only, without testing a gene list | off |
+| `-K`, `--keep` | keep intermediate files | off |
+| `-h`, `--help` | show the help | |
 
 ### `./pmet intervals`
 
@@ -131,16 +131,16 @@ The same for sequences you supply, such as ATAC-seq or ChIP-seq peaks. The list 
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-s` | sequences, FASTA or `.gz` | `data/demos/intervals/indexing/intervals.fa` |
-| `-m` | motifs | `data/demos/intervals/indexing/motif_more.meme` |
-| `-g` | list of sequence names | `data/demos/intervals/indexing/peaks.txt` |
-| `-o` | folder for the results | `results/cli/intervals` |
-| `-k` | most hits counted per motif and sequence | `5` |
-| `-n` | sequences kept per motif, at most a fifth of them all | `5000` |
-| `-f` | p-value up to which a match counts as a motif hit | `0.05` |
-| `-c` | information content threshold, as for `pair` | `4` |
-| `-t` | threads | `4` |
-| `-h` | show the help | |
+| `-s`, `--sequences` | sequences, FASTA or `.gz` | `data/demos/intervals/indexing/intervals.fa` |
+| `-m`, `--motifs` | motifs | `data/demos/intervals/indexing/motif_more.meme` |
+| `-g`, `--genes` | list of sequence names | `data/demos/intervals/indexing/peaks.txt` |
+| `-o`, `--output` | folder for the results | `results/cli/intervals` |
+| `-k`, `--max-hits` | most hits counted per motif and sequence | `5` |
+| `-n`, `--top` | sequences kept per motif, at most a fifth of them all | `5000` |
+| `-f`, `--pvalue` | p-value up to which a match counts as a motif hit | `0.05` |
+| `-c`, `--ic` | information content threshold, as for `pair` | `4` |
+| `-t`, `--threads` | threads | `4` |
+| `-h`, `--help` | show the help | |
 
 ### `./pmet elements`
 
@@ -153,23 +153,23 @@ The same for transcribed sequences instead of promoters: one sequence per gene.
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-e` | `mRNA`, `exon`, `CDS`, `3UTR` or `5UTR` | `mRNA` |
-| `-S` | genes with several transcripts: `longest` takes the longest, `merged` combines them | `longest` |
-| `-U` | with `-e mRNA -S longest`: use the whole transcript, not only first to last coding base | off |
-| `-N` | with `-e exon`: include non-coding genes and transcripts | off |
-| `-s` | genome | `data/reference/TAIR10.fasta` |
-| `-a` | annotation | `data/reference/TAIR10.gff3` |
-| `-i` | annotation attribute that holds the gene name | `gene_id=` |
-| `-m` | motifs | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
-| `-g` | gene list; can be given several times | every list in `data/genes/` |
-| `-o` | folder for the results | `results/cli/elements/<strategy>_<element>` |
-| `-k` | most hits counted per motif and gene | `5` |
-| `-n` | genes kept per motif, at most a fifth of them all | `5000` |
-| `-f` | p-value up to which a match counts as a motif hit | `0.05` |
-| `-c` | information content threshold, as for `pair` | `4` |
-| `-t` | threads | `4` |
-| `-K` | keep intermediate files | off |
-| `-h` | show the help | |
+| `-e`, `--element` | `mRNA`, `exon`, `CDS`, `3UTR` or `5UTR` | `mRNA` |
+| `-S`, `--strategy` | genes with several transcripts: `longest` takes the longest, `merged` combines them | `longest` |
+| `-U`, `--keep-utr` | with `-e mRNA -S longest`: use the whole transcript, not only first to last coding base | off |
+| `-N`, `--non-coding` | with `-e exon`: include non-coding genes and transcripts | off |
+| `-s`, `--genome` | genome | `data/reference/TAIR10.fasta` |
+| `-a`, `--annotation` | annotation | `data/reference/TAIR10.gff3` |
+| `-i`, `--gene-id` | annotation attribute that holds the gene name | `gene_id=` |
+| `-m`, `--motifs` | motifs | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
+| `-g`, `--genes` | gene list; can be given several times | every list in `data/genes/` |
+| `-o`, `--output` | folder for the results | `results/cli/elements/<strategy>_<element>` |
+| `-k`, `--max-hits` | most hits counted per motif and gene | `5` |
+| `-n`, `--top` | genes kept per motif, at most a fifth of them all | `5000` |
+| `-f`, `--pvalue` | p-value up to which a match counts as a motif hit | `0.05` |
+| `-c`, `--ic` | information content threshold, as for `pair` | `4` |
+| `-t`, `--threads` | threads | `4` |
+| `-K`, `--keep` | keep intermediate files | off |
+| `-h`, `--help` | show the help | |
 
 ### `./pmet sweep`
 
@@ -182,13 +182,13 @@ LENGTHS="500 1000" MAXKS="5" ./pmet sweep -- -s genome.fa -a genes.gff3
 
 | Option | Meaning | Default |
 | --- | --- | --- |
-| `-o` | folder for the results | `results/cli/sweep` |
-| `-t` | threads | `8` |
-| `-h` | show the help | |
+| `-o`, `--output` | folder for the results | `results/cli/sweep` |
+| `-t`, `--threads` | threads | `8` |
+| `-h`, `--help` | show the help | |
 | `LENGTHS` | promoter lengths (`-p`) | `50 200 500 1000 1500 2500 5000` |
 | `MAXKS` | hits per promoter (`-k`) | `1 2 3 4 5 6 7 8 9` |
 | `TOPNS` | promoters per motif (`-n`) | `5000` |
-| `GENES` | gene lists; relative paths start from the repository | the cell type, salt and heat lists in `data/genes/` |
+| `GENES` | gene lists | the cell type, salt and heat lists in `data/genes/` |
 
 ### `./pmet fetch`
 
@@ -276,6 +276,10 @@ docs/      method and reference pages, listed in docs/README.md
 results/   everything PMET writes
 ```
 
+## License
+
+[MIT](LICENSE)
+
 ---
 
 <a id="cn"></a>
@@ -344,7 +348,7 @@ heat_up AT5G12020
 
 ## 命令
 
-`./pmet <命令> -h` 会在终端里列出同样的参数。除了标“必填”的，其余参数都有默认值。
+`./pmet <命令> --help` 会在终端里列出同样的参数。每个参数都有短和长两种写法：`-g my_genes.txt` 和 `--genes my_genes.txt` 是一回事。除了标“必填”的，其余参数都有默认值。
 
 ### `./pmet pair`
 
@@ -358,12 +362,12 @@ heat_up AT5G12020
 
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
-| `-d` | 索引：目录，或预计算索引的名字（`物种/motif 库`） | 必填 |
-| `-g` | 基因列表 | 必填 |
-| `-o` | 结果目录 | `results/cli/pair` |
-| `-c` | 信息量（IC）阈值，单位 bit：两个 motif 的命中位置重叠时，如果重叠部分的信息量在两个 motif 中都超过它，就丢弃这些命中 | `4` |
-| `-t` | 线程数 | `4` |
-| `-h` | 显示帮助 | |
+| `-d`, `--index` | 索引：目录，或预计算索引的名字（`物种/motif 库`） | 必填 |
+| `-g`, `--genes` | 基因列表 | 必填 |
+| `-o`, `--output` | 结果目录 | `results/cli/pair` |
+| `-c`, `--ic` | 信息量（IC）阈值，单位 bit：两个 motif 的命中位置重叠时，如果重叠部分的信息量在两个 motif 中都超过它，就丢弃这些命中 | `4` |
+| `-t`, `--threads` | 线程数 | `4` |
+| `-h`, `--help` | 显示帮助 | |
 
 ### `./pmet promoter`
 
@@ -371,32 +375,32 @@ heat_up AT5G12020
 
 ```bash
 ./pmet promoter -g my_genes.txt                                                          # 拟南芥
-./pmet promoter -s genome.fa -a genes.gff3 -m motifs.meme -g my_genes.txt -o my_run      # 其它物种
+./pmet promoter --genome genome.fa --annotation genes.gff3 --motifs motifs.meme --genes my_genes.txt --output my_run   # 其它物种
 ./pmet promoter -g my_genes.txt -p 1500 -u No -t 8                                       # 1500 bp，不含 5' UTR
 ```
 
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
-| `-s` | 基因组 | `data/reference/TAIR10.fasta` |
-| `-a` | 注释 | `data/reference/TAIR10.gff3` |
-| `-m` | motif | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
-| `-g` | 基因列表 | `data/genes/genes_cell_type_treatment.txt` |
-| `-o` | 结果目录 | `results/cli/promoter` |
-| `-i` | 注释中保存基因名的属性 | `gene_id=` |
-| `-F` | 索引哪些基因：`all` 为全部，`strict` 只要类型为 `gene` 的行 | `all` |
-| `-p` | 转录起点上游的启动子长度（bp） | `1000` |
-| `-G` | 去掉紧邻转录起点的若干 bp；大于 0 时会关闭 `-u` | `0` |
-| `-v` | `NoOverlap` 让启动子在相邻基因处截止，`AllowOverlap` 不截止 | `NoOverlap` |
-| `-u` | 是否包含 5' UTR（到第一个内含子为止）：`Yes` 或 `No` | `Yes` |
-| `-k` | 每个 motif 在每个启动子中最多计入的命中数 | `5` |
-| `-n` | 每个 motif 保留的启动子数，最多为总数的五分之一 | `5000` |
-| `-f` | 匹配的 p 值不超过它才算命中 | `0.05` |
-| `-P` | 用泊松分布代替二项分布给启动子打分 | 关 |
-| `-c` | 信息量阈值，同 `pair` | `4` |
-| `-t` | 线程数 | `4` |
-| `-I` | 只建索引，不分析基因列表 | 关 |
-| `-K` | 保留中间文件 | 关 |
-| `-h` | 显示帮助 | |
+| `-s`, `--genome` | 基因组 | `data/reference/TAIR10.fasta` |
+| `-a`, `--annotation` | 注释 | `data/reference/TAIR10.gff3` |
+| `-m`, `--motifs` | motif | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
+| `-g`, `--genes` | 基因列表 | `data/genes/genes_cell_type_treatment.txt` |
+| `-o`, `--output` | 结果目录 | `results/cli/promoter` |
+| `-i`, `--gene-id` | 注释中保存基因名的属性 | `gene_id=` |
+| `-F`, `--gene-features` | 索引哪些基因：`all` 为全部，`strict` 只要类型为 `gene` 的行 | `all` |
+| `-p`, `--length` | 转录起点上游的启动子长度（bp） | `1000` |
+| `-G`, `--gap` | 去掉紧邻转录起点的若干 bp；大于 0 时会关闭 `-u` | `0` |
+| `-v`, `--overlap` | `NoOverlap` 让启动子在相邻基因处截止，`AllowOverlap` 不截止 | `NoOverlap` |
+| `-u`, `--utr` | 是否包含 5' UTR（到第一个内含子为止）：`Yes` 或 `No` | `Yes` |
+| `-k`, `--max-hits` | 每个 motif 在每个启动子中最多计入的命中数 | `5` |
+| `-n`, `--top` | 每个 motif 保留的启动子数，最多为总数的五分之一 | `5000` |
+| `-f`, `--pvalue` | 匹配的 p 值不超过它才算命中 | `0.05` |
+| `-P`, `--poisson` | 用泊松分布代替二项分布给启动子打分 | 关 |
+| `-c`, `--ic` | 信息量阈值，同 `pair` | `4` |
+| `-t`, `--threads` | 线程数 | `4` |
+| `-I`, `--index-only` | 只建索引，不分析基因列表 | 关 |
+| `-K`, `--keep` | 保留中间文件 | 关 |
+| `-h`, `--help` | 显示帮助 | |
 
 ### `./pmet intervals`
 
@@ -409,16 +413,16 @@ heat_up AT5G12020
 
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
-| `-s` | 序列，FASTA 或 `.gz` | `data/demos/intervals/indexing/intervals.fa` |
-| `-m` | motif | `data/demos/intervals/indexing/motif_more.meme` |
-| `-g` | 序列名列表 | `data/demos/intervals/indexing/peaks.txt` |
-| `-o` | 结果目录 | `results/cli/intervals` |
-| `-k` | 每个 motif 在每条序列中最多计入的命中数 | `5` |
-| `-n` | 每个 motif 保留的序列数，最多为总数的五分之一 | `5000` |
-| `-f` | 匹配的 p 值不超过它才算命中 | `0.05` |
-| `-c` | 信息量阈值，同 `pair` | `4` |
-| `-t` | 线程数 | `4` |
-| `-h` | 显示帮助 | |
+| `-s`, `--sequences` | 序列，FASTA 或 `.gz` | `data/demos/intervals/indexing/intervals.fa` |
+| `-m`, `--motifs` | motif | `data/demos/intervals/indexing/motif_more.meme` |
+| `-g`, `--genes` | 序列名列表 | `data/demos/intervals/indexing/peaks.txt` |
+| `-o`, `--output` | 结果目录 | `results/cli/intervals` |
+| `-k`, `--max-hits` | 每个 motif 在每条序列中最多计入的命中数 | `5` |
+| `-n`, `--top` | 每个 motif 保留的序列数，最多为总数的五分之一 | `5000` |
+| `-f`, `--pvalue` | 匹配的 p 值不超过它才算命中 | `0.05` |
+| `-c`, `--ic` | 信息量阈值，同 `pair` | `4` |
+| `-t`, `--threads` | 线程数 | `4` |
+| `-h`, `--help` | 显示帮助 | |
 
 ### `./pmet elements`
 
@@ -431,23 +435,23 @@ heat_up AT5G12020
 
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
-| `-e` | `mRNA`、`exon`、`CDS`、`3UTR` 或 `5UTR` | `mRNA` |
-| `-S` | 一个基因有多个转录本时：`longest` 取最长的，`merged` 合并全部 | `longest` |
-| `-U` | 配合 `-e mRNA -S longest`：用整条转录本，而不只是第一个到最后一个编码碱基 | 关 |
-| `-N` | 配合 `-e exon`：也包含非编码的基因和转录本 | 关 |
-| `-s` | 基因组 | `data/reference/TAIR10.fasta` |
-| `-a` | 注释 | `data/reference/TAIR10.gff3` |
-| `-i` | 注释中保存基因名的属性 | `gene_id=` |
-| `-m` | motif | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
-| `-g` | 基因列表，可以重复写多次 | `data/genes/` 里的全部列表 |
-| `-o` | 结果目录 | `results/cli/elements/<strategy>_<element>` |
-| `-k` | 每个 motif 在每个基因中最多计入的命中数 | `5` |
-| `-n` | 每个 motif 保留的基因数，最多为总数的五分之一 | `5000` |
-| `-f` | 匹配的 p 值不超过它才算命中 | `0.05` |
-| `-c` | 信息量阈值，同 `pair` | `4` |
-| `-t` | 线程数 | `4` |
-| `-K` | 保留中间文件 | 关 |
-| `-h` | 显示帮助 | |
+| `-e`, `--element` | `mRNA`、`exon`、`CDS`、`3UTR` 或 `5UTR` | `mRNA` |
+| `-S`, `--strategy` | 一个基因有多个转录本时：`longest` 取最长的，`merged` 合并全部 | `longest` |
+| `-U`, `--keep-utr` | 配合 `-e mRNA -S longest`：用整条转录本，而不只是第一个到最后一个编码碱基 | 关 |
+| `-N`, `--non-coding` | 配合 `-e exon`：也包含非编码的基因和转录本 | 关 |
+| `-s`, `--genome` | 基因组 | `data/reference/TAIR10.fasta` |
+| `-a`, `--annotation` | 注释 | `data/reference/TAIR10.gff3` |
+| `-i`, `--gene-id` | 注释中保存基因名的属性 | `gene_id=` |
+| `-m`, `--motifs` | motif | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
+| `-g`, `--genes` | 基因列表，可以重复写多次 | `data/genes/` 里的全部列表 |
+| `-o`, `--output` | 结果目录 | `results/cli/elements/<strategy>_<element>` |
+| `-k`, `--max-hits` | 每个 motif 在每个基因中最多计入的命中数 | `5` |
+| `-n`, `--top` | 每个 motif 保留的基因数，最多为总数的五分之一 | `5000` |
+| `-f`, `--pvalue` | 匹配的 p 值不超过它才算命中 | `0.05` |
+| `-c`, `--ic` | 信息量阈值，同 `pair` | `4` |
+| `-t`, `--threads` | 线程数 | `4` |
+| `-K`, `--keep` | 保留中间文件 | 关 |
+| `-h`, `--help` | 显示帮助 | |
 
 ### `./pmet sweep`
 
@@ -460,13 +464,13 @@ LENGTHS="500 1000" MAXKS="5" ./pmet sweep -- -s genome.fa -a genes.gff3
 
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
-| `-o` | 结果目录 | `results/cli/sweep` |
-| `-t` | 线程数 | `8` |
-| `-h` | 显示帮助 | |
+| `-o`, `--output` | 结果目录 | `results/cli/sweep` |
+| `-t`, `--threads` | 线程数 | `8` |
+| `-h`, `--help` | 显示帮助 | |
 | `LENGTHS` | 启动子长度（`-p`） | `50 200 500 1000 1500 2500 5000` |
 | `MAXKS` | 每个启动子的命中数（`-k`） | `1 2 3 4 5 6 7 8 9` |
 | `TOPNS` | 每个 motif 的启动子数（`-n`） | `5000` |
-| `GENES` | 基因列表；相对路径从仓库目录算起 | `data/genes/` 里的细胞类型、盐和热三份列表 |
+| `GENES` | 基因列表 | `data/genes/` 里的细胞类型、盐和热三份列表 |
 
 ### `./pmet fetch`
 
@@ -553,3 +557,7 @@ tests/     见 tests/README.md
 docs/      方法和参考文档，目录见 docs/README.md
 results/   PMET 的全部输出
 ```
+
+## 许可证
+
+[MIT](LICENSE)
