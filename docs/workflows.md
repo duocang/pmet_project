@@ -38,4 +38,6 @@ The index format is specified in [methods/homotypic-contract.md](methods/homotyp
 
 ![What each element type indexes](figures/gff3-element-options-en.svg)
 
-`-S longest` takes, per gene, the isoform with the greatest total element length; `-S merged` takes the union over isoforms. For `-e mRNA`, `-U` keeps the UTRs.
+`-S longest` takes, per gene, the isoform with the greatest total element length; `-S merged` takes the union over isoforms. With `longest`, `-e mRNA` runs from the first to the last CDS base, introns included, and `-U` gives the whole transcript; `merged` always uses whole transcripts.
+
+A gene's fragments are joined into one sequence, separated by an N that no motif hit can span, so a gene is scored once however many exons it has. Fragments under 30 bp are dropped. Sequence shared by overlapping genes is kept in each of them; in TAIR10 that affects 27% of genes for `exon` and 2% for `CDS`.
