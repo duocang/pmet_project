@@ -49,7 +49,7 @@ $homotypic_output/
 ├── IC.txt                     required, deterministic
 ├── universe.txt               required, deterministic
 └── fimohits/
-    └── <motif>.txt            required, one file per motif in MEME
+    └── <motif>.bin            required, one file per motif with a hit (older indexes: .txt)
 ```
 
 <a id="en-3"></a>
@@ -89,13 +89,12 @@ $homotypic_output/
 - Lines: unique gene IDs that survived the indexing universe filter (length ≥ minimum, valid coordinates, etc.).
 - Used by: `grep -Ff universe.txt user_genes` to filter the user's gene list before invoking pairing.
 
-### `fimohits/<motif>.txt`
+### `fimohits/<motif>.bin` (older indexes: `.txt`)
 
 - One file per motif listed in `binomial_thresholds.txt` (and therefore in `IC.txt`).
-- FIMO TSV format with the indexing pipeline's per-gene top-k filtering and binomial thresholding already applied.
-- Columns relevant to pairing:
-  - column 2 — `gene_id` (must be in `universe.txt`).
-  - column 7 — `p-value` (float; must be `< the motif's threshold` from `binomial_thresholds.txt`).
+- Little-endian binary starting with `PMETBN01`: the motif name, the gene names, then start, stop, strand, score and p-value of every hit. The byte layout is in [`indexing-spec.md`](indexing-spec.md).
+- Older indexes hold tab-separated text instead: `motif gene start stop strand score p-value`. Pairing reads both.
+- The per-gene top-k and top-N filters are already applied. Pairing uses the strand to resolve overlapping hits.
 - Used by: `-f $homotypic_output/fimohits` argument to PMET pairing binaries.
 
 <a id="en-4"></a>
@@ -106,7 +105,7 @@ These hold across the contract and are checked by the Python validator:
 
 1. `set(motifs in binomial_thresholds.txt)` == `set(basenames of fimohits/*)`, and both are in `IC.txt`. A motif without any hit has only its `IC.txt` row.
 2. `set(genes in promoter_lengths.txt)` ⊆ `set(genes in universe.txt)`.
-3. Every gene mentioned in any `fimohits/<motif>.txt` (column 2) is in `universe.txt`.
+3. Every gene mentioned in a `fimohits/` file is in `universe.txt`. The validator checks this for text files; pairing checks it for binary files when it loads them.
 4. No empty files; no duplicate motif names; no duplicate gene names within a single file.
 
 To run the validator manually on any homotypic directory:
@@ -119,7 +118,7 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 **Produces** — stdout report of pass / fail per invariant; exit 0 only if all four pass.
 
-**How to read it** — non-zero exit + a failed invariant line names the offending file. Common failures: a motif in `binomial_thresholds.txt` has no corresponding `fimohits/<motif>.txt` (the FIMO batch for it failed); a gene appears in `fimohits/<motif>.txt` column 2 but not in `universe.txt` (the universe filter ran after FIMO and dropped it).
+**How to read it** — non-zero exit + a failed invariant line names the offending file. Common failures: a motif in `binomial_thresholds.txt` has no corresponding file in `fimohits/` (its scan failed); a gene appears in a text hit file but not in `universe.txt` (the universe filter ran after FIMO and dropped it).
 
 <a id="en-5"></a>
 
@@ -180,7 +179,7 @@ $homotypic_output/
 ├── IC.txt                     必需，确定性
 ├── universe.txt               必需，确定性
 └── fimohits/
-    └── <motif>.txt            必需，每个 MEME 里的 motif 一份
+    └── <motif>.bin            必需，每个有命中的 motif 一份（旧索引为 .txt）
 ```
 
 <a id="cn-3"></a>
@@ -220,13 +219,12 @@ $homotypic_output/
 - 行：indexing universe 过滤后留下的、唯一的 gene ID（长度 ≥ 最小值、坐标合法等）。
 - 谁用：跑 pairing 之前，用 `grep -Ff universe.txt user_genes` 过用户的基因列表。
 
-### `fimohits/<motif>.txt`
+### `fimohits/<motif>.bin`（旧索引为 `.txt`）
 
 - 每个 `binomial_thresholds.txt`（与 `IC.txt`）里列出的 motif 一份。
-- FIMO TSV 格式，已经应用了 indexing pipeline 的 per-gene top-k 过滤和 binomial 阈值。
-- pairing 关心的列：
-  - 第 2 列 —— `gene_id`（必须在 `universe.txt` 里）。
-  - 第 7 列 —— `p-value`（浮点；必须 `< binomial_thresholds.txt` 里这个 motif 的 threshold）。
+- 小端二进制，以 `PMETBN01` 开头：依次是 motif 名、基因名，以及每个命中的起点、终点、链、得分和 p 值。字节布局见 [`indexing-spec.md`](indexing-spec.md)。
+- 旧索引是 TAB 分隔的文本：`motif gene start stop strand score p-value`。pairing 两种都能读。
+- 每个基因的 top-k 和 top-N 过滤已经做完。pairing 用链方向判断重叠的命中。
 - 谁用：PMET pairing 二进制的 `-f $homotypic_output/fimohits` 参数。
 
 <a id="cn-4"></a>
@@ -237,7 +235,7 @@ $homotypic_output/
 
 1. `set(binomial_thresholds.txt 的 motifs)` == `set(fimohits/* 的文件名)`，且都在 `IC.txt` 里。没有任何命中的 motif 只在 `IC.txt` 里有一行。
 2. `set(promoter_lengths.txt 的 genes)` ⊆ `set(universe.txt 的 genes)`。
-3. `fimohits/<motif>.txt` 第 2 列里出现的每个 gene 都在 `universe.txt` 里。
+3. `fimohits/` 文件里出现的每个 gene 都在 `universe.txt` 里。文本文件由 validator 检查，二进制文件由 pairing 加载时检查。
 4. 文件不能空；motif 名不能重；同一个文件内 gene 名不能重。
 
 手动对任意 homotypic 目录跑 validator：
@@ -250,7 +248,7 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 **产出** —— stdout 逐项不变量的 pass / fail 报告；只有 4 项全过 exit 0。
 
-**怎么解读** —— 退出非 0 + 某条不变量 fail 的行会指出有问题的文件。常见失败：`binomial_thresholds.txt` 里某个 motif 没有对应的 `fimohits/<motif>.txt`（它那一批 FIMO 跑挂了）；`fimohits/<motif>.txt` 第 2 列里的 gene 不在 `universe.txt` 里（universe 过滤是在 FIMO 之后跑的、把它丢了）。
+**怎么解读** —— 退出非 0 + 某条不变量 fail 的行会指出有问题的文件。常见失败：`binomial_thresholds.txt` 里某个 motif 在 `fimohits/` 里没有对应文件（扫描失败）；文本命中文件里的 gene 不在 `universe.txt` 里（universe 过滤是在 FIMO 之后跑的、把它丢了）。
 
 <a id="cn-5"></a>
 

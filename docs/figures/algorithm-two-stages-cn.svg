@@ -59,7 +59,7 @@
   <rect x="595" y="55" width="475" height="32" rx="10" fill="#0f766e" opacity="0.18"/>
   <rect x="595" y="85" width="475" height="2" fill="#0f766e"/>
   <text x="832" y="76" text-anchor="middle" font-size="14" font-weight="700" fill="#134e4a">Step 2 — PAIRING</text>
-  <text x="832" y="105" text-anchor="middle" font-size="11" font-style="italic" fill="#134e4a">异型 — 找协同富集的 motif pair</text>
+  <text x="832" y="105" text-anchor="middle" font-size="11" font-style="italic" fill="#134e4a">异型 — 检验 motif pair 是否富集</text>
 
   <rect x="625" y="120" width="415" height="48" rx="6" fill="#ffffff" stroke="#dbe5e8" stroke-width="1"/>
   <text x="832" y="142" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">我的基因列表（感兴趣的一群基因）</text>
@@ -80,7 +80,7 @@
   <text x="645" y="378" font-size="12" font-weight="700" fill="#0f172a" font-family="ui-monospace, SF Mono, Menlo, monospace">motif_output.txt</text>
   <text x="660" y="397" font-size="10" font-family="ui-monospace, SF Mono, Menlo, monospace" fill="#0f766e">cluster | m1 | m2 | p_raw | adj_p_BH | …</text>
   <text x="645" y="420" font-size="10" fill="#475569">共 11 列，按 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">adj_p_BH</tspan> 排序</text>
-  <text x="645" y="438" font-size="10" fill="#475569">每行 = 一次 (cluster, m₁, m₂) 协同性</text>
+  <text x="645" y="438" font-size="10" fill="#475569">每行 = 一次 (cluster, m₁, m₂) 的富集</text>
   <text x="645" y="453" font-size="10" fill="#475569">检验结果</text>
   </g>
 
