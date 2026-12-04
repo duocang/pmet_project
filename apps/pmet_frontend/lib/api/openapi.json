@@ -1668,7 +1668,7 @@
             "title": "Task Id"
           },
           "utr5": {
-            "default": "No",
+            "default": "Yes",
             "enum": [
               "Yes",
               "No"

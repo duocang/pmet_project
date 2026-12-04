@@ -1433,7 +1433,7 @@ export interface components {
             task_id?: string | null;
             /**
              * Utr5
-             * @default No
+             * @default Yes
              * @enum {string}
              */
             utr5: "Yes" | "No";

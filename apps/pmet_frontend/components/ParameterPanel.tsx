@@ -25,7 +25,7 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
   const maxMatchValue = isPre ? (fixedParams?.max_match ?? params.max_match) : params.max_match;
   const fimoThresholdValue = isPre ? (fixedParams?.fimo_threshold ?? params.fimo_threshold) : params.fimo_threshold;
   const icThresholdValue = isPre ? (fixedParams?.ic_threshold ?? params.ic_threshold) : params.ic_threshold;
-  const utr5Value = isPre ? (fixedParams?.utr5 ?? params.utr5 ?? 'No') : (params.utr5 ?? 'No');
+  const utr5Value = isPre ? (fixedParams?.utr5 ?? params.utr5 ?? 'Yes') : (params.utr5 ?? 'Yes');
   const overlapValue = isPre
     ? (fixedParams?.promoters_overlap ?? params.promoters_overlap ?? 'NoOverlap')
     : (params.promoters_overlap ?? 'NoOverlap');

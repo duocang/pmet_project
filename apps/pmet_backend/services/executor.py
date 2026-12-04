@@ -270,7 +270,7 @@ class PMETExecutor:
             "-p", str(meta.get("promoter_length", 1000)),
             "-f", str(meta.get("fimo_threshold", 0.05)),
             "-v", meta.get("promoters_overlap", "NoOverlap"),
-            "-u", meta.get("utr5", "No"),
+            "-u", meta.get("utr5", "Yes"),
             "-t", str(config.NCPU),
             "-c", str(meta.get("ic_threshold", 4)),
             "-x", str(pair_dir),

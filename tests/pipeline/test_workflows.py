@@ -59,6 +59,12 @@ class DefaultsTests(unittest.TestCase):
         store = (REPO / "apps/pmet_frontend/lib/store.ts").read_text()
         self.assertIn(f"ic_threshold: {web},", store)
 
+    def test_web_and_command_line_share_the_utr_choice(self):
+        from pmet_backend.api.models.task import TaskCreate
+        default = re.search(r"\butr=(Yes|No)\b", (REPO / "scripts/workflows/promoter.sh").read_text()).group(1)
+        self.assertEqual(TaskCreate.model_fields["utr5"].default, default)
+        self.assertIn(f"utr5: '{default}',", (REPO / "apps/pmet_frontend/lib/store.ts").read_text())
+
 
 class GeneFilterTests(unittest.TestCase):
     def filter(self, genes):

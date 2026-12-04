@@ -74,7 +74,7 @@ const defaultParams: ModeParams = {
   promoter_num: 5000,
   fimo_threshold: 0.05,
   promoter_length: 1000,
-  utr5: 'No',
+  utr5: 'Yes',
   promoters_overlap: 'NoOverlap',
 };
 

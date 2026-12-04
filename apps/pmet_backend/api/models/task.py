@@ -49,7 +49,7 @@ class TaskCreate(BaseModel):
 
     # promoters mode specific
     promoter_length: int = Field(default=1000, ge=1, le=100_000)
-    utr5: Literal["Yes", "No"] = "No"
+    utr5: Literal["Yes", "No"] = "Yes"
     promoters_overlap: Literal["NoOverlap", "AllowOverlap"] = "NoOverlap"
 
     # File paths (relative to result dir)
