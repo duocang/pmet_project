@@ -1,22 +1,14 @@
 #!/usr/bin/env python3
 """Collapse per-interval PMETBN01 fimohits to per-gene entries.
 
-Element pipelines (06_elements_longest.sh / 07_elements_merged.sh) tag each
-isoform fragment with __GENE__N to keep them separable through FIMO. After
-indexing, hits must be folded back so pairing_parallel sees one row per (gene,
-motif) — this script does that fold in place on the binary fimohits/.
-
-Behaviour matches the old text-format awk pipeline that step 9 of
-the element workflow used to run:
+elements.sh scans each fragment of a gene (named GENE, __GENE__2, ...) as its
+own sequence. This folds the hits back so pairing sees one entry per (gene,
+motif):
 
   for each motif:
-    read fimohits/<motif>.bin
-    for each hit:
-      strip __ prefix and __<digits> suffix from sequence name (gene <- interval)
-    group by gene
-    sort hits within each gene by p-value ascending
-    keep top maxk hits per gene whose p-value is below the motif's threshold
-    re-encode as PMETBN01 binary in place
+    shift every hit by the length of the gene's preceding fragments
+    rename the hit's sequence to the gene
+    keep the maxk lowest p-values per gene that pass the motif's threshold
 
 The PMETBN01 layout is documented in
 core/indexing/src/pmet_index/pmet-fimo-binary.h.
@@ -26,7 +18,8 @@ Usage:
 
 <indexing_dir> must contain:
   fimohits/<motif>.bin           per-motif binary hits (input, rewritten in place)
-  binomial_thresholds.txt        TSV: <motif><TAB><threshold>[...]   (read-only)
+  binomial_thresholds.txt        TSV: <motif><TAB><threshold>   (motif ids upper-cased)
+  promoter_lengths.txt           per-fragment lengths in, per-gene sums out
 """
 from __future__ import annotations
 
@@ -140,7 +133,23 @@ def write_motif_bin(path: Path, motif_name: str,
 # ---------------------------------------------------------------------------
 # Collapse
 # ---------------------------------------------------------------------------
-def collapse_one(path: Path, maxk: int, threshold: float) -> tuple[int, int]:
+def fragment_layout(lengths_path: Path) -> tuple[dict[str, int], dict[str, int]]:
+    """From per-fragment lengths: each fragment's offset within its gene, and
+    the summed length per gene (in order of first appearance)."""
+    offsets: dict[str, int] = {}
+    totals: dict[str, int] = {}
+    for line in lengths_path.read_text().splitlines():
+        if not line.strip():
+            continue
+        name, length = line.split("\t")[:2]
+        gene = gene_from_interval(name)
+        offsets[name] = totals.get(gene, 0)
+        totals[gene] = offsets[name] + int(length)
+    return offsets, totals
+
+
+def collapse_one(path: Path, maxk: int, threshold: float,
+                 offsets: dict[str, int]) -> tuple[int, int]:
     """Rewrite path in place with per-gene top-maxk filter. Returns (in_hits, out_hits).
 
     The motif_name written back to disk is upper-cased to match the
@@ -159,9 +168,10 @@ def collapse_one(path: Path, maxk: int, threshold: float) -> tuple[int, int]:
     for hit in hits:
         seq_name = hit[0]
         gene = gene_from_interval(seq_name)
-        # Rewrite sequence name in the kept hit so the output references the
-        # collapsed gene, not the per-interval tag.
-        new_hit = (gene,) + hit[1:]
+        # Coordinates are relative to the fragment; lay the fragments end to
+        # end so hits on different fragments cannot look overlapping.
+        shift = offsets[seq_name]
+        new_hit = (gene, hit[1] + shift, hit[2] + shift) + hit[3:]
         if gene not in by_gene:
             by_gene[gene] = []
             gene_order.append(gene)
@@ -237,6 +247,12 @@ def main(argv: list[str]) -> int:
         print(f"{thresholds_path}: no usable rows (expected <motif>\\t<threshold>)", file=sys.stderr)
         return 1
 
+    lengths_path = indexing_dir / "promoter_lengths.txt"
+    if not lengths_path.is_file():
+        print(f"{lengths_path} not found", file=sys.stderr)
+        return 1
+    offsets, totals = fragment_layout(lengths_path)
+
     bin_files = sorted(fimohits_dir.glob("*.bin"))
     if not bin_files:
         print(f"{fimohits_dir}: no *.bin files", file=sys.stderr)
@@ -255,7 +271,7 @@ def main(argv: list[str]) -> int:
         if thr is None:
             skipped.append(motif_name)
             continue
-        n_in, n_out = collapse_one(path, maxk, thr)
+        n_in, n_out = collapse_one(path, maxk, thr, offsets)
         total_in += n_in
         total_out += n_out
 
@@ -275,6 +291,7 @@ def main(argv: list[str]) -> int:
         head, _, rest = line.partition("\t")
         normalized.append(f"{head.upper()}\t{rest}" if rest else head.upper())
     thresholds_path.write_text("\n".join(normalized) + "\n")
+    lengths_path.write_text("".join(f"{g}\t{n}\n" for g, n in totals.items()))
 
     return 0
 

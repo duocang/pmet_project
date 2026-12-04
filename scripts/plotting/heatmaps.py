@@ -165,7 +165,9 @@ def render(source: Path, plot_dir: Path, max_motifs: int, max_inches: float, dpi
 
     attempt("histogram", lambda: draw_histograms(frame, plot_dir / "histogram" / "padj_before_filter.png"))
     views = ("heatmap.png", "heatmap_overlap.png", "heatmap_overlap_unique.png")
-    for name in views:
+    # A rerun must not leave an earlier run's pictures or markers behind.
+    for name in (*views, "histogram/padj_after_filter.png"):
+        (plot_dir / name).unlink(missing_ok=True)
         (plot_dir / f"{name}.empty").unlink(missing_ok=True)
     filtered = sel.filter_results(frame)
     if filtered.empty:

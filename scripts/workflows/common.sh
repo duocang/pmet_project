@@ -21,7 +21,7 @@ yes_no() {
 check_chromosomes() {  # <genome.fa> <annotation.gff3>
     local gff fasta
     gff=$(awk -F'\t' '!/^#/ && NF>=9 {print $1; exit}' "$2")
-    fasta=$(awk '/^>/ {sub(/^>/, ""); print $1; exit}' "$1")
+    fasta=$(awk '/^>/ {sub(/\r$/, ""); sub(/^>/, ""); print $1; exit}' "$1")
     [[ "$gff" == "$fasta" ]] || die "chromosome name mismatch: GFF3 uses '$gff', FASTA uses '$fasta'"
 }
 
@@ -124,19 +124,37 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     need_file "$genes" "gene list"
     need_bin pairing_parallel
     mkdir -p "${out:?}"
-    rm -f "${out:?}"/temp*.txt
     filter_genes "$genes" "$index/universe.txt" "$out/genes_used_PMET.txt" "$out/genes_not_found.txt"
     [[ -s $out/genes_used_PMET.txt ]] || die "no gene in $genes is in the index universe"
 
+    # The engine runs in its own directory, so nothing of the user's is touched.
+    local work
+    work=$(mktemp -d "$out/.pairing.XXXXXX")
     build/pairing_parallel \
         -d "$index" -g "$out/genes_used_PMET.txt" -i "$4" \
         -p promoter_lengths.txt -b binomial_thresholds.txt -c IC.txt -f fimohits \
-        -o "$out" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log"
+        -o "$work" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log"
 
-    local shards=("$out"/temp*.txt)
-    [[ -f ${shards[0]} ]] || die "pairing_parallel wrote no results (see $out/pmet.log)"
-    cat "${shards[@]}" > "$out/motif_output.txt"
-    rm -f "${out:?}"/temp*.txt
+    [[ -s $work/temp_results.txt ]] || die "pairing_parallel wrote no results (see $out/pmet.log)"
+    mv -f "$work/temp_results.txt" "$out/motif_output.txt"
+    rm -rf "${work:?}"
+}
+
+# ---- output directories -------------------------------------------------------
+
+# Empty an output directory before a run, but only one that PMET wrote.
+fresh_dir() {  # <dir>
+    local dir=${1:?}
+    if [[ -e $dir ]]; then
+        [[ -d $dir ]] || die "output path is not a directory: $dir"
+        if [[ -n $(ls -A "$dir") && ! -e $dir/.pmet-output && ! -e $dir/universe.txt \
+              && ! -e $dir/motif_output.txt && ! -e $dir/indexing/universe.txt ]]; then
+            die "refusing to overwrite $dir: it is not empty and holds no PMET output"
+        fi
+        rm -rf "${dir:?}"
+    fi
+    mkdir -p "$dir"
+    : > "$dir/.pmet-output"
 }
 
 # ---- results ------------------------------------------------------------------

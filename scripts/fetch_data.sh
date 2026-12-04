@@ -26,6 +26,37 @@ for arg in "$@"; do
     esac
 done
 
+urls=(
+    "https://zenodo.org/record/8435321/files/Arabidopsis_thaliana.tar.gz"
+    "https://zenodo.org/record/8435321/files/Brachypodium_distachyon.tar.gz"
+    "https://zenodo.org/record/8435321/files/Brassica_napus.tar.gz"
+    "https://zenodo.org/record/8435321/files/Glycine_max.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_goldenpromise.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_Morex_V3.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_R1.tar.gz"
+    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_v082214v1.tar.gz"
+    "https://zenodo.org/record/8435321/files/Medicago_truncatula.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_9311.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_IR8.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_MH63.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_ZS97.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Ensembl.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Kitaake.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Nipponbare.tar.gz"
+    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_V7.1.tar.gz"
+    "https://zenodo.org/record/8435321/files/Solanum_lycopersicum.tar.gz"
+    "https://zenodo.org/record/8435321/files/Solanum_tuberosum.tar.gz"
+    "https://zenodo.org/record/8435321/files/Triticum_aestivum.tar.gz"
+    "https://zenodo.org/record/8435321/files/Zea_mays.tar.gz"
+)
+for species in ${wanted[@]+"${wanted[@]}"}; do
+    if [[ " ${urls[*]} " != *"/$species.tar.gz "* ]]; then
+        echo "error: unknown species: $species" >&2
+        printf '  %s\n' "${urls[@]##*/}" | sed 's/\.tar\.gz$//' >&2
+        exit 2
+    fi
+done
+
 REF_DIR="data/reference"
 INDEX_DIR="data/precomputed_indexes"
 
@@ -93,29 +124,6 @@ fetch_if_missing "https://ftp.ensemblgenomes.ebi.ac.uk/pub/plants/release-56/gff
 [[ -z $reference_only ]] || exit 0
 
 # ---- Pre-computed PMET indexing archives (Zenodo) ----
-urls=(
-    "https://zenodo.org/record/8435321/files/Arabidopsis_thaliana.tar.gz"
-    "https://zenodo.org/record/8435321/files/Brachypodium_distachyon.tar.gz"
-    "https://zenodo.org/record/8435321/files/Brassica_napus.tar.gz"
-    "https://zenodo.org/record/8435321/files/Glycine_max.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_goldenpromise.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_Morex_V3.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_R1.tar.gz"
-    "https://zenodo.org/record/8435321/files/Hordeum_vulgare_v082214v1.tar.gz"
-    "https://zenodo.org/record/8435321/files/Medicago_truncatula.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_9311.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_IR8.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_MH63.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_indica_ZS97.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Ensembl.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Kitaake.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_Nipponbare.tar.gz"
-    "https://zenodo.org/record/8435321/files/Oryza_sativa_japonica_V7.1.tar.gz"
-    "https://zenodo.org/record/8435321/files/Solanum_lycopersicum.tar.gz"
-    "https://zenodo.org/record/8435321/files/Solanum_tuberosum.tar.gz"
-    "https://zenodo.org/record/8435321/files/Triticum_aestivum.tar.gz"
-    "https://zenodo.org/record/8435321/files/Zea_mays.tar.gz"
-)
 
 failed=()
 for url in "${urls[@]}"; do

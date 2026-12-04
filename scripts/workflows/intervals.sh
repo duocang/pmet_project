@@ -46,18 +46,23 @@ need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"
 need_file "$genes" "interval list"
 need_cmd fasta-get-markov python3
-need_bin indexing_fimo_fused
+need_bin indexing_fimo_fused pairing_parallel
 
 label="Interval indexing (FIMO scan)"
 stage indexing 1 3 "$label"
-rm -rf "${index:?}" "${out:?}"
-mkdir -p "$index/fimohits" "$out"
+fresh_dir "$index"
+fresh_dir "$out"
+mkdir -p "$index/fimohits"
 
 # FIMO and the binary hit format cannot carry ':' in sequence names: swap it
 # out here and back in the text results.
 work=$(mktemp -d)
 trap 'rm -rf "${work:?}"' EXIT
-sed 's/^\(>.*\):/\1__COLON__/g' "$fasta" > "$work/sequences.fa"
+awk '/^>/ { n = index($0, " "); id = n ? substr($0, 1, n - 1) : $0
+            gsub(/:/, "__COLON__", id); $0 = id (n ? substr($0, n) : "") }
+     { print }' "$fasta" > "$work/sequences.fa"
+# FIMO motif ids must match IC.txt, which is upper-cased.
+awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$work/motifs.meme"
 sed 's/:/__COLON__/g' "$genes" > "$work/genes.txt"
 
 python3 scripts/indexing/interval_lengths.py "$work/sequences.fa" "$index/promoter_lengths.txt"
@@ -69,7 +74,7 @@ monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" indexin
 OMP_NUM_THREADS=$threads build/indexing_fimo_fused \
     --no-qvalue --text --verbosity 1 --thresh "$fimo" --topn "$topn" --topk "$maxk" \
     --bgfile "$index/genome.bg" --oc "$index" \
-    "$meme" "$work/sequences.fa" "$index/promoter_lengths.txt"
+    "$work/motifs.meme" "$work/sequences.fa" "$index/promoter_lengths.txt"
 stop_fimo_monitor "$monitor"
 rm -rf "${index:?}/memefiles"
 python3 scripts/indexing/check_homotypic_contract.py "$index" || die "index failed validation"

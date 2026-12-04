@@ -74,7 +74,7 @@ check_chromosomes "$genome" "$anno"
 
 root=${root:-results/cli/elements/${strategy}_${element}}
 index=${root:?}/indexing
-rm -rf "${root:?}"
+fresh_dir "$root"
 mkdir -p "$index"
 universefile=$index/universe.txt
 bedfile=$index/${element}.bed
@@ -82,22 +82,37 @@ bedfile=$index/${element}.bed
 stage homotypic 1 2 "Homotypic indexing ($strategy $element)"
 
 # -------------------------------------------------------------------------------------------
-# 1. Parse GFF3 into a BED table in a single pass (common).
-#    Output columns: chrom, start(0-based), end, transcript_id, 1, strand.
-#    GFF3 is 1-based closed; BED is 0-based half-open: BED_start = GFF3_start - 1.
-#    Filters: feature type == $element, start < end, attribute key present.
-awk -F'\t' -v OFS='\t' -v elem="$element" -v key="$gff3id" '
-    /^#/ { next }
-    $3 == elem && $4 < $5 {
-        n = split($9, attrs, ";")
-        for (i = 1; i <= n; i++) {
-            if (substr(attrs[i], 1, length(key)) == key) {
-                print $1, $4-1, $5, substr(attrs[i], length(key)+1), 1, $7
-                next
+# 1. Parse GFF3 into a BED table:
+#    chrom, start (0-based), end, transcript id, gene id, strand.
+#    The gene is the transcript's Parent, so ids need no naming convention; a
+#    feature shared by several transcripts gives one row for each.
+element_rows() {  # <feature type> <attribute key ending in "transcript:">
+    awk -F'\t' -v OFS='\t' -v elem="$1" -v key="$2" '
+        function attr(prefix,    i, n, parts) {
+            n = split($9, parts, ";")
+            for (i = 1; i <= n; i++)
+                if (index(parts[i], prefix) == 1) return substr(parts[i], length(prefix) + 1)
+            return ""
+        }
+        /^#/ { next }
+        { sub(/\r$/, "") }
+        NR == FNR {
+            id = attr("ID=transcript:"); parent = attr("Parent=gene:")
+            if (id != "" && parent != "") gene[id] = parent
+            next
+        }
+        $3 == elem && $4 < $5 {
+            n = split(attr(key), ids, ",")
+            for (i = 1; i <= n; i++) {
+                t = ids[i]; sub(/^transcript:/, "", t)
+                g = gene[t]
+                if (g == "") { g = t; sub(/\..*/, "", g) }
+                print $1, $4 - 1, $5, t, g, $7
             }
         }
-    }
-' "$anno" > "$bedfile"
+    ' "$anno" "$anno"
+}
+element_rows "$element" "$gff3id" > "$bedfile"
 
 if [ ! -s "$bedfile" ]; then
     die "no ${element} rows with attribute '${gff3id}' in $anno"
@@ -115,15 +130,13 @@ if [ "$strategy" = "longest" ]; then
     #     single longest fragment.
     awk -F'\t' '
     {
-        tid = $4
-        gid = tid; sub(/\..*/, "", gid)
-        sum[tid] += $3 - $2
-        gene[tid] = gid
+        sum[$4] += $3 - $2
+        gene[$4] = $5
     }
     END {
         for (t in sum) {
             g = gene[t]
-            if (!(g in bestSum) || sum[t] > bestSum[g]) {
+            if (!(g in bestSum) || sum[t] > bestSum[g] || (sum[t] == bestSum[g] && t < bestTid[g])) {
                 bestSum[g] = sum[t]; bestTid[g] = t
             }
         }
@@ -135,10 +148,7 @@ if [ "$strategy" = "longest" ]; then
     #     fragments of the chosen isoform.
     awk -F'\t' -v OFS='\t' '
         NR==FNR { chosen[$1] = 1; next }
-        ($4 in chosen) {
-            gid = $4; sub(/\..*/, "", gid); $4 = gid
-            print
-        }
+        ($4 in chosen) { $4 = $5; $5 = 1; print }
     ' "$index/chosen_transcripts.txt" "$bedfile" \
         | sort -k4,4 -k2,2n > "$bedfile.tmp"
     mv "$bedfile.tmp" "$bedfile"
@@ -148,23 +158,12 @@ if [ "$strategy" = "longest" ]; then
     #     guarantees we only remove UTRs belonging to the kept isoform.
     if [ "$element" = "mRNA" ] && [ "$mrnaFull" = "No" ]; then
         for item in three_prime_UTR five_prime_UTR; do
-            awk -F'\t' -v OFS='\t' -v elem="$item" -v key="Parent=transcript:" '
-                /^#/ { next }
-                $3 == elem && $4 < $5 {
-                    n = split($9, attrs, ";")
-                    for (i = 1; i <= n; i++) {
-                        if (substr(attrs[i], 1, length(key)) == key) {
-                            print $1, $4-1, $5, substr(attrs[i], length(key)+1), 1, $7
-                            next
-                        }
-                    }
-                }
-            ' "$anno" \
-            | awk -F'\t' -v OFS='\t' '
-                NR==FNR { chosen[$1] = 1; next }
-                ($4 in chosen) { gid = $4; sub(/\..*/, "", gid); $4 = gid; print }
-            ' "$index/chosen_transcripts.txt" - \
-            > "$index/${item}.bed"
+            element_rows "$item" "Parent=" \
+                | awk -F'\t' -v OFS='\t' '
+                    NR == FNR { chosen[$1] = 1; next }
+                    ($4 in chosen) { $4 = $5; $5 = 1; print }
+                ' "$index/chosen_transcripts.txt" - \
+                > "$index/${item}.bed"
         done
 
         cp "$bedfile" "$index/with_overlapping.bed"
@@ -177,14 +176,13 @@ if [ "$strategy" = "longest" ]; then
     rm -f "$index/chosen_transcripts.txt"
 
 else
-    # Strategy: merged. Drop the .N transcript suffix so all isoforms of a gene
-    # share a key, sort by gene + chrom + start, then sweep once emitting one
+    # Strategy: merged. Key every row by gene, sort by gene + chrom + start, then sweep once emitting one
     # row per maximal contiguous run. Book-ended intervals (end == next.start)
     # are merged — they describe the same continuous stretch of physical DNA
     # split into two annotation rows by alternative splicing or annotation
     # convention; a TF binding site that spans the boundary should still be
     # detected. Matches `bedtools merge` default semantics.
-    awk -F'\t' -v OFS='\t' '{ sub(/\..*/, "", $4); print }' "$bedfile" \
+    awk -F'\t' -v OFS='\t' '{ $4 = $5; $5 = 1; print }' "$bedfile" \
         | sort -k4,4 -k1,1 -k2,2n \
         | awk -F'\t' -v OFS='\t' '
             function flush() { if (g != "") print chrom, s, e, g, ".", strand }
@@ -229,7 +227,7 @@ awk -F'\t' -v OFS='\t' '{ print $4, $3 - $2 }' "$bedfile" > "$index/promoter_len
 #    bedtools -s reverse-complements negative-strand intervals.
 #    bedtools -name + -s appends "(+)" or "(-)" and "::chrom:start-end" to the
 #    header; strip both for clean FIMO input.
-awk '/^>/ { if (NR != 1) print ""; print; next } { printf "%s", $0 } END { print "" }' \
+awk '{ sub(/\r$/, "") } /^>/ { if (NR != 1) print ""; print; next } { printf "%s", $0 } END { print "" }' \
     "$genome" > "$index/genome_stripped.fa"
 
 bedtools getfasta \
@@ -279,24 +277,9 @@ OMP_NUM_THREADS=$threads build/indexing_fimo_fused \
 
 
 # -------------------------------------------------------------------------------------------
-# 9. Collapse per-interval results back to gene level:
-#    - promoter_lengths: sum interval lengths per gene (text, awk).
-#    - fimohits/*.bin: strip __GENE__N -> GENE in the sequence name pool,
-#      group by gene, keep top $maxk hits per gene by ascending p-value,
-#      filter against the motif's binomial threshold. Done in Python because
-#      indexing_fimo_fused emits PMETBN01 binary that needs proper parsing
-#      (length-prefixed records, name-pool offsets) — sed/awk on bytes
-#      would corrupt the file.
-#    Idempotent when each gene has a single interval.
-awk -F'\t' '{
-    sub(/^__/, "", $1); sub(/__[0-9]+$/, "", $1)
-    sum[$1] += $2
-}
-END { for (g in sum) print g "\t" sum[g] }' \
-    "$index/promoter_lengths.txt" \
-    > "$index/promoter_lengths.tmp"
-mv "$index/promoter_lengths.tmp" "$index/promoter_lengths.txt"
-
+# 9. Collapse per-fragment results back to gene level: hit coordinates are
+#    shifted so fragments of a gene never overlap each other, the best $maxk
+#    hits per gene are kept, and promoter_lengths.txt is summed per gene.
 python3 "scripts/indexing/collapse_element_fimohits.py" \
     "$index" "$maxk"
 

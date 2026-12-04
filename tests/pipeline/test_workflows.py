@@ -72,6 +72,46 @@ class GeneFilterTests(unittest.TestCase):
             self.assertEqual(done.returncode, expected, name)
 
 
+class OutputSafetyTests(unittest.TestCase):
+    def fresh(self, path):
+        return subprocess.run(["bash", "-c", 'source scripts/workflows/common.sh; fresh_dir "$1"', "_", str(path)],
+                              cwd=REPO, capture_output=True, text=True)
+
+    def test_a_directory_pmet_did_not_write_is_left_alone(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "thesis.txt").write_text("keep")
+        done = self.fresh(tmp)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("refusing", done.stderr)
+        self.assertEqual((tmp / "thesis.txt").read_text(), "keep")
+
+    def test_new_empty_and_previous_outputs_are_reset(self):
+        out = Path(tempfile.mkdtemp()) / "run"
+        self.assertEqual(self.fresh(out).returncode, 0)
+        (out / "stale").write_text("x")
+        self.assertEqual(self.fresh(out).returncode, 0)
+        self.assertEqual([p.name for p in out.iterdir()], [".pmet-output"])
+
+    def test_misspelled_species_is_rejected(self):
+        done = subprocess.run(["bash", "scripts/fetch_data.sh", "Zea_may"], cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 2)
+        self.assertIn("unknown species", done.stderr)
+
+
+@unittest.skipUnless((REPO / "build" / "pairing_parallel").exists(), "run 'make build' first")
+class ThreadCountTests(unittest.TestCase):
+    def test_more_threads_than_comparisons_changes_nothing(self):
+        demo = "data/demos/promoters/pairing/demo"
+        tables = []
+        for threads in ("1", "64"):
+            out = Path(tempfile.mkdtemp()) / "run"
+            subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", f"{demo}/gene.txt",
+                            "-o", str(out), "-t", threads], cwd=REPO, check=True, capture_output=True)
+            tables.append((out / "motif_output.txt").read_text().splitlines())
+        self.assertEqual(len(set(tables[0])), len(tables[0]))
+        self.assertEqual(tables[0], tables[1])
+
+
 class RunRecordTests(unittest.TestCase):
     def test_counts_parameters_and_checksums(self):
         tmp = Path(tempfile.mkdtemp())

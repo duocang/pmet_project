@@ -1,5 +1,6 @@
 import subprocess
 import os
+import signal
 import platform
 import re
 import struct
@@ -176,7 +177,8 @@ class PMETExecutor:
             try:
                 stdout, stderr = proc.communicate(timeout=3600 * 24)  # 24 h
             except subprocess.TimeoutExpired:
-                proc.kill()
+                # the whole group: killing bash alone leaves the engines running
+                os.killpg(proc.pid, signal.SIGKILL)
                 proc.communicate()
                 return {"success": False, "error": "Execution timed out"}
 

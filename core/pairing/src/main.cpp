@@ -9,8 +9,10 @@
 #include <algorithm>
 #include <atomic>
 #include <cstddef>
+#include <cstdio>
 #include <cstring>
 #include <exception>
+#include <fstream>
 #include <functional>
 #include <iomanip>
 #include <iostream>
@@ -35,7 +37,7 @@ struct Config {
   std::string ICFile = "IC.txt";
   std::string fimoDir = "fimohits/";
   std::string outputDirName = "./";
-  std::string outputFileName = "temp_header.txt";
+  std::string outputFileName = "temp_results.txt";
   std::string genesFile = "input.txt";
   std::string progressFile = "progress.log";
   double ICthreshold = 4.0;
@@ -377,6 +379,8 @@ int main(int argc, const char* argv[]) {
     }
   };
 
+  std::vector<std::string> shardFiles;  // in output order
+
   // Process each cluster: sort results and apply Benjamini-Hochberg FDR correction
   for (std::map<std::string, std::vector<Output>>::iterator cl = results[0].begin(); cl != results[0].end(); cl++) {
     std::sort((cl->second).begin(), (cl->second).end(), [&motifNamesByIndex](const Output& a, const Output& b) {
@@ -385,18 +389,19 @@ int main(int argc, const char* argv[]) {
     bhCorrection(cl->second);
 
     // Parallelize result export for this cluster
-    int interval = (int)(cl->second).size() / config.numThreads;
+    const size_t rows = (cl->second).size();
     std::vector<std::thread> threads(config.numThreads);
     for (int i = 0; i < config.numThreads; i++) {
-      int beginIndx = i * interval;
-      int endIndx = i * interval + interval - 1;
-      endIndx = (endIndx >= (cl->second).size() - 1 || i == config.numThreads - 1) ? (cl->second).size() - 1 : endIndx;
+      // Half-open [begin, end): shards are disjoint even with fewer rows than threads.
+      const size_t begin = rows * i / config.numThreads;
+      const size_t end = rows * (i + 1) / config.numThreads;
 
       const std::string tempFileName = config.outputDirName + "temp_result_" + cl->first + "_" + std::to_string(i) +
                                        ".txt";
 
-      threads[i] = std::thread(runExport, i, cl->first, std::begin(cl->second) + beginIndx,
-                               std::begin(cl->second) + endIndx + 1, tempFileName);
+      shardFiles.push_back(tempFileName);
+      threads[i] = std::thread(runExport, i, cl->first, std::begin(cl->second) + begin,
+                               std::begin(cl->second) + end, tempFileName);
     }
 
     for (auto& entry : threads)
@@ -417,7 +422,22 @@ int main(int argc, const char* argv[]) {
   }
 
   Output::writeHeaders(outputFile);
+  // Concatenate here: shard names do not sort in output order (thread 10 before 2).
+  for (const std::string& shard : shardFiles) {
+    std::ifstream in(shard);
+    if (!in.is_open()) {
+      std::cerr << "Error: Failed to read result shard '" << shard << "'" << std::endl;
+      return 1;
+    }
+    if (in.peek() != std::ifstream::traits_type::eof()) outputFile << in.rdbuf();
+    in.close();
+    std::remove(shard.c_str());
+  }
   outputFile.close();
+  if (!outputFile) {
+    std::cerr << "Error: Failed to write '" << finalOutputPath << "'" << std::endl;
+    return 1;
+  }
 
   std::cout << "Done." << std::endl;
   return 0;
