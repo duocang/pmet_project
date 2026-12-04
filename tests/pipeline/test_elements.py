@@ -57,11 +57,11 @@ class ElementTests(unittest.TestCase):
 
     def test_fragments_join_into_one_sequence_per_gene(self):
         rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1100), (1301, 1400)])
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1100) + "N" + dna(1301, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1100) + "N" + dna(1301, 1400)})
 
     def test_minus_strand_reads_in_transcript_order(self):
         rows = transcript("B", "B.1", "-", (1001, 1400), exon=[(1001, 1100), (1301, 1400)])
-        self.assertEqual(self.build(rows, "--element", "exon"),
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"),
                          {"B": revcomp(dna(1301, 1400)) + "N" + revcomp(dna(1001, 1100))})
 
     def test_mrna_body_runs_from_first_to_last_cds_base(self):
@@ -80,14 +80,14 @@ class ElementTests(unittest.TestCase):
     def test_longest_compares_summed_length_and_merged_takes_the_union(self):
         rows = transcript("A", "A.1", "+", (1001, 2000), exon=[(1001, 1300), (1701, 2000)])
         rows += transcript("A", "A.2", "+", (1001, 1500), exon=[(1001, 1500)])
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1300) + "N" + dna(1701, 2000)})
-        self.assertEqual(self.build(rows, "--element", "exon", "--strategy", "merged"),
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1300) + "N" + dna(1701, 2000)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", "--strategy", "merged"),
                          {"A": dna(1001, 1500) + "N" + dna(1701, 2000)})
 
     def test_short_exons_stay_and_genes_under_30_bp_go(self):
         rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1012), (1301, 1400)])
         rows += transcript("B", "B.1", "+", (3001, 3020), exon=[(3001, 3020)])
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1012) + "N" + dna(1301, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1012) + "N" + dna(1301, 1400)})
 
     def test_mrna_takes_the_longest_coding_isoform(self):
         rows = transcript("A", "A.1", "+", (1001, 2800))
@@ -112,7 +112,34 @@ class ElementTests(unittest.TestCase):
     def test_feature_shared_by_two_transcripts(self):
         rows = transcript("A", "A.1", "+", (1001, 1400)) + transcript("B", "B.1", "+", (1001, 1400))
         rows.append("1\tx\texon\t1001\t1100\t.\t+\t.\tParent=transcript:A.1,transcript:B.1")
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1100), "B": dna(1001, 1100)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1100), "B": dna(1001, 1100)})
+
+    def test_only_coding_transcripts_count_unless_asked(self):
+        rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1400)], CDS=[(1101, 1300)])
+        rows += transcript("A", "A.2", "+", (1001, 1900), exon=[(1001, 1900)])      # longer, non-coding
+        rows += transcript("B", "B.1", "+", (3001, 3400), exon=[(3001, 3400)])      # non-coding gene
+        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--strategy", "merged"), {"A": dna(1001, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"),
+                         {"A": dna(1001, 1900), "B": dna(3001, 3400)})
+
+    def test_transcript_rows_are_mrnas_if_coding(self):
+        # GENCODE: gene rows present. gffread: none, the transcript names its gene.
+        gene = "1\tx\tgene\t1001\t2000\t.\t+\t.\tID=ENSG01.7;gene_id=ENSG01.7"
+        for owner, extra in (("Parent=ENSG01.7", [gene]), ("geneID=ENSG01.7", [])):
+            rows = list(extra)
+            for name, start, coding in (("T1.1", 1101, True), ("T2.1", 1001, True), ("T3.1", 901, False)):
+                rows.append(f"1\tx\ttranscript\t{start}\t2000\t.\t+\t.\tID={name};{owner}")
+                for kind in ("exon", "CDS")[:1 + coding]:
+                    rows.append(f"1\tx\t{kind}\t{start}\t2000\t.\t+\t.\tParent={name}")
+            for element in ("exon", "mRNA", "CDS"):
+                self.assertEqual(self.build(rows, "--element", element), {"ENSG01.7": dna(1001, 2000)}, (owner, element))
+
+    def test_gtf_is_refused_with_a_hint(self):
+        row = '1\tx\texon\t1001\t1400\t.\t+\t.\tgene_id "A"; transcript_id "A.1";'
+        _, done = self.run_script([row], "--element", "exon")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("gffread", done.stderr)
 
     # ---- untidy input ----
 
@@ -120,30 +147,30 @@ class ElementTests(unittest.TestCase):
 
     def test_swapped_ends(self):
         rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})
 
     def test_repeated_row_counts_once(self):
-        self.assertEqual(self.build(self.EXON + self.EXON[1:], "--element", "exon"), {"A": dna(1001, 1400)})
+        self.assertEqual(self.build(self.EXON + self.EXON[1:], "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})
 
     def test_text_that_is_not_utf8(self):
         rows = self.EXON + ["1\tx\tregion\t1\t9\t.\t+\t.\tNote=caf\xe9"]
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})
 
     def test_first_of_two_fasta_records_with_one_name_is_used(self):
         genome = f">1\n{GENOME}\n>1\n{GENOME[::-1]}\n"
-        self.assertEqual(self.build(self.EXON, "--element", "exon", genome=genome), {"A": dna(1001, 1400)})
+        self.assertEqual(self.build(self.EXON, "--element", "exon", "--non-coding", genome=genome), {"A": dna(1001, 1400)})
         short_first = f">1\n{GENOME[:1200]}\n>1\n{GENOME}\n"
-        self.assertNotEqual(self.run_script(self.EXON, "--element", "exon", genome=short_first)[1].returncode, 0)
+        self.assertNotEqual(self.run_script(self.EXON, "--element", "exon", "--non-coding", genome=short_first)[1].returncode, 0)
 
     def test_annotation_of_a_longer_assembly_is_an_error(self):
-        _, done = self.run_script(["##sequence-region 1 1 99999"] + self.EXON, "--element", "exon")
+        _, done = self.run_script(["##sequence-region 1 1 99999"] + self.EXON, "--element", "exon", "--non-coding")
         self.assertNotEqual(done.returncode, 0)
         self.assertIn("same assembly", done.stderr)
 
     def test_assembly_gaps_are_not_sequence(self):
         rows = self.EXON + transcript("B", "B.1", "+", (3001, 3100), exon=[(3001, 3100)])
         genome = f">1\n{GENOME[:1000]}{'N' * 400}{GENOME[1400:]}\n"
-        self.assertEqual(self.build(rows, "--element", "exon", genome=genome), {"B": dna(3001, 3100)})
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", genome=genome), {"B": dna(3001, 3100)})
 
     def test_gene_names_in_other_annotation_styles(self):
         def rows(gene, rna, attrs):
@@ -153,6 +180,7 @@ class ElementTests(unittest.TestCase):
         for style, options in ((rows("gene-A", "rna-A.1", "gbkey=Gene"), ()),
                                (rows("A.v1", "A.1.v1", "Name=A"), ("--id-key", "Name=")),
                                (rows("gene:x", "transcript:x.1", "gene_id=A"), ())):
+            style = style + [style[1].replace("mRNA", "CDS").replace("ID=", "Parent=").split(";")[0]]
             for element in ("exon", "mRNA"):
                 extra = ("--keep-utr",) if element == "mRNA" else ()
                 self.assertEqual(self.build(style, "--element", element, *extra, *options), {"A": dna(1001, 1400)})
@@ -167,7 +195,7 @@ class WorkflowTests(unittest.TestCase):
         rng = random.Random(1)
         (tmp / "g.fa").write_text(">1\n" + "".join(rng.choices("ACGT", k=60000)) + "\n")
         rows = [r for i in range(2000, 60000, 2000) for r in
-                transcript(f"g{i}", f"g{i}.1", "+", (i, i + 500), exon=[(i, i + 500)])]     # 29 genes
+                transcript(f"g{i}", f"g{i}.1", "+", (i, i + 500), exon=[(i, i + 500)], CDS=[(i, i + 500)])]     # 29 genes
         (tmp / "a.gff3").write_text("\n".join(rows) + "\n")
         (tmp / "list.txt").write_text("".join(f"c\tg{i}\n" for i in range(2000, 20000, 2000)))
         for name in ("g.fa", "a.gff3"):

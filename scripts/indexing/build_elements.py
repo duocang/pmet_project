@@ -5,6 +5,8 @@ A gene's intervals are joined in transcript order with one N between them. The
 scanner skips any window holding an N, so no motif hit spans a junction and each
 gene is scored once, however many fragments it has.
 
+Only transcripts with a CDS count; --non-coding also takes the exons of others.
+
 Isoforms: "longest" keeps the isoform with the greatest total element length,
 "merged" the union of all isoforms. A "longest" mRNA runs from the first to the
 last CDS base, introns included; --keep-utr gives the whole transcript. A
@@ -45,20 +47,23 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
             cols = line.rstrip("\r\n").split("\t")
             if line.startswith("#") or len(cols) < 9:
                 continue
+            if re.match(r'\s*\w+ "', cols[8]):
+                sys.exit(f"error: {path} is GTF: convert it with 'gffread in.gtf -o out.gff3'")
             fields = [part.strip() for part in cols[8].split(";")]
             attrs = dict(part.split("=", 1) for part in fields if "=" in part)
             own, parents = attrs.get("ID", ""), attrs.get("Parent", "")
             if own and parents:
                 parent_of.setdefault(own, parents.split(",")[0])
-            if own and cols[2].endswith("gene"):
-                name = next((part[len(id_key):] for part in fields if part.startswith(id_key)), "")
+            if own and (cols[2].endswith("gene") or not parents):  # without gene rows, gffread writes geneID
+                name = next((part[len(id_key):] for part in fields if part.startswith(id_key)), attrs.get("geneID", ""))
                 if len(name.split()) == 1:  # later steps split names at spaces
                     names[own] = name
-            if cols[2] in kinds:
+            kind = "mRNA" if cols[2] == "transcript" else cols[2]
+            if kind in kinds:
                 start, end = sorted((int(cols[3]), int(cols[4])))
-                for transcript in (own if cols[2] == "mRNA" else parents).split(","):
+                for transcript in (own if kind == "mRNA" else parents).split(","):
                     if transcript:
-                        found[cols[2]][transcript].add((cols[0], start - 1, end, cols[6]))
+                        found[kind][transcript].add((cols[0], start - 1, end, cols[6]))
 
     def gene_of(transcript: str) -> str:
         top, seen = transcript, set()
@@ -103,10 +108,10 @@ def add_utrs(found: dict, element: str) -> None:
 
 
 def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, strategy: str,
-                   coding_only: bool) -> dict[str, list[Interval]]:
+                   body_only: bool, non_coding: bool) -> dict[str, list[Interval]]:
     isoforms: dict[str, list[str]] = defaultdict(list)
     for transcript in found[element]:
-        if not coding_only or transcript in found["CDS"]:
+        if non_coding or transcript in found["CDS"]:
             isoforms[gene_of(transcript)].append(transcript)
 
     chosen: dict[str, list[Interval]] = {}
@@ -116,7 +121,7 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
             continue
         best = min(transcripts, key=lambda t: (-total(found[element][t]), t))
         chosen[gene] = sorted(found[element][best])
-        if coding_only:
+        if body_only:
             cds = sorted(found["CDS"][best])
             chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])]
     return chosen
@@ -170,19 +175,24 @@ def main() -> int:
                         choices=("mRNA", "exon", "CDS", "three_prime_UTR", "five_prime_UTR"))
     parser.add_argument("--strategy", choices=("longest", "merged"), default="longest")
     parser.add_argument("--keep-utr", action="store_true")
+    parser.add_argument("--non-coding", action="store_true", help="exon only: also use transcripts without a CDS")
     parser.add_argument("--id-key", default="gene_id=", help="gene row attribute holding the gene name")
     parser.add_argument("--out-dir", type=Path, required=True)
     args = parser.parse_args()
 
-    coding_only = args.element == "mRNA" and args.strategy == "longest" and not args.keep_utr
+    if args.non_coding and args.element != "exon":
+        parser.error("--non-coding needs --element exon")
+    body_only = args.element == "mRNA" and args.strategy == "longest" and not args.keep_utr
     utr = args.element.endswith("UTR")
-    kinds = {args.element} | ({"CDS"} if coding_only or utr else set()) | ({"exon"} if utr else set())
+    kinds = {args.element, "CDS"} | ({"exon"} if utr else set())
     features, declared, gene_of = read_gff3(args.gff3, kinds, args.id_key)
     if utr:
         add_utrs(features, args.element)
     if not features[args.element]:
         sys.exit(f"error: no {args.element} in {args.gff3}")
-    chosen = gene_intervals(features, gene_of, args.element, args.strategy, coding_only)
+    chosen = gene_intervals(features, gene_of, args.element, args.strategy, body_only, args.non_coding)
+    if not chosen:
+        sys.exit(f"error: no transcript in {args.gff3} has both {args.element} and CDS rows")
     found = sequences(args.genome, chosen, declared)
     if not found:
         sys.exit(f"error: no {args.element} sequence of {MIN_LENGTH} bp or more")

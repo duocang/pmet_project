@@ -15,6 +15,7 @@ Usage: elements.sh [options]
   -e <elem>   mRNA | exon | CDS | 3UTR | 5UTR          [mRNA]
   -S <name>   isoform strategy: longest | merged       [longest]
   -U          longest + mRNA only: keep the UTRs (default: first to last CDS base)
+  -N          exon only: also use genes and transcripts without a CDS
   -s <file>   genome FASTA, or .gz      [data/reference/TAIR10.fasta]
   -a <file>   GFF3 annotation, or .gz   [data/reference/TAIR10.gff3]
   -i <key>    GFF3 gene id attribute    [gene_id=]
@@ -31,15 +32,15 @@ Usage: elements.sh [options]
 EOF
 }
 
-element=mRNA strategy=longest mrnaFull=No
+element=mRNA strategy=longest mrnaFull=No noncoding=No
 genome=data/reference/TAIR10.fasta
 anno=data/reference/TAIR10.gff3
 meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
 gff_key=gene_id= gene_lists=() maxk=5 topn=5000 fimo=0.05 ic=4 threads=4 root= keep=
 
-while getopts ':e:S:Us:a:i:m:g:k:n:f:c:t:o:Kh' opt; do
+while getopts ':e:S:UNs:a:i:m:g:k:n:f:c:t:o:Kh' opt; do
     case $opt in
-        e) element=$OPTARG ;; S) strategy=$OPTARG ;; U) mrnaFull=Yes ;;
+        e) element=$OPTARG ;; S) strategy=$OPTARG ;; U) mrnaFull=Yes ;; N) noncoding=Yes ;;
         s) genome=$OPTARG ;; a) anno=$OPTARG ;; i) gff_key=$OPTARG ;; m) meme=$OPTARG ;; g) gene_lists+=("$OPTARG") ;;
         k) maxk=$OPTARG ;; n) topn=$OPTARG ;; f) fimo=$OPTARG ;; c) ic=$OPTARG ;;
         t) threads=$OPTARG ;; o) root=$OPTARG ;; K) keep=1 ;;
@@ -58,6 +59,7 @@ case $element in
     *) die "-e must be mRNA, exon, CDS, 3UTR or 5UTR" ;;
 esac
 [[ $mrnaFull == No || ( $strategy == longest && $element == mRNA ) ]] || die "-U needs -S longest -e mRNA"
+[[ $noncoding == No || $element == exon ]] || die "-N needs -e exon"
 (( ${#gene_lists[@]} )) || gene_lists=(data/genes/*.txt)
 
 if [[ ! -s $genome || ! -s $anno ]] && [[ $genome == data/reference/TAIR10.fasta ]]; then
@@ -86,6 +88,7 @@ stage homotypic 1 2 "Homotypic indexing ($strategy $element)"
 # One sequence per gene: see the script for how isoforms and fragments combine.
 build_options=(--element "$element" --strategy "$strategy" --id-key "$gff_key")
 [[ $mrnaFull == No ]] || build_options+=(--keep-utr)
+[[ $noncoding == No ]] || build_options+=(--non-coding)
 python3 scripts/indexing/build_elements.py --genome "$fasta" --gff3 "$gff" --out-dir "$index" "${build_options[@]}"
 topn=$(python3 scripts/indexing/top_n.py "$topn" "$universefile")
 
@@ -122,7 +125,7 @@ for genes in "${gene_lists[@]}"; do
     fi
     run_pairing "$index" "$genes" "$out" "$ic" "$threads"
     summary=$(finish_pairing elements "$index" "$out" \
-        element="$element" strategy="$strategy" mrna_keep_utr="$mrnaFull" max_match="$maxk" \
+        element="$element" strategy="$strategy" mrna_keep_utr="$mrnaFull" non_coding="$noncoding" max_match="$maxk" \
         sequence_num="$topn" fimo_threshold="$fimo" ic_threshold="$ic" \
         input:genome="$genome" input:annotation="$anno" input:motifs="$meme" input:genes="$genes")
     log "$task: $(tail -n 1 <<<"$summary")"

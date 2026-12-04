@@ -135,17 +135,24 @@ resolve_minhash_min() {  # <fimohits_dir>
     fi
 }
 
+# Ensembl ids match whatever their version (ENSG00000123456.7); in other ids the
+# number after the dot can be part of the name.
+gene_match='
+    function bare(x) { if (x ~ /^ENS[A-Z]*G[0-9]+[.][0-9]+$/) sub(/[.][0-9]+$/, "", x); return x }
+    function add(x) { known[x] = 1; alias[bare(x)] = x }
+    function indexed(x) { return (x in known) ? x : (bare(x) in alias) ? alias[bare(x)] : x }
+'
 # Split a gene list into rows naming an indexed gene (exact match), written as
 # "cluster<TAB>gene", and the rest. The engine splits at any white space and uses
 # the cluster in a file name. Rows are "cluster gene", "gene<TAB>cluster" or "gene".
 filter_genes() {  # <genes> <universe> <used_out> <missing_out>
     : > "$3"; : > "$4"
-    awk -v used="$3" -v missing="$4" '
+    awk -v used="$3" -v missing="$4" "$gene_match"'
         { sub(/\r$/, "") }
-        NR == FNR { known[$1] = 1; next }
+        NR == FNR { add($1); next }
         NF {
             n = /\t/ ? split($0, f, /\t/) : split($0, f, " ")
-            for (i = 1; i <= n; i++) gsub(/^ +| +$/, "", f[i])
+            for (i = 1; i <= n; i++) { gsub(/^ +| +$/, "", f[i]); f[i] = indexed(f[i]) }
             for (g = 2; g <= n && !(f[g] in known); g++) ;
             if (g > n) g = 1
             if (!(f[g] in known)) { print > missing; next }
@@ -158,9 +165,10 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
 }
 
 has_indexed_gene() {  # <genes> <universe>
-    awk '{ sub(/\r$/, "") }
-         NR == FNR { known[$1] = 1; next }
-         { for (i = 1; i <= NF; i++) if ($i in known) found = 1 }
+    awk "$gene_match"'
+         { sub(/\r$/, "") }
+         NR == FNR { add($1); next }
+         { for (i = 1; i <= NF; i++) if (indexed($i) in known) found = 1 }
          END { exit !found }' "$2" "$1"
 }
 

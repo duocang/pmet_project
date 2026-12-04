@@ -67,9 +67,9 @@ class DefaultsTests(unittest.TestCase):
 
 
 class GeneFilterTests(unittest.TestCase):
-    def filter(self, genes):
+    def filter(self, genes, universe="AT1\t100\nAT2\n"):
         tmp = Path(tempfile.mkdtemp())
-        (tmp / "universe").write_text("AT1\t100\nAT2\n")
+        (tmp / "universe").write_text(universe)
         (tmp / "genes").write_text(genes)
         subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
                         f"filter_genes {tmp}/genes {tmp}/universe {tmp}/used {tmp}/missing"],
@@ -79,6 +79,12 @@ class GeneFilterTests(unittest.TestCase):
     def test_exact_ids_and_crlf(self):
         self.assertEqual(self.filter("c1\tAT1\r\nc1 AT2\nc1\tAT10\nc2\tAT1.1\n\n"),
                          ("c1\tAT1\nc1\tAT2\n", "c1\tAT10\nc2\tAT1.1\n"))
+
+    def test_ensembl_ids_match_whatever_their_version(self):
+        used, missing = self.filter("c\tENSG01\nc\tENSMUSG02.9\nc\tENSG04.1\nc\tSolyc01g1\nc\tENSG03.1\n",
+                                    "ENSG01.7\nENSMUSG02\nENSG04.2\nSolyc01g1.2\n")
+        self.assertEqual(used, "c\tENSG01.7\nc\tENSMUSG02\nc\tENSG04.2\n")
+        self.assertEqual(missing, "c\tSolyc01g1\nc\tENSG03.1\n")
 
     def test_plain_list_of_genes_is_one_cluster(self):
         # The engine reads pairs of words: without a cluster, AT1 AT2 would be gene AT2 in cluster AT1.
@@ -93,10 +99,11 @@ class GeneFilterTests(unittest.TestCase):
 
     def test_crlf_list_still_counts_as_having_indexed_genes(self):
         tmp = Path(tempfile.mkdtemp())
-        (tmp / "universe").write_text("AT1\n")
+        (tmp / "universe").write_text("AT1\nENSG01.7\n")
         (tmp / "yes").write_bytes(b"c1\tAT1\r\n")
+        (tmp / "version").write_bytes(b"c1\tENSG01\r\n")
         (tmp / "no").write_bytes(b"c1\tAT2\r\n")
-        for name, expected in (("yes", 0), ("no", 1)):
+        for name, expected in (("yes", 0), ("version", 0), ("no", 1)):
             done = subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
                                    f"has_indexed_gene {tmp}/{name} {tmp}/universe"], cwd=REPO)
             self.assertEqual(done.returncode, expected, name)
