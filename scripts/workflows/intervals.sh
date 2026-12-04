@@ -8,7 +8,7 @@ usage() {
     cat <<'EOF'
 Usage: intervals.sh [options]
 
-  -s <file>   interval sequences, FASTA [data/demos/intervals/indexing/intervals.fa]
+  -s <file>   interval sequences, FASTA or .gz  [data/demos/intervals/indexing/intervals.fa]
   -m <file>   MEME motif library        [data/demos/intervals/indexing/motif_more.meme]
   -g <file>   interval list, "interval" or "cluster<TAB>interval" per line
                                         [data/demos/intervals/indexing/peaks.txt]
@@ -46,7 +46,9 @@ shift $((OPTIND - 1))
 need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"
 need_file "$genes" "interval list"
-need_unpacked "$fasta" "$meme" "$genes"
+need_unpacked "$meme" "$genes"
+# Only by name: the web application unpacks uploads itself, up to a size limit.
+[[ $fasta == *.gz ]] || need_unpacked "$fasta"
 need_cmd fasta-get-markov python3
 need_bin pmet_index pmet_pairing
 

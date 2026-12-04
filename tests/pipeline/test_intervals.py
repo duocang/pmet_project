@@ -72,13 +72,23 @@ class IntervalTests(unittest.TestCase):
         self.assertIn("left out: blank, gap, short", done.stdout)
         self.assertEqual((self.tmp / "short" / "universe.txt").read_text().splitlines(), NAMES)
 
-    def test_unusable_input_is_named(self):
+    def test_a_gz_fasta_is_unpacked(self):
         packed = self.tmp / "peaks.fa.gz"
         packed.write_bytes(gzip.compress(self.fasta.read_bytes()))
+        done = self.intervals("gz", packed)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual(rows(self.tmp / "gz_pairs" / "motif_output.txt"), rows(self.out / "motif_output.txt"))
+
+    def test_unusable_input_is_named(self):
+        packed = self.tmp / "packed.fa"     # the web application limits what it unpacks; stay out of its way
+        packed.write_bytes(gzip.compress(self.fasta.read_bytes()))
+        broken = self.tmp / "broken.fa.gz"
+        broken.write_bytes(packed.read_bytes()[:500])
         short = self.tmp / "all_short.fa"
         short.write_text(">a\nACGT\n")
         for name, fasta, args, message in (
                 ("packed", packed, (), "is compressed"),
+                ("broken", broken, (), "cannot unpack"),
                 ("all_short", short, (), "no interval has 20 known bases"),
                 ("hitless", self.fasta, ("-f", "1e-12"), "no motif has a hit")):
             with self.subTest(name):
