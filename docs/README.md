@@ -2,6 +2,7 @@
 
 | Page | What it answers |
 | --- | --- |
+| [commands.md](commands.md) | all `./pmet` commands and options, input files, results |
 | [workflows.md](workflows.md) | which pipeline to run and what it writes |
 | [methods/pmet.md](methods/pmet.md) | what PMET computes and why |
 | [methods/promoter-extraction.md](methods/promoter-extraction.md) | how promoters are derived from a GFF3 |
@@ -19,3 +20,17 @@
 | [TODO.md](TODO.md) | open work |
 
 `legal/` holds vendor agreements, `figures/` the diagrams. Tests are described in [../tests/README.md](../tests/README.md).
+
+## Repository
+
+```text
+pmet       command line entry point
+core/      Rust engines
+scripts/   the workflows behind ./pmet
+apps/      web backend and frontend
+deploy/    Docker configuration
+data/      examples, gene lists, motif libraries, downloads
+tests/     see tests/README.md
+docs/      method and reference pages, listed in docs/README.md
+results/   everything PMET writes
+```

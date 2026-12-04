@@ -61,9 +61,9 @@ class EntryPointTests(unittest.TestCase):
         self.assertTrue((tmp / "out" / "motif_output.txt").exists())
 
 
-class ReadmeTests(unittest.TestCase):
+class CommandReferenceTests(unittest.TestCase):
     def test_every_option_is_listed_in_both_languages(self):
-        for part in (REPO / "README.md").read_text().split('<a id="cn">'):
+        for part in (REPO / "docs" / "commands.md").read_text().split('<a id="cn">'):
             sections = dict(re.findall(r"^### `\./pmet (\w+)`\n(.*?)(?=^##)", part, re.M | re.S))
             for script in sorted((REPO / "scripts" / "workflows").glob("*.sh")):
                 if script.name == "common.sh":
