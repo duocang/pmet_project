@@ -52,10 +52,16 @@ PERMANENT_FIXTURES = {
     # scripts/workflows/pair.sh:149
     "missing_fimohits_dir":
         "ERROR: Index fimohits/ directory missing: /data/.../UnknownSpecies/fimohits",
-    # scripts/workflows/promoter.sh:213
+    # scripts/workflows/common.sh
     "chromosome_name_mismatch":
-        "ERROR: Chromosome name mismatch: GFF3='chr1' vs FASTA='1'. "
-        "Ensure consistent naming.",
+        "error: chromosome name mismatch: GFF3 uses 'chr1', FASTA uses '1'",
+    "no_gene_indexed":
+        "error: no gene in genes.txt is in the index universe",
+    # scripts/indexing/build_promoters.py
+    "promoter_too_short":
+        "error: -p must exceed -G by at least 20",
+    "no_promoter":
+        "error: no promoter found; check the gene id key, chromosome names and length",
     # core/pairing/src/inputs.rs
     "gene_not_in_promoter_lengths":
         "error: genes.txt: line 1: gene 'Os01g0103300' is not in the promoter lengths file",

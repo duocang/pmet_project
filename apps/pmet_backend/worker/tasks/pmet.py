@@ -43,13 +43,17 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     # User input has no overlap with the index — covers all three
     # workflow variants: pair.sh, promoter.sh, intervals.sh.
     "the input list match",
+    "is in the index universe",
     # File presence checks (gene file, fimohits dir, etc.). Also covers
     # promoters_pre's "Index dir not found" and missing precomputed files.
     "missing or empty",
     "Index dir not found",
     "Index fimohits/ directory missing",
     # FASTA / GFF3 mismatch — uploaded files are incompatible.
-    "Chromosome name mismatch",
+    "chromosome name mismatch",
+    "no promoter found",
+    "start and end must be numbers",
+    "-p must exceed -G",
     # Pairing engine: gene-id namespace mismatch or empty input.
     "not in the promoter lengths file",
     "no gene cluster",
@@ -57,7 +61,8 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
 
 
 def is_retryable_task_error(message: str) -> bool:
-    return not any(snippet in message for snippet in NON_RETRYABLE_ERROR_SNIPPETS)
+    message = message.lower()
+    return not any(snippet.lower() in message for snippet in NON_RETRYABLE_ERROR_SNIPPETS)
 
 
 def _build_partial_result_link(task_id: str) -> str:
