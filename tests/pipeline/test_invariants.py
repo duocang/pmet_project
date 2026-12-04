@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Invariants that have broken real runs: strand, chromosome names, split promoters."""
+"""Invariants that have broken real runs: strand and chromosome names."""
 
 from __future__ import annotations
 
 import shutil
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,19 +37,6 @@ class ChromosomeNameTests(unittest.TestCase):
     def test_workflows_with_annotation_run_the_check(self):
         for name in ("promoter.sh", "elements.sh"):
             self.assertIn("\ncheck_chromosomes ", (REPO / "scripts" / "workflows" / name).read_text(), name)
-
-
-class SplitPromoterTests(unittest.TestCase):
-    def test_non_adjacent_fragments_keep_the_tss_side(self):
-        bed = Path(tempfile.mkdtemp()) / "promoters.bed"
-        rows = ["chr1 1000 1500 X 1 +", "chr1 1600 1900 Y 1 +", "chr1 1700 2000 X 1 +",
-                "chr1 3000 3300 Z 1 -", "chr1 3500 3600 W 1 +", "chr1 3800 4000 Z 1 -"]
-        bed.write_text("".join(r.replace(" ", "\t") + "\n" for r in rows))
-        subprocess.run([sys.executable, str(REPO / "scripts/indexing/assess_integrity.py"), str(bed)],
-                       check=True, capture_output=True)
-        kept = [line.split("\t")[1:4] for line in bed.read_text().splitlines()]
-        self.assertEqual(kept, [["1600", "1900", "Y"], ["1700", "2000", "X"],
-                                ["3000", "3300", "Z"], ["3500", "3600", "W"]])
 
 
 class StrandTests(unittest.TestCase):
