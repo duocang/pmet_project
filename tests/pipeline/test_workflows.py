@@ -61,16 +61,29 @@ class DefaultsTests(unittest.TestCase):
 
 
 class GeneFilterTests(unittest.TestCase):
-    def test_exact_ids_in_any_column_and_crlf(self):
+    def filter(self, genes):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "universe").write_text("AT1\t100\nAT2\n")
-        (tmp / "genes").write_text("c1\tAT1\r\nAT2\nc1\tAT10\nc2\tAT1.1\n\n")
+        (tmp / "genes").write_text(genes)
         subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
                         f"filter_genes {tmp}/genes {tmp}/universe {tmp}/used {tmp}/missing"],
                        cwd=REPO, check=True)
-        self.assertEqual((tmp / "used").read_text(), "c1\tAT1\nAT2\n")
-        self.assertEqual((tmp / "missing").read_text(), "c1\tAT10\nc2\tAT1.1\n")
+        return (tmp / "used").read_text(), (tmp / "missing").read_text()
 
+    def test_exact_ids_and_crlf(self):
+        self.assertEqual(self.filter("c1\tAT1\r\nc1 AT2\nc1\tAT10\nc2\tAT1.1\n\n"),
+                         ("c1\tAT1\nc1\tAT2\n", "c1\tAT10\nc2\tAT1.1\n"))
+
+    def test_plain_list_of_genes_is_one_cluster(self):
+        # The engine reads pairs of words: without a cluster, AT1 AT2 would be gene AT2 in cluster AT1.
+        self.assertEqual(self.filter("AT1\nAT2\n")[0], "genes\tAT1\ngenes\tAT2\n")
+
+    def test_gene_first_and_extra_columns(self):
+        self.assertEqual(self.filter("AT1\tc1\nc1\tAT2\ta note\n")[0], "c1\tAT1\nc1\tAT2\n")
+
+    def test_cluster_names_the_engine_cannot_hold(self):
+        self.assertEqual(self.filter("guard cell\tAT1\nguard cell AT2\na/b\tAT1\n")[0],
+                         "guard_cell\tAT1\nguard_cell\tAT2\na_b\tAT1\n")
 
     def test_crlf_list_still_counts_as_having_indexed_genes(self):
         tmp = Path(tempfile.mkdtemp())

@@ -124,15 +124,25 @@ resolve_minhash_min() {  # <fimohits_dir>
     fi
 }
 
-# Split a gene list into rows naming an indexed gene (any column, exact match)
-# and the rest. Accepts "gene" and "cluster<TAB>gene" lists.
+# Split a gene list into rows naming an indexed gene (exact match), written as
+# "cluster<TAB>gene", and the rest. The engine splits at any white space and uses
+# the cluster in a file name. Rows are "cluster gene", "gene<TAB>cluster" or "gene".
 filter_genes() {  # <genes> <universe> <used_out> <missing_out>
     : > "$3"; : > "$4"
     awk -v used="$3" -v missing="$4" '
         { sub(/\r$/, "") }
         NR == FNR { known[$1] = 1; next }
-        NF { for (i = 1; i <= NF; i++) if ($i in known) { print > used; next }
-             print > missing }
+        NF {
+            n = /\t/ ? split($0, f, /\t/) : split($0, f, " ")
+            for (i = 1; i <= n; i++) gsub(/^ +| +$/, "", f[i])
+            for (g = 2; g <= n && !(f[g] in known); g++) ;
+            if (g > n) g = 1
+            if (!(f[g] in known)) { print > missing; next }
+            cluster = g > 1 ? f[1] : n > 1 ? f[2] : "genes"
+            for (i = 2; i < g; i++) cluster = cluster " " f[i]
+            gsub(/[ \/]+/, "_", cluster)
+            print cluster "\t" f[g] > used
+        }
     ' "$2" "$1"
 }
 

@@ -30,7 +30,7 @@ bash scripts/workflows/promoter.sh -g my_clusters.txt       # defaults to TAIR10
 bash scripts/workflows/intervals.sh -s peaks.fa -m motifs.meme -g clusters.txt
 ```
 
-A gene list is `cluster<TAB>gene` per line. Every script documents its options with `-h`; a letter means the same everywhere (`-s` sequence, `-a` annotation, `-m` motifs, `-g` genes, `-c` information content threshold, `-t` threads).
+A gene list is `cluster<TAB>gene` per line; a plain list of genes is one cluster. Every script documents its options with `-h`; a letter means the same everywhere (`-s` sequence, `-a` annotation, `-m` motifs, `-g` genes, `-c` information content threshold, `-t` threads).
 
 ## Results
 
