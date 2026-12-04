@@ -8,7 +8,7 @@ cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 usage() {
     cat <<'EOF'
-Usage: fetch_data.sh [--reference] [species ...]
+Usage: ./pmet fetch [--reference] [species ...]
 
   --reference   only the TAIR10 reference
   species       only these pre-computed indexes, e.g. Brachypodium_distachyon

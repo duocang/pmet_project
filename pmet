@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Entry point for the command line: ./pmet <command> [options]
 set -euo pipefail
+from=$(pwd -P)
 cd "$(dirname "${BASH_SOURCE[0]}")"
 
 usage() {
@@ -31,4 +32,16 @@ if [[ $command != fetch && ${1:-} != -h && ! ( -x build/pmet_index && -x build/p
     echo "Compiling the engines (first run only)"
     make -s build
 fi
-exec bash "$script" "$@"
+
+# The workflows run in this folder, so paths given from another one are made
+# absolute. Files that are not there (data/...) are left for the workflow.
+args=() option=
+for arg in "$@"; do
+    if [[ $option == -[samgdo] && -n $arg && $arg != /* && $from != "$(pwd -P)" ]] &&
+        [[ $option == -o || -e $from/$arg ]]; then
+        arg=$from/$arg
+    fi
+    option=$arg
+    args+=("$arg")
+done
+exec bash "$script" ${args[@]+"${args[@]}"}

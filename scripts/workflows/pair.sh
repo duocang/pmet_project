@@ -8,8 +8,8 @@ usage() {
     cat <<'EOF'
 Usage: ./pmet pair -d <index_dir> -g <gene_list> [options]
 
-  -d <dir>    homotypic index (universe.txt, promoter_lengths.txt,
-              binomial_thresholds.txt, IC.txt, fimohits/)
+  -d <dir>    index folder, or the name of a pre-computed one,
+              e.g. Arabidopsis_thaliana/CIS-BP2
   -g <file>   gene list: "gene" or "cluster<TAB>gene" per line
   -o <dir>    results                                  [results/cli/pair]
   -c <int>    information content threshold            [4]
@@ -30,7 +30,8 @@ done
 shift $((OPTIND - 1))
 (( $# == 0 )) || die "unexpected argument: $1"
 [[ -n $index && -n $genes && -n $out ]] || { usage >&2; die "-d and -g are required"; }
-[[ -d $index ]] || die "index directory not found: $index"
+[[ -d $index ]] || index=data/precomputed_indexes/$index
+[[ -d $index ]] || die "no such index: ${index#data/precomputed_indexes/}"
 
 stage heterotypic 1 2 "Heterotypic pairing"
 run_pairing "$index" "$genes" "$out" "$ic" "$threads"

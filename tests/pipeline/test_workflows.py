@@ -49,6 +49,29 @@ class BackendCommandTests(unittest.TestCase):
                 self.assertNotEqual(bad.returncode, 0)
 
 
+class EntryPointTests(unittest.TestCase):
+    @unittest.skipUnless((REPO / "build" / "pmet_pairing").exists(), "needs 'make build'")
+    def test_paths_are_relative_to_the_callers_folder(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "my genes.txt").write_text("c\tAT1G05680\nc\tAT2G20120\n")
+        subprocess.run([REPO / "pmet", "pair", "-d", "data/demos/promoters/pairing/demo",
+                        "-g", "my genes.txt", "-o", "out"], cwd=tmp, check=True, capture_output=True)
+        self.assertTrue((tmp / "out" / "motif_output.txt").exists())
+
+
+class ReadmeTests(unittest.TestCase):
+    def test_every_option_is_listed_in_both_languages(self):
+        for part in (REPO / "README.md").read_text().split('<a id="cn">'):
+            sections = dict(re.findall(r"^### `\./pmet (\w+)`\n(.*?)(?=^##)", part, re.M | re.S))
+            for script in sorted((REPO / "scripts" / "workflows").glob("*.sh")):
+                if script.name == "common.sh":
+                    continue
+                with self.subTest(script.name, language=part[:20]):
+                    letters = re.search(r"getopts ':([^']+)'", script.read_text()).group(1).replace(":", "")
+                    listed = re.findall(r"^\| `-(\w)` \|", sections[script.stem], re.M)
+                    self.assertEqual(sorted(listed), sorted(letters))
+
+
 class DefaultsTests(unittest.TestCase):
     def test_web_and_command_line_share_the_ic_threshold(self):
         from pmet_backend.api.models.task import TaskCreate
