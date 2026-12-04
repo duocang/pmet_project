@@ -1,6 +1,9 @@
 # shellcheck shell=bash
 # Shared by the workflows in this directory. Source it from the repo root.
 
+# A byte order mark, which Windows editors and spreadsheets put in front of a file.
+bom=$'\xef\xbb\xbf'
+
 log()       { printf '%s\n' "$*"; }
 die()       { printf 'error: %s\n' "$*" >&2; exit 1; }
 need_file() { [[ -s $1 ]] || die "${2:-file} missing or empty: $1"; }
@@ -99,7 +102,7 @@ match_chromosomes() {  # <genome.fa> <annotation.gff3> <copy>
             }
             if (missing * 2 > total) printf "!GFF3 uses \047%s\047, FASTA uses \047%s\047", gff, fasta
             else printf "%s", out
-        }' <(grep '^>' "$1" | tr -d '\r' | sed 's/^> *//') <(grep -v '^#' "$2" | cut -s -f1 | uniq -c))
+        }' <(grep -E "^($bom)?>" "$1" | tr -d '\r' | sed -E "s/^($bom)?> *//") <(grep -v '^#' "$2" | cut -s -f1 | uniq -c))
     [[ $names != '!'* ]] || die "chromosome name mismatch: ${names#!}"
     if [[ -z $names ]]; then printf '%s\n' "$2"; return; fi
     log "chromosome names taken from the FASTA: $(head -3 <<< "$names" | awk '{printf "%s%s -> %s", s, $1, $2; s = ", "}') ..." >&2
@@ -174,17 +177,24 @@ gene_match='
 # Split a gene list into rows naming an indexed gene (exact match), written as
 # "cluster<TAB>gene", and the rest. The engine splits at any white space and uses
 # the cluster in a file name. Rows are "cluster gene", "gene<TAB>cluster" or "gene".
+# Which column holds the gene is settled once for the whole list: a cluster may be
+# named like a gene, and such a row must not be read backwards.
 filter_genes() {  # <genes> <universe> <used_out> <missing_out>
     : > "$3"; : > "$4"
-    awk -v used="$3" -v missing="$4" "$gene_match"'
+    awk -v used="$3" -v missing="$4" -v bom="$bom" "$gene_match"'
+        FNR == 1 { sub("^" bom, "") }
         { gsub(/^[ \t]+|[ \t\r]+$/, "") }
-        NR == FNR { add($1); next }
-        NF {
+        pass == 1 { add($1); next }
+        !NF { next }
+        {
             n = /\t/ ? split($0, f, /\t/) : split($0, f, " ")
             for (i = 1; i <= n; i++) { gsub(/^ +| +$/, "", f[i]); f[i] = indexed(f[i]) }
             for (g = 2; g <= n && !(f[g] in known); g++) ;
-            if (g > n) g = 1
-            if (!(f[g] in known)) { print > missing; next }
+        }
+        pass == 2 { if (g <= n) later++; else if (n > 1 && (f[1] in known)) first++; next }
+        {
+            if (n == 1 || first > later) g = 1
+            if (g > n || !(f[g] in known)) { print > missing; next }
             cluster = ""
             if (g > 1) {
                 for (i = 1; i < g; i++) if (f[i] != "") cluster = cluster == "" ? f[i] : cluster " " f[i]
@@ -195,11 +205,12 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
             gsub(/[ \/]+/, "_", cluster)
             print cluster "\t" f[g] > used
         }
-    ' "$2" "$1"
+    ' pass=1 "$2" pass=2 "$1" pass=3 "$1"
 }
 
 has_indexed_gene() {  # <genes> <universe>
-    awk "$gene_match"'
+    awk -v bom="$bom" "$gene_match"'
+         FNR == 1 { sub("^" bom, "") }
          { sub(/\r$/, "") }
          NR == FNR { add($1); next }
          { for (i = 1; i <= NF; i++) if (indexed($i) in known) found = 1 }

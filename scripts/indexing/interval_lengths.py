@@ -21,7 +21,9 @@ def records(source: Path) -> Iterator[tuple[str, str]]:
     seen: set[str] = set()
     name, parts = None, []
     with source.open(encoding="utf-8", errors="replace") as handle:
-        for line in handle:
+        for number, line in enumerate(handle):
+            if number == 0:
+                line = line.removeprefix("\ufeff")       # a byte order mark would hide the first record
             if line.startswith(">"):
                 if name is not None:
                     yield name, "".join(parts)

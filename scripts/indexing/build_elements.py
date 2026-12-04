@@ -124,14 +124,16 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
         if body_only:
             cds = sorted(found["CDS"][best])
             chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])]
-    return chosen
+    return chosen, sorted(repeated)
 
 
 def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
     """One sequence at a time, as bytes: some chromosomes are over 800 Mb."""
     name, sequence = None, bytearray()
     with path.open("rb") as handle:
-        for line in handle:
+        for number, line in enumerate(handle):
+            if number == 0:
+                line = line.removeprefix(b"\xef\xbb\xbf")       # a byte order mark would hide the first record
             if line.startswith(b">"):
                 if name is not None:
                     yield name, sequence

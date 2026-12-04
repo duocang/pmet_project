@@ -135,8 +135,34 @@ class GeneFilterTests(unittest.TestCase):
         self.assertEqual(self.filter("AT1\nAT2\n")[0], "genes\tAT1\ngenes\tAT2\n")
 
     def test_gene_first_and_extra_columns(self):
-        self.assertEqual(self.filter("AT1\tc1\nc1\tAT2\ta note\n")[0], "c1\tAT1\nc1\tAT2\n")
+        self.assertEqual(self.filter("AT1\tc1\nAT2\tc1\n")[0], "c1\tAT1\nc1\tAT2\n")
+        self.assertEqual(self.filter("c1\tAT2\ta note\n")[0], "c1\tAT2\n")
         self.assertEqual(self.filter("AT1\t\n")[0], "genes\tAT1\n")       # spreadsheets leave empty columns
+
+    def test_the_column_order_is_decided_once_for_the_whole_list(self):
+        # A regulon list: the cluster is itself an indexed gene, one target is not indexed.
+        # Reading that row backwards would invent a cluster named after the target.
+        universe = "AT1\nAT2\nAT10\n"
+        used, missing = self.filter("AT1\tAT2\nAT1\tAT10\nAT1\tNOPE\n", universe)
+        self.assertEqual(used, "AT1\tAT2\nAT1\tAT10\n")
+        self.assertEqual(missing, "AT1\tNOPE\n")
+        # Genes first: a row whose gene is unknown is missing, whatever its cluster is called.
+        used, missing = self.filter("AT1\tc1\nAT2\tc1\nNOPE\tAT10\n", universe)
+        self.assertEqual(used, "c1\tAT1\nc1\tAT2\n")
+        self.assertEqual(missing, "NOPE\tAT10\n")
+
+    def test_a_byte_order_mark_is_not_part_of_the_first_name(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "universe").write_bytes(b"\xef\xbb\xbfAT1\nAT2\n")
+        for genes, expected in ((b"\xef\xbb\xbfcA\tAT1\ncA\tAT2\n", "cA\tAT1\ncA\tAT2\n"),
+                                (b"\xef\xbb\xbfAT1\nAT2\n", "genes\tAT1\ngenes\tAT2\n")):
+            (tmp / "genes").write_bytes(genes)
+            subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                            f"filter_genes {tmp}/genes {tmp}/universe {tmp}/used {tmp}/missing && "
+                            f"has_indexed_gene <(head -1 {tmp}/genes) {tmp}/universe"],
+                           cwd=REPO, check=True)
+            self.assertEqual((tmp / "used").read_text(), expected)
+            self.assertEqual((tmp / "missing").read_text(), "")
 
     def test_cluster_names_the_engine_cannot_hold(self):
         self.assertEqual(self.filter("guard cell\tAT1\nguard cell AT2\na/b\tAT1\n")[0],

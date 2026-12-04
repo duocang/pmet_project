@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -11,12 +12,14 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "indexing"))
 
+import build_elements  # noqa: E402
+import build_promoters  # noqa: E402
 from background import frequencies  # noqa: E402
 from interval_lengths import records  # noqa: E402
 
 
 def write(text: str) -> Path:
-    handle = tempfile.NamedTemporaryFile("w", delete=False, newline="")
+    handle = tempfile.NamedTemporaryFile("w", delete=False, newline="", encoding="utf-8")
     handle.write(text)
     handle.close()
     return Path(handle.name)
@@ -26,6 +29,23 @@ class RecordTests(unittest.TestCase):
     def test_first_record_wins_and_whitespace_is_ignored(self):
         source = write(">a desc\nACGT\nAC\n>b\r\nAC GT\r\n>a\nTTTTTTTTTT\n>c\n")
         self.assertEqual(list(records(source)), [("a", "ACGTAC"), ("b", "ACGT"), ("c", "")])
+
+    def test_a_byte_order_mark_does_not_hide_the_first_record(self):
+        source = write("\ufeff>a\nACGT\n>b\nAC\n")
+        self.assertEqual(list(records(source)), [("a", "ACGT"), ("b", "AC")])
+        for module in (build_promoters, build_elements):
+            self.assertEqual([(n, bytes(s)) for n, s in module.read_fasta(source)],
+                             [("a", b"ACGT"), ("b", b"AC")], module.__name__)
+
+    def test_chromosome_names_are_read_behind_a_byte_order_mark(self):
+        fasta = write("\ufeff>Chr1\nACGT\n>Chr2\nACGT\n")
+        gff = write("1\t.\tgene\t1\t4\t.\t+\t.\tID=a\n2\t.\tgene\t1\t4\t.\t+\t.\tID=b\n")
+        copy = Path(tempfile.mkdtemp()) / "copy.gff3"
+        done = subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                               f"match_chromosomes {fasta} {gff} {copy}"],
+                              cwd=REPO, capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([line.split("\t")[0] for line in copy.read_text().splitlines()], ["Chr1", "Chr2"])
 
 
 class BackgroundTests(unittest.TestCase):

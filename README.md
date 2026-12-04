@@ -51,7 +51,7 @@ It ends with a summary line, and the table is in `results/cli/pair/motif_output.
 
 | File | Format |
 | --- | --- |
-| gene list (`-g`) | one gene per line, as `cluster gene` (space or tab); a list of genes without clusters is treated as one cluster |
+| gene list (`-g`) | one gene per line, as `cluster gene` (space or tab); a list of genes without clusters is treated as one cluster. `gene<TAB>cluster` is read too; the order is taken from the whole list, and where both columns hold genes the first is the cluster |
 | genome (`-s`) | FASTA, may be `.gz` |
 | annotation (`-a`) | GFF3 or GTF of the same assembly, may be `.gz` |
 | motifs (`-m`) | MEME format; five plant libraries are in `data/motifs/`. RNA motifs are read too, but both strands are always scanned, so hits on the antisense strand count as well |
@@ -333,7 +333,7 @@ cd pmet_project
 
 | 文件 | 格式 |
 | --- | --- |
-| 基因列表（`-g`） | 每行一个基因，写成 `cluster 基因`（空格或 tab 分隔）；只写基因名时，整份列表算作一个 cluster |
+| 基因列表（`-g`） | 每行一个基因，写成 `cluster 基因`（空格或 tab 分隔）；只写基因名时，整份列表算作一个 cluster。也能读 `基因<TAB>cluster`；列序按整份列表判断一次，两列都是基因时第一列当作 cluster |
 | 基因组（`-s`） | FASTA，可以是 `.gz` |
 | 注释（`-a`） | 与基因组同一版本的 GFF3 或 GTF，可以是 `.gz` |
 | motif（`-m`） | MEME 格式；`data/motifs/` 里有五个植物 motif 库。也能读 RNA motif，但始终扫描双链，反义链上的命中也会计入 |

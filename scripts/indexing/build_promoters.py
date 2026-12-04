@@ -159,7 +159,9 @@ def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
     """One sequence at a time, as bytes: wheat chromosomes are over 800 Mb."""
     name, sequence = None, bytearray()
     with path.open("rb") as handle:
-        for line in handle:
+        for number, line in enumerate(handle):
+            if number == 0:
+                line = line.removeprefix(b"\xef\xbb\xbf")       # a byte order mark would hide the first record
             if line.startswith(b">"):
                 if name is not None:
                     yield name, sequence
