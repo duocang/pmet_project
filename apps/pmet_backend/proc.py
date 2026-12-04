@@ -1,12 +1,8 @@
-"""Process-tree termination shared between the API task-cancel endpoint
-and the liveness watchdog.
+"""Process-tree termination for the liveness watchdog.
 
-Both call sites need to kill the bash workflow + every descendant: the
-worker spawns shell pipelines that fork their own children, so killing
-only the top PID leaves orphans running. Centralised here so the two
-implementations cannot drift; importing this module pulls in nothing
-from FastAPI or celery, keeping the watchdog container's footprint
-small.
+The worker spawns shell pipelines that fork their own children, so killing
+only the top PID leaves orphans running. Only works from a container that
+shares the worker's processes.
 """
 
 from __future__ import annotations

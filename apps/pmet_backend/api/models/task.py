@@ -48,7 +48,7 @@ class TaskCreate(BaseModel):
     fimo_threshold: float = Field(default=0.05, gt=0, le=1)
 
     # promoters mode specific
-    promoter_length: int = Field(default=1000, ge=1, le=100_000)
+    promoter_length: int = Field(default=1000, ge=20, le=100_000)
     utr5: Literal["Yes", "No"] = "Yes"
     promoters_overlap: Literal["NoOverlap", "AllowOverlap"] = "NoOverlap"
 
@@ -103,7 +103,6 @@ class TaskProgressResponse(BaseModel):
 
 class CancelResponse(ResponseModel):
     ok: bool
-    killed_pids: list[int]
     task_id: str
 
 

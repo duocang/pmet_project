@@ -57,7 +57,7 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     "no FASTA records",
     "no interval has",
     "no motif has a hit",
-    "error: motif name",
+    "error: motif",
     "start and end must be numbers",
     "-p must exceed -G",
     # Pairing engine: gene-id namespace mismatch or empty input.
@@ -183,6 +183,19 @@ def _read_task_file(task_file: Path) -> dict:
         return {}
 
 
+def _save(task_file: Path, task_meta: dict, **changes) -> bool:
+    """Apply changes (None removes a key) to the task as it is on disk now: the
+    admin may have edited it meanwhile. False if the task has been cancelled."""
+    current = _read_task_file(task_file) or dict(task_meta)
+    if current.get("status") == "cancelled":
+        return False
+    current.update(changes)
+    task_meta.clear()
+    task_meta.update({key: value for key, value in current.items() if value is not None or key not in changes})
+    task_file.write_text(json.dumps(task_meta, indent=2))
+    return True
+
+
 def _killed_by_watchdog(meta: dict) -> bool:
     return meta.get("status") == "failed" and meta.get("killed_by") == KILLED_BY_WATCHDOG
 
@@ -211,9 +224,9 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
             raise Exception(preflight_error)
 
         # Update status to running
-        task_meta["status"] = "running"
-        task_meta["started_at"] = datetime.utcnow().isoformat()
-        task_file.write_text(json.dumps(task_meta, indent=2))
+        if not _save(task_file, task_meta, status="running", started_at=datetime.utcnow().isoformat(),
+                     completed_at=None, error_message=None):
+            return {"success": False, "error": "cancelled"}
 
         # Notify admin + user that task has started. Both switches are
         # hot-reloaded from deploy/state/admin_settings.json.
@@ -230,16 +243,8 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
         if result["success"]:
             # A finished workflow also wins over a watchdog mark that raced
             # with it: the results exist, so the task did complete.
-            # If the cancel API beat us to it (rare but possible: cancel
-            # arrives just as the subprocess exits cleanly), respect that
-            # and don't overwrite the terminal state with "completed".
-            if task_file.exists():
-                try:
-                    current = json.loads(task_file.read_text())
-                    if current.get("status") == "cancelled":
-                        return {"success": False, "error": "cancelled"}
-                except json.JSONDecodeError:
-                    pass
+            if _read_task_file(task_file).get("status") == "cancelled":
+                return {"success": False, "error": "cancelled"}
 
             # Zip results
             result_dir = Path(task_dir)
@@ -262,10 +267,9 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
             result_link = f"{base}/tasks/{task_id}" if base else ""
 
             # Update status to completed
-            task_meta["status"] = "completed"
-            task_meta["completed_at"] = datetime.utcnow().isoformat()
-            task_meta["result_link"] = result_link
-            task_file.write_text(json.dumps(task_meta, indent=2))
+            if not _save(task_file, task_meta, status="completed", completed_at=datetime.utcnow().isoformat(),
+                         result_link=result_link, error_message=None, killed_by=None):
+                return {"success": False, "error": "cancelled"}
 
             # Append a runtime-history record. Static estimator (Plan A)
             # doesn't read this yet — it's accumulating fuel for the empirical
@@ -299,10 +303,8 @@ def run_pmet_task(self, task_meta: dict, task_dir: str):
             error = current.get("error_message") or str(e)
         else:
             error = str(e)
-            task_meta["status"] = "failed"
-            task_meta["error_message"] = error
-            task_meta["completed_at"] = datetime.utcnow().isoformat()
-            task_file.write_text(json.dumps(task_meta, indent=2))
+            _save(task_file, task_meta, status="failed", error_message=error,
+                  completed_at=datetime.utcnow().isoformat())
 
             # Retry logic
             if self.request.retries < self.max_retries and is_retryable_task_error(error):

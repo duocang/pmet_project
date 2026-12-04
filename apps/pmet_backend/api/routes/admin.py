@@ -53,11 +53,10 @@ _login_lock = Lock()
 
 
 def _client_ip(request: Request) -> str:
-    # Prefer X-Forwarded-For (we sit behind nginx). Fall back to
-    # request.client.host for direct hits (dev / curl from host).
-    xff = request.headers.get("x-forwarded-for", "")
-    if xff:
-        return xff.split(",")[0].strip()
+    # Set by nginx. X-Forwarded-For is no use here: clients can write anything in it.
+    ip = request.headers.get("x-real-ip")
+    if ip:
+        return ip
     return request.client.host if request.client else "unknown"
 
 
@@ -113,7 +112,7 @@ def _token_matches(candidate: Optional[str]) -> bool:
     """
     if not candidate or not config.ADMIN_TOKEN:
         return False
-    return hmac.compare_digest(candidate, config.ADMIN_TOKEN)
+    return hmac.compare_digest(candidate.encode(), config.ADMIN_TOKEN.encode())
 
 
 # Session store. cookie value = session_id; the real ADMIN_TOKEN never
@@ -206,6 +205,8 @@ def is_admin(pmet_admin: Optional[str] = Cookie(default=None)) -> bool:
 
 @router.post("/login", response_model=OkResponse)
 async def login(payload: LoginPayload, request: Request, response: Response):
+    if not config.ADMIN_TOKEN:
+        config.reload()     # make admin-token may have run since the start
     if not config.ADMIN_TOKEN:
         raise HTTPException(status_code=503, detail="Admin not configured")
     ip = _client_ip(request)

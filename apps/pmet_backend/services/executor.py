@@ -1,6 +1,8 @@
 import subprocess
+import json
 import os
 import signal
+import time
 import platform
 import re
 import struct
@@ -14,6 +16,8 @@ class PMETExecutor:
     """Execute PMET shell scripts with proper parameter passing"""
 
     ANSI_ESCAPE_RE = re.compile(r"\x1B\[[0-?]*[ -/]*[@-~]")
+
+    CANCEL_POLL_SEC = 2
 
     # Paths are relative to PROJECT_ROOT. All three modes run merged
     # audience-agnostic workflows at scripts/workflows/.
@@ -110,6 +114,24 @@ class PMETExecutor:
     def _clean_process_output(self, text: str) -> str:
         return self.ANSI_ESCAPE_RE.sub("", text).strip()
 
+    def _cancelled(self, task_id: str) -> bool:
+        try:
+            return json.loads((config.TASKS_DIR / f"{task_id}.json").read_text()).get("status") == "cancelled"
+        except (OSError, ValueError):
+            return False
+
+    def _stop(self, proc: subprocess.Popen) -> None:
+        """End the whole group: killing bash alone leaves the engines running."""
+        for sig in (signal.SIGTERM, signal.SIGKILL):
+            try:
+                os.killpg(proc.pid, sig)
+                proc.communicate(timeout=10)
+                return
+            except ProcessLookupError:
+                return
+            except subprocess.TimeoutExpired:
+                pass
+
     def execute(self, task_meta: dict) -> dict:
         mode = task_meta["mode"]
         script_name = self.SCRIPT_MAP.get(mode)
@@ -136,7 +158,7 @@ class PMETExecutor:
         else:
             cmd = self._build_intervals_cmd(task_meta, script_path)
 
-        # Track the subprocess PID in the task dir so /api/tasks/<id>/cancel
+        # Track the subprocess PID in the task dir so the liveness watchdog
         # can find and kill the entire tree (the shell pipelines fork their
         # own children, so we need a process-group-aware kill via psutil).
         # Use a new session/process group for clean tree-kill semantics.
@@ -166,13 +188,21 @@ class PMETExecutor:
             if pid_file is not None:
                 pid_file.write_text(str(proc.pid))
 
-            try:
-                stdout, stderr = proc.communicate(timeout=3600 * 24)  # 24 h
-            except subprocess.TimeoutExpired:
-                # the whole group: killing bash alone leaves the engines running
-                os.killpg(proc.pid, signal.SIGKILL)
-                proc.communicate()
-                return {"success": False, "error": "Execution timed out"}
+            # The API runs in another container and cannot reach this process:
+            # it marks the task as cancelled, and the workflow is stopped here.
+            deadline = time.monotonic() + 3600 * 24
+            while True:
+                if self._cancelled(task_id):
+                    self._stop(proc)
+                    return {"success": False, "error": "cancelled"}
+                if time.monotonic() > deadline:
+                    self._stop(proc)
+                    return {"success": False, "error": "Execution timed out"}
+                try:
+                    stdout, stderr = proc.communicate(timeout=self.CANCEL_POLL_SEC)
+                    break
+                except subprocess.TimeoutExpired:
+                    pass
 
             if proc.returncode != 0:
                 clean_stdout = self._clean_process_output(stdout)

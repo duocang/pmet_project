@@ -299,13 +299,6 @@
       },
       "CancelResponse": {
         "properties": {
-          "killed_pids": {
-            "items": {
-              "type": "integer"
-            },
-            "title": "Killed Pids",
-            "type": "array"
-          },
           "ok": {
             "title": "Ok",
             "type": "boolean"
@@ -317,7 +310,6 @@
         },
         "required": [
           "ok",
-          "killed_pids",
           "task_id"
         ],
         "title": "CancelResponse",
@@ -1602,7 +1594,7 @@
           "promoter_length": {
             "default": 1000,
             "maximum": 100000.0,
-            "minimum": 1.0,
+            "minimum": 20.0,
             "title": "Promoter Length",
             "type": "integer"
           },
@@ -4111,6 +4103,7 @@
             "required": false,
             "schema": {
               "default": 0,
+              "maximum": 100000,
               "minimum": 0,
               "title": "Offset",
               "type": "integer"
@@ -4589,7 +4582,7 @@
     },
     "/api/tasks/{task_id}/cancel": {
       "post": {
-        "description": "Admin-only: terminate a running task.\n\nOrder of operations matters here. We *first* mark the task as cancelled\nin the JSON, then kill the worker's subprocess tree. The worker's\nexception handler reads the JSON when its subprocess dies and skips\noverwriting the status if it sees \"cancelled\" \u2014 so the cancellation\nstate is sticky and not clobbered by a \"subprocess exited non-zero\"\nfailure path.",
+        "description": "Admin-only: terminate a running task.\n\nThis only marks the task: the worker sees the mark, stops the workflow and\nleaves the state alone. A task still in the queue is skipped the same way.",
         "operationId": "cancel_task_api_tasks__task_id__cancel_post",
         "parameters": [
           {

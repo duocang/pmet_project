@@ -102,9 +102,9 @@ class TaskCreateConstraintTests(unittest.TestCase):
             self.assertAccepted("fimo_threshold", value)
 
     def test_promoter_length(self):
-        for value in (0, -500, 100_001, None):
+        for value in (0, 19, -500, 100_001, None):
             self.assertRejected("promoter_length", value)
-        for value in (1, 500, 2000):
+        for value in (20, 500, 2000):
             self.assertAccepted("promoter_length", value)
 
     def test_utr5(self):

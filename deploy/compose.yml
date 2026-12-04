@@ -11,6 +11,7 @@ x-backend: &backend
     PMET_STATE_DIR: /app/state
     PMET_THREADS: ${PMET_THREADS:-2}  # threads per task
     PMET_PUBLIC_URL: ${PMET_PUBLIC_URL:-}
+    PMET_CORS_ORIGINS: ${PMET_CORS_ORIGINS:-}
     SMTP_HOST: ${SMTP_HOST:-}
     SMTP_PORT: ${SMTP_PORT:-}
     SMTP_USER: ${SMTP_USER:-}
@@ -48,6 +49,7 @@ services:
 
   worker:
     <<: *backend
+    init: true  # clears up after the engines of a cancelled task
     command: celery -A pmet_backend.worker.celery_app worker --loglevel=info
     depends_on:
       redis:
@@ -64,8 +66,8 @@ services:
     <<: *backend
     environment:
       <<: *backend-env
-      PMET_LIVENESS_TIMEOUT_SEC: '900'
-      PMET_WATCHDOG_POLL_SEC: '60'
+      PMET_LIVENESS_TIMEOUT_SEC: ${PMET_LIVENESS_TIMEOUT_SEC:-900}
+      PMET_WATCHDOG_POLL_SEC: ${PMET_WATCHDOG_POLL_SEC:-60}
     command: python -m pmet_backend.worker.watchdog
     pid: 'service:worker'
     depends_on:

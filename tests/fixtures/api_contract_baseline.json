@@ -6,7 +6,6 @@
           "action": "task_terminate",
           "category": "admin",
           "detail": {
-            "killed_pids": [],
             "reason": "r"
           },
           "ip": "testclient",
@@ -502,7 +501,6 @@
   },
   "tasks.cancel": {
     "body": {
-      "killed_pids": [],
       "ok": true,
       "task_id": "pmet_cccccccccccc"
     },

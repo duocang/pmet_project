@@ -121,11 +121,23 @@ class BruteForceThrottleTests(AdminAuthBase):
             r = self.client.post("/api/admin/login", json={"token": "wrong"})
             self.assertEqual(r.status_code, 401)
 
+    def test_lockout_ignores_addresses_the_client_makes_up(self):
+        codes = [self.client.post("/api/admin/login", json={"token": "wrong"},
+                                  headers={"X-Real-IP": "198.51.100.1", "X-Forwarded-For": f"203.0.113.{i}"}).status_code
+                 for i in range(6)]
+        self.assertEqual(codes, [401] * 5 + [429])
+
     def test_503_when_admin_disabled(self):
-        with patch.object(config, "ADMIN_TOKEN", ""):
-            r = self.client.post("/api/admin/login", json={"token": "anything"})
+        token_file = self.tmp / "admin_token.txt"
+        token_file.unlink()
+        config.ADMIN_TOKEN = ""
+        r = self.client.post("/api/admin/login", json={"token": "anything"})
         # 503 (admin disabled) — not 401, not 429.
         self.assertEqual(r.status_code, 503)
+        # A token made while the API runs works without a restart.
+        token_file.write_text("new")
+        self.assertEqual(self.client.post("/api/admin/login", json={"token": "é"}).status_code, 401)
+        self.assertEqual(self.client.post("/api/admin/login", json={"token": "new"}).status_code, 200)
 
     def test_logout_invalidates_only_that_session(self):
         """S1 — logging out a browser must kill THAT session_id only,

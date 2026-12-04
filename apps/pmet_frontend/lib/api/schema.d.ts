@@ -814,12 +814,8 @@ export interface paths {
          * Cancel Task
          * @description Admin-only: terminate a running task.
          *
-         *     Order of operations matters here. We *first* mark the task as cancelled
-         *     in the JSON, then kill the worker's subprocess tree. The worker's
-         *     exception handler reads the JSON when its subprocess dies and skips
-         *     overwriting the status if it sees "cancelled" — so the cancellation
-         *     state is sticky and not clobbered by a "subprocess exited non-zero"
-         *     failure path.
+         *     This only marks the task: the worker sees the mark, stops the workflow and
+         *     leaves the state alone. A task still in the queue is skipped the same way.
          */
         post: operations["cancel_task_api_tasks__task_id__cancel_post"];
         delete?: never;
@@ -1001,8 +997,6 @@ export interface components {
         };
         /** CancelResponse */
         CancelResponse: {
-            /** Killed Pids */
-            killed_pids: number[];
             /** Ok */
             ok: boolean;
             /** Task Id */

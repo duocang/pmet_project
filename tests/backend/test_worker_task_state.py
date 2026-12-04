@@ -18,6 +18,8 @@ import json
 import shutil
 import sys
 import tempfile
+import threading
+import time
 import unittest
 import zipfile
 from datetime import datetime
@@ -125,6 +127,36 @@ class WorkerTaskStateTests(unittest.TestCase):
 
         self.assertEqual(self.executions, 1 + worker.run_pmet_task.max_retries)
         self.assertEqual(self._stored()["status"], "failed")
+
+    def test_success_on_retry_clears_the_error_and_keeps_admin_edits(self):
+        def execute(_meta):
+            self.task_file.write_text(json.dumps({**self._stored(), "admin_note": "look here"}))
+            return {"success": self.executions > 1, "error": "transient glitch"}
+
+        self._run(execute)
+
+        stored = self._stored()
+        self.assertEqual((stored["status"], stored["admin_note"]), ("completed", "look here"))
+        self.assertNotIn("error_message", stored)
+
+    def _cancel(self):
+        self.task_file.write_text(json.dumps({**self._stored(), "status": "cancelled"}))
+
+    def test_cancel_stops_the_running_workflow(self):
+        """Also one that arrives before the workflow starts, e.g. during the "started" mail."""
+        for delay in (0, 1):
+            self.task_file.write_text(json.dumps(self.meta))
+            done = self.tmp / "done"
+            command = ["bash", "-c", f"sleep 8; touch {done}"]
+            timer = threading.Timer(delay, self._cancel)
+            started = time.monotonic()
+            with patch.object(PMETExecutor, "_validate_runtime_dependencies", return_value=None), \
+                 patch.object(PMETExecutor, "_build_promoters_pre_cmd", return_value=command), \
+                 patch.object(MailService, "send_started_notification", lambda *a, **k: timer.start() or delay or timer.join()):
+                worker.run_pmet_task.apply(args=[dict(self.meta), str(self.tmp / TASK_ID)])
+            self.assertLess(time.monotonic() - started, 7)
+            self.assertFalse(done.exists())
+            self.assertEqual(self._stored()["status"], "cancelled")
 
     def test_finished_workflow_wins_over_a_late_watchdog_mark(self):
         """The results exist, so the task is completed, not failed."""

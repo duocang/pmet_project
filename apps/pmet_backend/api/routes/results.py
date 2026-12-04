@@ -1,7 +1,9 @@
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import FileResponse
 from pathlib import Path
-import csv
+import heapq
+from functools import lru_cache
+from itertools import islice
 from typing import Optional
 
 from ...config import config
@@ -46,6 +48,70 @@ def _parse_row(row: list[str]) -> dict:
     }
 
 
+def _read_rows(path: Path):
+    """(adjusted p-value or None, row) for every result row."""
+    with open(path) as f:
+        next(f, None)
+        for line in f:
+            row = line.rstrip("\n").split("\t")       # three times as fast as csv
+            if len(row) < 8:
+                continue
+            try:
+                yield float(row[7]), row
+            except ValueError:
+                yield None, row
+
+
+# A large library gives millions of rows, so the answers are kept; `mtime` makes
+# a rewritten file count as new. Only the requested rows are held in memory.
+@lru_cache(maxsize=32)
+def _select_rows(path: Path, mtime: int, cluster: Optional[str], p_adj_max: float,
+                 limit: int, offset: int, sort: bool) -> tuple[int, list[dict]]:
+    total = 0
+
+    def matching():
+        nonlocal total
+        for p_bh, row in _read_rows(path):
+            if p_bh is not None and p_bh <= p_adj_max and (not cluster or row[0] == cluster):
+                total += 1
+                yield p_bh, row
+
+    rows = matching()
+    if sort:
+        page = heapq.nsmallest(offset + limit, rows, key=lambda item: item[0])[offset:]
+    else:
+        page = list(islice(rows, offset, offset + limit))
+        for _ in rows:      # count the rest
+            pass
+    return total, [_parse_row(row) for _, row in page]
+
+
+@lru_cache(maxsize=256)
+def _summarize(path: Path, mtime: int) -> dict:
+    clusters: dict[str, int] = {}
+    motifs: set[str] = set()
+    significant_005 = 0
+    num_bins = 50
+    hist_bins = [0] * num_bins
+    for p_bh, row in _read_rows(path):
+        clusters[row[0]] = clusters.get(row[0], 0) + 1
+        motifs.add(row[1])
+        motifs.add(row[2])
+        if p_bh is None:
+            continue
+        if p_bh < 0.05:
+            significant_005 += 1
+        hist_bins[min(int(p_bh * num_bins), num_bins - 1)] += 1
+    return {
+        "total_pairs": sum(clusters.values()),
+        "num_clusters": len(clusters),
+        "clusters": [{"name": k, "count": v} for k, v in sorted(clusters.items())],
+        "num_unique_motifs": len(motifs),
+        "significant_pairs_005": significant_005,
+        "histogram": {"bin_edges": [i / num_bins for i in range(num_bins + 1)], "counts": hist_bins},
+    }
+
+
 @router.get("/{task_id}/raw", response_class=FileResponse, responses={200: {"content": {"text/tab-separated-values": {}}}})
 async def get_task_raw_output(task_id: str):
     """Return the task's motif_output.txt as a plain text/tab-separated
@@ -79,12 +145,13 @@ async def get_task_raw_output(task_id: str):
 
 
 @router.get("/{task_id}", response_model=ResultRowsResponse)
-async def get_task_results(
+# Not async: reading a large file must not stop the other requests.
+def get_task_results(
     task_id: str,
     cluster: Optional[str] = None,
     p_adj_max: float = Query(1.0, description="Max adjusted p-value (BH) filter"),
     limit: int = Query(200, ge=1, le=5000),
-    offset: int = Query(0, ge=0),
+    offset: int = Query(0, ge=0, le=100_000),
     sort: bool = Query(True, description="Return rows ranked by p_adj_bh ascending. Set to false for raw file order."),
 ):
     """List motif-pair results for a task.
@@ -99,35 +166,8 @@ async def get_task_results(
     output_file = _find_output_file(task_id)
 
     try:
-        # First pass: stream the file, collect every matching row in
-        # tuple form (sort key + parsed row). Memory ceiling is
-        # total_matched * ~250 bytes; even 100 k pairs ≈ 25 MB which is
-        # fine for an API request and lets us compute total_matched in
-        # the same pass.
-        matched: list[tuple[float, dict]] = []
-        with open(output_file, newline="") as f:
-            reader = csv.reader(f, delimiter="\t")
-            next(reader, None)
-            for row in reader:
-                if len(row) < 8:
-                    continue
-                if cluster and row[0] != cluster:
-                    continue
-                try:
-                    p_bh = float(row[7])
-                except ValueError:
-                    continue
-                if p_bh > p_adj_max:
-                    continue
-                matched.append((p_bh, _parse_row(row)))
-
-        if sort:
-            matched.sort(key=lambda kv: kv[0])
-
-        total_matched = len(matched)
-        page = matched[offset: offset + limit]
-        results = [row for _, row in page]
-
+        total_matched, results = _select_rows(
+            output_file, output_file.stat().st_mtime_ns, cluster, p_adj_max, limit, offset, sort)
         return {
             "task_id": task_id,
             "total_matched": total_matched,
@@ -141,49 +181,11 @@ async def get_task_results(
 
 
 @router.get("/{task_id}/summary", response_model=ResultSummaryResponse)
-async def get_result_summary(task_id: str):
+def get_result_summary(task_id: str):
     output_file = _find_output_file(task_id)
 
     try:
-        clusters: dict[str, int] = {}
-        motifs: set[str] = set()
-        total_pairs = 0
-        significant_005 = 0
-        num_bins = 50
-        hist_bins = [0] * num_bins
-
-        with open(output_file, newline="") as f:
-            reader = csv.reader(f, delimiter="\t")
-            next(reader, None)
-
-            for row in reader:
-                if len(row) < 8:
-                    continue
-                total_pairs += 1
-                c = row[0]
-                clusters[c] = clusters.get(c, 0) + 1
-                motifs.add(row[1])
-                motifs.add(row[2])
-                try:
-                    p_bh = float(row[7])
-                except ValueError:
-                    continue
-                if p_bh < 0.05:
-                    significant_005 += 1
-                bin_idx = min(int(p_bh * num_bins), num_bins - 1)
-                hist_bins[bin_idx] += 1
-
-        bin_edges = [i / num_bins for i in range(num_bins + 1)]
-
-        return {
-            "task_id": task_id,
-            "total_pairs": total_pairs,
-            "num_clusters": len(clusters),
-            "clusters": [{"name": k, "count": v} for k, v in sorted(clusters.items())],
-            "num_unique_motifs": len(motifs),
-            "significant_pairs_005": significant_005,
-            "histogram": {"bin_edges": bin_edges, "counts": hist_bins},
-        }
+        return {"task_id": task_id, **_summarize(output_file, output_file.stat().st_mtime_ns)}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to parse results: {str(e)}")
 

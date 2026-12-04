@@ -13,7 +13,6 @@ from ..models.task import (
 )
 from ..upload_sessions import UPLOAD_SESSION_RE, consume_upload_session, validate_upload_session
 from ...config import config
-from ...proc import kill_process_tree
 from ...services.storage import StorageService
 from ...services.mail import MailService
 from ...services.stage_status import infer_stages, derive_warnings, derive_effective_status
@@ -721,12 +720,8 @@ async def estimate_task(payload: EstimatePayload):
 async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
     """Admin-only: terminate a running task.
 
-    Order of operations matters here. We *first* mark the task as cancelled
-    in the JSON, then kill the worker's subprocess tree. The worker's
-    exception handler reads the JSON when its subprocess dies and skips
-    overwriting the status if it sees "cancelled" — so the cancellation
-    state is sticky and not clobbered by a "subprocess exited non-zero"
-    failure path.
+    This only marks the task: the worker sees the mark, stops the workflow and
+    leaves the state alone. A task still in the queue is skipped the same way.
     """
     task_file = config.TASKS_DIR / f"{task_id}.json"
     if not task_file.exists():
@@ -750,25 +745,6 @@ async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
         task_data["cancel_reason"] = reason
     task_file.write_text(json.dumps(task_data, indent=2))
 
-    # Kill the worker's process tree. The PID file is written by the
-    # executor at start; absent if the task hasn't reached subprocess yet
-    # (still queued in celery), in which case there's nothing to kill —
-    # the JSON status is enough to keep it from running when picked up.
-    pid_file = config.RESULT_DIR / task_id / "worker.pid"
-    killed: list[int] = []
-    if pid_file.exists():
-        try:
-            pid = int(pid_file.read_text().strip())
-        except (ValueError, OSError):
-            pid = 0
-        if pid:
-            try:
-                killed = kill_process_tree(pid)
-            except Exception:
-                # Don't let psutil hiccups block the cancel response —
-                # status is already written, user will get the email.
-                pass
-
     # Email the user. Best-effort; SMTP failures shouldn't fail the API.
     try:
         MailService().send_cancelled_notification(
@@ -782,6 +758,6 @@ async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
         ok=True,
         ip=_client_ip(request),
         target=task_id,
-        detail={"reason": reason, "killed_pids": killed},
+        detail={"reason": reason},
     )
-    return {"ok": True, "killed_pids": killed, "task_id": task_id}
+    return {"ok": True, "task_id": task_id}
