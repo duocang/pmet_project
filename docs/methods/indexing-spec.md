@@ -69,7 +69,7 @@
 
 对每条链：`pval = round10(pv[S])`，若 `pval <= thresh` 记录一个 hit：`start = p+1`，`stop = p+w`（两条链都满足 start <= stop），`strand = '+' / '-'`，`score = round10(S / scale + w × offset)`。
 
-`round10(v)`：10 位有效数字舍入。`v == 0` 返回 0；否则 `z = pow(10, ceil(9 − log10(|v|)))`；若 `z` 溢出为无穷（`|v|` 约小于 1e-299）返回 `v` 本身；否则返回 `sign(v) × rint(z×|v|) / z`（rint 为就近偶数舍入）。兼容性要求：舍入 hit 的 score 和 pval 时，`log10(|v|)` 必须按 `ln(|v|) / 2.30258509299405` 计算；第 5 节的统计量舍入直接用库函数 `log10`。
+`round10(v)`：10 位有效数字舍入。`v == 0` 返回 0；否则 `e = ceil(9 − log10(|v|))`，`z` 取最接近 10^e 的双精度数（并列取偶；不能用平台的 `pow`，glibc 在 e=23 和 e=210 上给出的不是最接近值）；若 `e > 308`（`|v|` 约小于 1e-299，`z` 会溢出）返回 `v` 本身；否则返回 `sign(v) × rint(z×|v|) / z`（rint 为就近偶数舍入）。兼容性要求：舍入 hit 的 score 和 pval 时，`log10(|v|)` 必须按 `ln(|v|) / 2.30258509299405` 计算；第 5 节的统计量舍入直接用库函数 `log10`。
 
 实现提示：可以先用整数分 cutoff（满足 `round10(pv[S]) <= thresh` 的最小 S；pv 单调不增）过滤，只对命中的位点做浮点运算。
 

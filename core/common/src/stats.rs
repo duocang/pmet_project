@@ -4,7 +4,7 @@
 //! in the order the specs give them, and must not be "simplified". Rust never
 //! contracts them into a fused multiply-add on its own.
 
-use std::hint::black_box;
+use std::sync::LazyLock;
 
 /// A series stops once a term no longer matters to the sum.
 const STOP_RATIO: f64 = 1e-18;
@@ -12,6 +12,24 @@ const STOP_RATIO: f64 = 1e-18;
 /// Not `LN_10`: the truncated value is part of the output format.
 #[allow(clippy::approx_constant)]
 const LN_10_COMPAT: f64 = 2.30258509299405;
+
+/// No finite value asks for a smaller exponent: `9 - log10(f64::MAX)` is about
+/// -299.3.
+const MIN_EXPONENT: i32 = -300;
+const MAX_EXPONENT: i32 = 308;
+
+/// The double nearest to each power of ten. The platform `pow` is not used:
+/// glibc misses the nearest double for 1e23 and 1e210, which moved the last bit
+/// of some p-values between Linux and macOS.
+static POWERS_OF_TEN: LazyLock<[f64; (MAX_EXPONENT - MIN_EXPONENT + 1) as usize]> =
+    LazyLock::new(|| {
+        std::array::from_fn(|i| {
+            // Parsing is correctly rounded, and these strings always parse.
+            format!("1e{}", MIN_EXPONENT + i as i32)
+                .parse()
+                .unwrap_or(f64::NAN)
+        })
+    });
 
 /// Ten significant digits, with `log10` taken from the library.
 pub fn round10(v: f64) -> f64 {
@@ -31,12 +49,17 @@ pub fn round10_hit(v: f64) -> f64 {
 }
 
 fn round10_with(v: f64, log10: f64) -> f64 {
-    // `black_box` keeps this a real call to `pow` instead of `exp10`.
-    let z = black_box(10.0_f64).powf((9.0 - log10).ceil());
-    // z overflows below about 1e-299; such a value keeps all its digits.
-    if z.is_infinite() {
+    let exponent = (9.0 - log10).ceil();
+    if !exponent.is_finite() {
+        // `v` itself is infinite or not a number.
+        return f64::NAN;
+    }
+    // The scale factor overflows below about 1e-299; such a value keeps all its
+    // digits.
+    if exponent > f64::from(MAX_EXPONENT) {
         return v;
     }
+    let z = POWERS_OF_TEN[(exponent as i32 - MIN_EXPONENT) as usize];
     // The quotient is returned as computed, even when it is not the nearest
     // double to the ten digit decimal.
     let magnitude = (z * v.abs()).round_ties_even() / z;
@@ -153,6 +176,17 @@ mod tests {
         assert_eq!(round10(5e-324), 5e-324);
         assert_eq!(round10_hit(-15.68627450980392), -15.68627451);
         assert_eq!(round10_hit(8.537387003e-6), 8.537387003e-6);
+    }
+
+    #[test]
+    fn rounding_scales_by_the_nearest_power_of_ten() {
+        // 1e23 lies between two doubles; the literal is the nearest, ties to even.
+        assert_eq!(round10_hit(2.1894380171e-14), 2189438017.0 / 1e23);
+        assert_eq!(round10(1.2345678901e-201), 1234567890.0 / 1e210);
+        // The far end of the table: a negative exponent.
+        assert!((round10(1.234567890123e300) / 1.23456789e300 - 1.0).abs() < 1e-12);
+        assert!(round10(f64::INFINITY).is_nan());
+        assert!(round10(f64::NAN).is_nan());
     }
 
     #[test]

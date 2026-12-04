@@ -58,7 +58,7 @@ def round10(v):
     exponent = math.ceil(9 - math.log10(abs(v)))
     if exponent > 308:
         return v
-    z = math.pow(10.0, exponent)
+    z = float("1e%d" % exponent)  # the nearest double; the platform pow may miss it
     return math.copysign(float(round(z * abs(v))) / z, v)
 
 

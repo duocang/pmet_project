@@ -105,7 +105,7 @@ def round10(v, meme=False):
     exponent = math.ceil(9 - lg)
     if exponent > 308:
         return v
-    z = math.pow(10.0, exponent)
+    z = float("1e%d" % exponent)  # the nearest double; the platform pow may miss it
     scaled = z * abs(v)
     r = float(round(scaled)) / z  # round() is half-even, like rint
     return r if v > 0 else -r
