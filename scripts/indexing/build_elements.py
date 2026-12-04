@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
 MIN_LENGTH = 30  # genes with fewer known bases are dropped
-COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
+COMPLEMENT = str.maketrans("ACGTURYKMBDHVacgturykmbdhv", "TGCAAYRMKVHDBtgcaayrmkvhdb")
 
 Interval = tuple[str, int, int, str]  # chromosome, 0-based start, end, strand
 

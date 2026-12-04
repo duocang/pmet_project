@@ -178,6 +178,11 @@ class ElementTests(unittest.TestCase):
     def test_first_of_two_fasta_records_with_one_name_is_used(self):
         genome = f">1\n{GENOME}\n>1\n{GENOME[::-1]}\n"
         self.assertEqual(self.build(self.EXON, "--element", "exon", "--non-coding", genome=genome), {"A": dna(1001, 1400)})
+
+    def test_minus_strand_complements_rna_u(self):
+        rna_genome = f">1\n{'ACGU' * 25}\n"
+        rows = transcript("A", "A.1", "-", (1, 40), exon=[(1, 40)])
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", genome=rna_genome), {"A": "ACGT" * 10})
         short_first = f">1\n{GENOME[:1200]}\n>1\n{GENOME}\n"
         self.assertNotEqual(self.run_script(self.EXON, "--element", "exon", "--non-coding", genome=short_first)[1].returncode, 0)
 

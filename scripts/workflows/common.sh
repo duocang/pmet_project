@@ -185,8 +185,13 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
             for (g = 2; g <= n && !(f[g] in known); g++) ;
             if (g > n) g = 1
             if (!(f[g] in known)) { print > missing; next }
-            cluster = g > 1 ? f[1] : n > 1 ? f[2] : "genes"
-            for (i = 2; i < g; i++) cluster = cluster " " f[i]
+            cluster = ""
+            if (g > 1) {
+                for (i = 1; i < g; i++) if (f[i] != "") cluster = cluster == "" ? f[i] : cluster " " f[i]
+            } else {
+                for (i = 2; i <= n && cluster == ""; i++) if (f[i] != "") cluster = f[i]
+            }
+            if (cluster == "") cluster = "genes"
             gsub(/[ \/]+/, "_", cluster)
             print cluster "\t" f[g] > used
         }

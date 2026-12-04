@@ -47,22 +47,47 @@ def split_motifs(lines):
 
 
 def motif_length(block):
-    """Parse `w=<int>` from the letter-probability matrix header inside the block."""
+    """Parse optional `w=<int>` from the letter-probability matrix header."""
     for line in block:
         if 'letter-probability matrix' in line:
-            m = re.search(r'w=\s*(\d+)', line)
-            if m:
-                return int(m.group(1))
+            m = re.search(r'\bw\s*=\s*(\d+)', line)
+            return int(m.group(1)) if m else None
     raise ValueError("letter-probability matrix line not found in motif block")
 
 
+def _parse_prob_row(line):
+    parts = line.split()
+    if len(parts) != 4:
+        return None
+    try:
+        return [float(v) for v in parts]
+    except ValueError:
+        return None
+
+
 def extract_matrix(block, length):
-    """Return the letter-probability matrix as `length` rows of 4 floats."""
+    """Return the letter-probability matrix as rows of 4 floats."""
     start = next(i for i, line in enumerate(block) if 'letter-probability matrix' in line) + 1
-    # Whitespace split (not tab) — MEME matrices may be space-padded.
-    rows = [[float(v) for v in line.split()[:4]] for line in block[start:start + length]]
-    if len(rows) != length or any(len(row) != 4 for row in rows):
-        raise ValueError(f"expected {length} matrix rows of 4 numbers")
+    while start < len(block) and not block[start].strip():
+        start += 1
+    if length is not None:
+        rows = []
+        for line in block[start:start + length]:
+            row = _parse_prob_row(line)
+            if row is None:
+                raise ValueError(f"expected {length} matrix rows of 4 numbers")
+            rows.append(row)
+        if len(rows) != length:
+            raise ValueError(f"expected {length} matrix rows of 4 numbers")
+        return rows
+    rows = []
+    for line in block[start:]:
+        row = _parse_prob_row(line)
+        if row is None:
+            break
+        rows.append(row)
+    if not rows:
+        raise ValueError("expected at least 1 matrix row of 4 numbers")
     return rows
 
 

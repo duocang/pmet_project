@@ -142,6 +142,9 @@ class GeneFilterTests(unittest.TestCase):
         self.assertEqual(self.filter("guard cell\tAT1\nguard cell AT2\na/b\tAT1\n")[0],
                          "guard_cell\tAT1\nguard_cell\tAT2\na_b\tAT1\n")
 
+    def test_empty_middle_tab_column_does_not_produce_empty_cluster(self):
+        self.assertEqual(self.filter("AT1\t\tclA\nAT2\t\n")[0], "clA\tAT1\ngenes\tAT2\n")
+
     def test_crlf_list_still_counts_as_having_indexed_genes(self):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "universe").write_text("AT1\nENSG01.7\n")
@@ -165,6 +168,18 @@ class MotifTests(unittest.TestCase):
                                    str(tmp / "IC.txt")], cwd=REPO, capture_output=True, text=True)
             self.assertNotEqual(done.returncode, 0)
             self.assertIn(message, done.stderr.splitlines()[-1])
+
+    def test_ic_parser_handles_blank_lines_and_missing_width(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "m.meme").write_text(
+            "MOTIF M1\nletter-probability matrix: alength= 4\n\n1 0 0 0\n0 1 0 0\n"
+        )
+        done = subprocess.run(
+            [sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"), str(tmp / "IC.txt")],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((tmp / "IC.txt").read_text().strip(), "M1 2.0 2.0")
 
     def test_index_may_lack_motifs_without_a_hit(self):
         tmp = Path(tempfile.mkdtemp())
