@@ -18,7 +18,7 @@ Needs Docker with Compose v2.
 ```bash
 git clone https://github.com/duocang/pmet_project.git && cd pmet_project
 ./pmet fetch                             # reference and pre-computed indexes, about 16 GB
-cp deploy/.env.example deploy/.env       # then fill it in: address of the site, emails, ...
+cp deploy/.env.example deploy/.env && chmod 600 deploy/.env  # then fill it in: address of the site, emails, ...
 make admin-token                         # optional: enables /admin
 docker login ghcr.io -u <github-user>    # a GitHub token with read:packages
 make deploy
@@ -40,7 +40,7 @@ git checkout -- deploy/configure && git pull --ff-only
 make deploy
 ```
 
-`git checkout <old-commit> && cp -a deploy/configure.bak/. deploy/configure/ && make up` goes back. When all is well, delete both old folders: they contain passwords.
+`make down && git checkout <old-commit> && cp -a deploy/configure.bak/. deploy/configure/ && make up` goes back. When all is well, delete both old folders: they contain passwords.
 
 ## Updating
 
@@ -101,7 +101,7 @@ Back up `results/app/` (tasks and results), `deploy/state/` (admin token, settin
 ```bash
 git clone https://github.com/duocang/pmet_project.git && cd pmet_project
 ./pmet fetch                             # 参考基因组和预计算索引，约 16 GB
-cp deploy/.env.example deploy/.env       # 然后填写：网站地址、邮件等
+cp deploy/.env.example deploy/.env && chmod 600 deploy/.env  # 然后填写：网站地址、邮件等
 make admin-token                         # 可选：启用 /admin
 docker login ghcr.io -u <github-user>    # 带 read:packages 权限的 GitHub token
 make deploy
@@ -123,7 +123,7 @@ git checkout -- deploy/configure && git pull --ff-only
 make deploy
 ```
 
-需要退回时运行 `git checkout <旧提交> && cp -a deploy/configure.bak/. deploy/configure/ && make up`。确认一切正常后，删掉这两个旧目录：里面有密码。
+需要退回时运行 `make down && git checkout <旧提交> && cp -a deploy/configure.bak/. deploy/configure/ && make up`。确认一切正常后，删掉这两个旧目录：里面有密码。
 
 ## 更新
 

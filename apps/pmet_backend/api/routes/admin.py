@@ -11,6 +11,7 @@ This is intentionally minimal — single-admin internal tool, not user RBAC.
 import hashlib
 import hmac
 import json
+import os
 import secrets
 import time
 from collections import defaultdict
@@ -381,6 +382,7 @@ async def rotate_token(request: Request, response: Response):
     # Revoke first: if the session store refuses, nothing has changed yet.
     _drop_all_sessions()
     path.write_text(new_token + "\n")
+    os.chmod(path, 0o600)
     config.reload()
     response.delete_cookie(ADMIN_COOKIE)
     audit.emit(

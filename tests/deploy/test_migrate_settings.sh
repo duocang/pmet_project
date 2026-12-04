@@ -9,10 +9,13 @@ cp "$repo/deploy/migrate.sh" "$tmp/"
 mkdir "$tmp/configure"
 echo token > "$tmp/configure/admin_token.txt"
 printf '%s\n' 'me@x.org' "p'a\$s #1\"\\" 'pmet@x.org' 'smtp.x.org' 587 > "$tmp/configure/email_credential.txt"
-mkdir "$tmp/state"                               # docker creates it when a stack starts too early
-printf "SMTP_HOST=''\nPMET_WORKERS=4" > "$tmp/.env"   # an empty setting, no final newline
+mkdir "$tmp/state" && chmod 755 "$tmp/state"      # docker creates it when a stack starts too early
+printf "SMTP_HOST=''\nPMET_WORKERS=4" > "$tmp/.env" && chmod 644 "$tmp/.env"   # an empty setting, no final newline
 
 bash "$tmp/migrate.sh" > /dev/null
+perm() { python3 -c 'import os, sys; print(oct(os.stat(sys.argv[1]).st_mode & 0o777))' "$1"; }
+[[ $(perm "$tmp/state") == 0o700 ]] || fail "state dir not 700: $(perm "$tmp/state")"
+[[ $(perm "$tmp/.env") == 0o600 ]] || fail ".env not 600: $(perm "$tmp/.env")"
 [[ $(cat "$tmp/state/admin_token.txt") == token ]] || fail "admin token lost"
 expected=$(cat <<'END'
 SMTP_HOST=''

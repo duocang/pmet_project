@@ -7,9 +7,11 @@ umask 077
 
 [[ ! -e state/.migrated ]] || exit 0
 mkdir -p state
+chmod 700 state
 # configure.bak: the copy docs/deployment.md suggests before updating an old checkout.
 old=configure; [[ ! -d configure.bak ]] || old=configure.bak
-[[ -d $old ]] || { touch state/.migrated; exit 0; }
+[[ -d $old ]] || { [[ ! -e .env ]] || chmod 600 .env
+touch state/.migrated; exit 0; }
 
 for f in admin_token.txt admin_settings.json admin_audit.jsonl admin_audit.jsonl.1 runtime_history.jsonl; do
     [[ ! -s $old/$f || -s state/$f ]] || cp "$old/$f" state/
@@ -33,5 +35,6 @@ for name in SMTP_USER SMTP_PASSWORD SMTP_FROM SMTP_HOST SMTP_PORT; do
     set_env "$name" "$(line email_credential.txt $n)"
     n=$((n + 1))
 done
+[[ ! -e .env ]] || chmod 600 .env
 touch state/.migrated
 echo "Settings copied from deploy/$old to deploy/.env and deploy/state"

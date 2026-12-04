@@ -138,7 +138,7 @@ deploy:
 admin-token:
 	@bash deploy/migrate.sh; f=deploy/state/admin_token.txt; \
 	if [ -s $$f ]; then echo "$$f already exists"; \
-	else openssl rand -hex 32 > $$f && echo "wrote $$f; paste its contents at /admin/login"; fi
+	else (umask 077 && openssl rand -hex 32 > $$f) && echo "wrote $$f; paste its contents at /admin/login"; fi
 
 destroy: _idle
 	$(COMPOSE) down -v
