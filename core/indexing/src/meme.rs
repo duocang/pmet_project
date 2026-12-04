@@ -124,7 +124,15 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
                     format!("motif identifier '{id}' contains '/'"),
                 ));
             }
-            if id.trim_start_matches('+').starts_with('.') {
+            let stem = id.trim_start_matches('+');
+            if stem.is_empty() {
+                return Err(Error::at(
+                    path,
+                    number,
+                    format!("motif identifier '{id}' has no file name after stripping '+'"),
+                ));
+            }
+            if stem.starts_with('.') {
                 return Err(Error::at(
                     path,
                     number,
@@ -179,13 +187,13 @@ fn check_alphabet(line: &[u8], path: &Path, number: usize) -> Result<()> {
         .copied()
         .filter(|&b| !text::is_space(b))
         .collect();
-    if compact == b"ALPHABET=ACGT" {
+    if compact == b"ALPHABET=ACGT" || compact == b"ALPHABET=ACGU" {
         Ok(())
     } else {
         Err(Error::at(
             path,
             number,
-            "only the DNA alphabet 'ALPHABET= ACGT' is supported",
+            "only the DNA/RNA alphabet 'ALPHABET= ACGT' or 'ALPHABET= ACGU' is supported",
         ))
     }
 }
@@ -195,12 +203,17 @@ fn parse_header(line: &[u8], path: &Path, number: usize) -> Result<Matrix> {
         .iter()
         .position(|&b| b == b':')
         .ok_or_else(|| Error::at(path, number, "expected 'letter-probability matrix:'"))?;
-    // Accept both "w= 8" and "w=8".
+    // Accept "w= 8", "w=8", and "w = 8".
     let mut spaced = Vec::with_capacity(line.len());
     for &b in &line[start + 1..] {
-        spaced.push(b);
         if b == b'=' {
+            while spaced.last().is_some_and(|&c| text::is_space(c)) {
+                spaced.pop();
+            }
+            spaced.push(b'=');
             spaced.push(b' ');
+        } else {
+            spaced.push(b);
         }
     }
     let mut width = None;
@@ -402,13 +415,17 @@ mod tests {
             format!("MOTIF a\n{hdr}{row}nan 1 0 0\n"),
             format!("MOTIF a\n{hdr}{row}x 1 0 0\n"),
             format!("MOTIF a/b\n{hdr}{row}{row}"),
+            format!("MOTIF +\n{hdr}{row}{row}"),
+            format!("MOTIF +++\n{hdr}{row}{row}"),
             format!("MOTIF a\n{hdr}{row}{row}MOTIF A\n{hdr}{row}{row}"),
             "MOTIF a\nletter-probability matrix: w= 0\n".to_string(),
             format!("MOTIF a\nletter-probability matrix: alength= 20 w= 1\n{row}"),
+            format!("MOTIF a\nletter-probability matrix: alength = 20 w = 2\n{row}{row}{row}"),
         ] {
             assert!(parse_str(&format!("{HEAD}{body}")).is_err(), "{body:?}");
         }
-        assert!(parse_str(&format!("ALPHABET= ACGU\nMOTIF a\n{hdr}{row}{row}")).is_err());
+        assert!(parse_str(&format!("ALPHABET= ACDEFGHIKLMNPQRSTVWY\nMOTIF a\n{hdr}{row}{row}")).is_err());
+        assert!(parse_str(&format!("ALPHABET= ACGU\nMOTIF a\n{hdr}{row}{row}")).is_ok());
         assert!(parse_str(&format!("MOTIF a\n{hdr}{row}{row}")).is_ok());
     }
 }

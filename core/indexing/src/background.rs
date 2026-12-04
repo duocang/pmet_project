@@ -25,7 +25,7 @@ pub fn parse(data: &[u8], path: &Path, both_strands: bool) -> Result<[f64; 4]> {
             b'A' => 0,
             b'C' => 1,
             b'G' => 2,
-            b'T' => 3,
+            b'T' | b'U' => 3,
             other => {
                 return Err(Error::at(
                     path,
@@ -101,6 +101,8 @@ mod tests {
         assert!((b.iter().sum::<f64>() - 1.0).abs() < 1e-15);
         let b = parse_str(text, false).unwrap();
         assert!(b[0] > b[3] && b[2] > b[1]);
+        let rna = parse_str("A 0.4\nC 0.1\nG 0.2\nU 0.3\n", false).unwrap();
+        assert_eq!(rna, b);
     }
 
     #[test]
@@ -110,6 +112,7 @@ mod tests {
             "A 1\nC 1\nG 1\nT x\n",
             "A 1\nC 1\nG 1\nT -1\n",
             "A 1\nA 1\nC 1\nG 1\nT 1\n",
+            "A 1\nC 1\nG 1\nT 1\nU 1\n",
             "A 1\nC 1\nG 1\nT\n",
         ] {
             assert!(parse_str(text, true).is_err(), "{text:?}");

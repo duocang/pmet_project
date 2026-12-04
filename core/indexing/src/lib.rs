@@ -106,13 +106,23 @@ pub fn run(options: &Options) -> Result<()> {
     inputs.sequences.codes = Vec::new();
 
     // Thresholds are written last and renamed into place, so an index that has
-    // them is complete; those of an earlier run must not survive a failure.
+    // them is complete; those of an earlier run must not survive a failure, nor
+    // should stale hit files from an earlier run remain for 0-hit motifs.
     let threshold_path = options.output.join("binomial_thresholds.txt");
     match std::fs::remove_file(&threshold_path) {
         Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
             return Err(Error::io("remove", &threshold_path, e))
         }
         _ => {}
+    }
+    if let Ok(entries) = std::fs::read_dir(&directory) {
+        for entry in entries {
+            let entry = entry.map_err(|e| Error::io("read", &directory, e))?;
+            let p = entry.path();
+            if matches!(p.extension().and_then(|s| s.to_str()), Some("bin" | "txt")) {
+                std::fs::remove_file(&p).map_err(|e| Error::io("remove", &p, e))?;
+            }
+        }
     }
 
     let thresholds = engine::run(&chosen, &inputs, options, &directory, threads)?;
