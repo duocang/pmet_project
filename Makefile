@@ -1,101 +1,82 @@
-# PMET monorepo top-level Makefile
+# PMET. `make help` lists the targets.
+ROOT    := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
+BUILD   ?= $(ROOT)/build
+CMAKE   ?= cmake
+COMPOSE := docker compose -f deploy/docker-compose.yml
+PYTHON  := $(shell [ -x /tmp/pmet_test_venv/bin/python ] && echo /tmp/pmet_test_venv/bin/python || echo python3)
 
-.PHONY: test-e2e test-e2e-full test-browser api-types api-types-check help build build-core clean-core-binaries build-indexing build-pairing clean \
-        clean-results clean-results-app clean-results-cli clean-results-tests \
-        fetch-data build-app up down logs ps rebuild \
-        test test-core test-pairing test-indexing test-unit test-integration test-audit
-
-ROOT := $(abspath $(dir $(lastword $(MAKEFILE_LIST))))
-BUILD := $(ROOT)/build
-CMAKE ?= cmake
+.PHONY: help build clean clean-results fetch-data \
+        test test-core test-pairing test-indexing test-unit test-e2e test-e2e-full test-browser \
+        api-types api-types-check \
+        up down ps logs rebuild rebuild-frontend rebuild-backend restart-worker restart-nginx \
+        admin-token destroy _idle
 
 help:
-	@echo "PMET monorepo targets:"
-	@echo ""
-	@echo "  Local CLI / dev — host-side, no docker"
-	@echo "    build            - compile core C/C++ engines into ./build/  (NOT the web app)"
-	@echo "    fetch-data       - download TAIR10 + per-species indexes (run ONCE, ~16 GB)"
-	@echo "    clean              - remove ./build/ (compiled core binaries)"
-	@echo "    clean-results-app  - wipe results/app/ (web-app task outputs)"
-	@echo "    clean-results-cli  - wipe results/cli/ (CLI / pipeline outputs)"
-	@echo "    clean-results      - all three of the above"
-	@echo ""
-	@echo "Tests (see tests/README.md)"
-	@echo "  test             - test-core + test-unit + test-e2e"
-	@echo "  test-core        - C/C++ math kernels"
-	@echo "  test-unit        - backend, pipeline, deploy, frontend TypeScript"
-	@echo "  test-e2e         - demo workflows against recorded checksums"
-	@echo "  test-e2e-full    - adds TAIR10 promoter and element runs"
-	@echo "  test-browser     - Playwright against a running stack"
-	@echo ""
-	@echo "  Web app stack — docker-compose, exposes nginx on http://localhost:5960"
-	@echo "    build-app    - build the docker images only (api + worker + frontend)"
-	@echo "    up           - build + start the full stack (api + worker + frontend + nginx + redis)"
-	@echo "    down         - stop the stack"
-	@echo "    rebuild      - rebuild images and restart"
-	@echo "    logs         - tail logs from all services"
-	@echo "    ps           - show service status"
-	@echo ""
-	@echo "  Note: 'build' (above) compiles host binaries for CLI; 'build-app' / 'up'"
-	@echo "        build docker images. They are independent — host CLI does not need"
-	@echo "        the docker stack and vice versa."
-	@echo ""
-	@echo "  More deploy targets: cd deploy && make help"
+	@echo "Command line"
+	@echo "  build              compile the engines into build/"
+	@echo "  fetch-data         download TAIR10 and the pre-computed indexes (~16 GB)"
+	@echo "  clean              remove build/"
+	@echo "  clean-results      remove results/cli and results/tests"
+	@echo "Web application (docker, http://localhost:5960)"
+	@echo "  up / down          build and start / stop the stack"
+	@echo "  ps / logs          status / follow logs"
+	@echo "  rebuild            rebuild every image and restart"
+	@echo "  rebuild-frontend   after editing apps/pmet_frontend"
+	@echo "  rebuild-backend    after editing core/, the Dockerfile or requirements.lock"
+	@echo "  restart-worker     after editing worker or service code"
+	@echo "  restart-nginx      after editing deploy/nginx/nginx.conf"
+	@echo "  admin-token        create deploy/configure/admin_token.txt if missing"
+	@echo "  destroy            stop the stack, delete its volumes and results/app"
+	@echo "Tests (tests/README.md)"
+	@echo "  test               test-core + test-unit + test-e2e"
+	@echo "  test-e2e-full      adds the TAIR10 runs"
+	@echo "  test-browser       Playwright against a running stack"
+	@echo "  api-types          regenerate the frontend's API types"
 
-# ---- Local CLI / dev ----
+# ---- command line -------------------------------------------------------------
 
-build: build-core
+build:
+	@for part in indexing pairing; do \
+		$(CMAKE) -S $(ROOT)/core/$$part -B $(BUILD)/cmake/$$part -DCMAKE_BUILD_TYPE=Release \
+			-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD) && \
+		$(CMAKE) --build $(BUILD)/cmake/$$part --parallel || exit 1; \
+	done
 
-build-core: clean-core-binaries build-indexing build-pairing
+clean:
+	@rm -rf "$(ROOT)/build"
 
-clean-core-binaries:
-	@mkdir -p $(BUILD)
-	@rm -f $(BUILD)/index_c $(BUILD)/index_cpp $(BUILD)/pair_original
-	@rm -f $(BUILD)/indexing_fimo_fused $(BUILD)/pairing_parallel
+clean-results:
+	@rm -rf "$(ROOT)/results/cli" "$(ROOT)/results/tests"
 
-build-indexing:
-	@$(CMAKE) -S $(ROOT)/core/indexing -B $(BUILD)/cmake/indexing \
-		-DCMAKE_BUILD_TYPE=Release \
-		-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD)
-	@$(CMAKE) --build $(BUILD)/cmake/indexing --parallel
+fetch-data:
+	@bash scripts/fetch_data.sh
 
-build-pairing:
-	@$(CMAKE) -S $(ROOT)/core/pairing -B $(BUILD)/cmake/pairing \
-		-DCMAKE_BUILD_TYPE=Release \
-		-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD)
-	@$(CMAKE) --build $(BUILD)/cmake/pairing --parallel
+# ---- tests --------------------------------------------------------------------
 
-# Pairing C++ unit tests. Configures a separate build dir with
-# -DPMET_BUILD_TESTS=ON, builds the `test_pairing` binary into
-# build/test_pairing, and runs it. Math kernels only — see
-# core/pairing/tests/ for what's covered.
-test-pairing:
-	@$(CMAKE) -S $(ROOT)/core/pairing -B $(BUILD)/cmake/pairing-tests \
-		-DCMAKE_BUILD_TYPE=Release \
-		-DPMET_BUILD_TESTS=ON \
-		-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD)
-	@$(CMAKE) --build $(BUILD)/cmake/pairing-tests --target test_pairing --parallel
-	@$(BUILD)/test_pairing
+test: test-core test-unit test-e2e
 
-# Indexing C unit tests. Same shape as test-pairing but builds the
-# `test_indexing` binary against the PMET-side sources (the FIMO
-# sources are excluded — they're upstream MEME C and not what we
-# wrote). See core/indexing/tests/ for coverage.
-test-indexing:
-	@$(CMAKE) -S $(ROOT)/core/indexing -B $(BUILD)/cmake/indexing-tests \
-		-DCMAKE_BUILD_TYPE=Release \
-		-DPMET_BUILD_TESTS=ON \
-		-DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD)
-	@$(CMAKE) --build $(BUILD)/cmake/indexing-tests --target test_indexing --parallel
-	@$(BUILD)/test_indexing
-
-# Run both core test suites end-to-end.
 test-core: test-pairing test-indexing
 
-# Regenerate the frontend's view of the API from the backend models.
+test-pairing test-indexing: test-%:
+	@$(CMAKE) -S $(ROOT)/core/$* -B $(BUILD)/cmake/$*-tests -DCMAKE_BUILD_TYPE=Release \
+		-DPMET_BUILD_TESTS=ON -DCMAKE_RUNTIME_OUTPUT_DIRECTORY=$(BUILD)
+	@$(CMAKE) --build $(BUILD)/cmake/$*-tests --target test_$* --parallel
+	@$(BUILD)/test_$*
+
+test-unit:
+	@bash tests/run.sh
+
+test-e2e: build
+	@$(PYTHON) tests/e2e/run.py
+
+test-e2e-full: build
+	@$(PYTHON) tests/e2e/run.py --full
+
+test-browser:
+	@cd apps/pmet_frontend && npm run test:e2e
+
 api-types:
-	@if [ -x /tmp/pmet_test_venv/bin/python ]; then PY=/tmp/pmet_test_venv/bin/python; else PY=python3; fi; \
-		$$PY scripts/dev/export_openapi.py
+	@$(PYTHON) scripts/dev/export_openapi.py
 	@cd apps/pmet_frontend && npm run -s gen:api
 
 # CI guard: fails when the committed contract no longer matches the code.
@@ -103,122 +84,49 @@ api-types-check: api-types
 	@git diff --exit-code -- apps/pmet_frontend/lib/api/openapi.json apps/pmet_frontend/lib/api/schema.d.ts \
 		|| { echo "API contract is stale: run 'make api-types' and commit the result"; exit 1; }
 
-# Fast tests: backend, pipeline, deploy and frontend TypeScript.
-test-unit:
-	@bash tests/run.sh
-
-# Real workflows against recorded checksums (tests/e2e/expected.json).
-test-e2e:
-	@python3 tests/e2e/run.py
-
-test-e2e-full:
-	@python3 tests/e2e/run.py --full
-
-test: test-core test-unit test-e2e
-
-# Playwright against a running stack; specs skip without PMET_E2E_ADMIN_TOKEN.
-test-browser:
-	@cd apps/pmet_frontend && npm run test:e2e
-
-fetch-data:
-	@bash scripts/fetch_data.sh
-
-clean:
-	@rm -rf $(BUILD)
-
-clean-results-app:
-	@rm -rf $(ROOT)/results/app/*
-	@echo "wiped results/app/"
-
-clean-results-cli:
-	@rm -rf $(ROOT)/results/cli/*
-	@echo "wiped results/cli/"
-
-clean-results-tests:
-	@rm -rf $(ROOT)/results/tests/*
-	@echo "wiped results/tests/"
-
-clean-results: clean-results-app clean-results-cli clean-results-tests
-
-# ---- Web app (proxies into deploy/) ----
-# These shortcuts run docker-compose from deploy/ so you don't need to cd.
-# All targets accept the same env vars as the underlying compose commands.
-#
-# Naming: this section's `build-app` builds *docker images* via docker-compose.
-# The unrelated top-level `build` target above compiles host C/C++ binaries
-# for CLI use — same word, very different artifact.
-
-build-app:
-	@$(MAKE) -C deploy build-images
+# ---- web application ----------------------------------------------------------
 
 up:
-	@# 0. Bootstrap admin token. Missing/empty file means the backend will
-	@#    return 503 on /admin/*. If stdin is a TTY, offer to generate one
-	@#    (256-bit hex, single line). Non-interactive runs just warn.
-	@token_file=deploy/configure/admin_token.txt; \
-	if [ ! -s "$$token_file" ]; then \
-		if [ -t 0 ]; then \
-			printf "\n%s is missing — admin features will be disabled.\n" "$$token_file"; \
-			printf "Generate a random 256-bit token now? [Y/n] "; \
-			read ans; \
-			case "$$ans" in \
-				""|y|Y|yes|YES) \
-					mkdir -p deploy/configure; \
-					openssl rand -hex 32 > "$$token_file"; \
-					echo ""; \
-					echo "Generated $$token_file:"; \
-					echo "  $$(cat $$token_file)"; \
-					echo "Save this to a password manager — you'll paste it at /admin/login."; \
-					echo "" ;; \
-				*) \
-					echo "Skipped. /admin/* will return 503 until you create $$token_file." ;; \
-			esac; \
-		else \
-			echo "WARN: $$token_file is missing — /admin/* will return 503."; \
-		fi; \
-	fi
-	@# 0b. Soft warnings for the other two operator-supplied files. These
-	@#     need real input (SMTP creds, public domain), so no prompt — just
-	@#     a one-liner so the operator notices.
-	@if [ ! -s deploy/configure/email_credential.txt ]; then \
-		echo "WARN: deploy/configure/email_credential.txt missing — task emails won't be sent."; \
-	fi
-	@if [ ! -s deploy/configure/public_base_url.txt ]; then \
-		echo "WARN: deploy/configure/public_base_url.txt missing — emails won't carry a clickable link."; \
-	fi
-	@# 1. Stop our own compose project cleanly (no-op if nothing running).
-	@$(MAKE) -C deploy stop 2>/dev/null || true
-	@# 2. If any *other* docker container is still publishing :5960 — typically
-	@#    a leftover from the pre-monorepo `pmet_shiny_app` compose project —
-	@#    stop and remove it so the new stack can bind the port.
-	@blockers=$$(docker ps --filter "publish=5960" --format "{{.Names}}" 2>/dev/null); \
-	if [ -n "$$blockers" ]; then \
-		echo "Stopping leftover containers on :5960 — $$blockers"; \
-		echo "$$blockers" | xargs -n1 docker stop >/dev/null; \
-		echo "$$blockers" | xargs -n1 docker rm   >/dev/null 2>&1 || true; \
-	fi
-	@# 3. If the port is *still* bound (some non-docker host process), bail
-	@#    out with a clear diagnostic instead of failing inside docker.
-	@if lsof -nP -iTCP:5960 -sTCP:LISTEN >/dev/null 2>&1; then \
-		echo "ERROR: port 5960 is held by a non-docker host process:"; \
-		lsof -nP -iTCP:5960 -sTCP:LISTEN; \
-		echo ""; \
-		echo "Free it manually, or change the host port in deploy/docker-compose.yml."; \
-		exit 1; \
-	fi
-	@$(MAKE) -C deploy build-images
-	@$(MAKE) -C deploy start
-	@echo ""
-	@echo "PMET stack is up — http://localhost:5960"
+	@[ -s deploy/configure/admin_token.txt ] || echo "note: no admin token (make admin-token); /admin is disabled"
+	@[ -s deploy/configure/email_credential.txt ] || echo "note: no email_credential.txt; no result emails"
+	$(COMPOSE) up -d --build
+	@echo "PMET: http://localhost:5960"
 
 down:
-	@$(MAKE) -C deploy stop
-
-rebuild:
-	@$(MAKE) -C deploy rebuild
-
-logs:
-	@$(MAKE) -C deploy logs
+	$(COMPOSE) down
 
 ps:
-	@cd deploy && docker-compose ps
+	$(COMPOSE) ps
+
+logs:
+	$(COMPOSE) logs -f
+
+# Rebuilding kills the worker, and a task it was running stays "running".
+_idle:
+	@n=$$(grep -l '"status": "running"' results/app/tasks/*.json 2>/dev/null | wc -l | tr -d ' '); \
+	if [ "$$n" -gt 0 ] && [ -z "$$FORCE" ]; then \
+		echo "$$n task(s) running; wait for them or pass FORCE=1"; exit 1; fi
+
+rebuild: _idle
+	$(COMPOSE) up -d --build
+
+rebuild-frontend:
+	$(COMPOSE) up -d --build frontend
+
+rebuild-backend: _idle
+	$(COMPOSE) up -d --build api worker liveness-watchdog
+
+restart-worker: _idle
+	$(COMPOSE) restart worker
+
+restart-nginx:
+	$(COMPOSE) restart nginx
+
+admin-token:
+	@f=deploy/configure/admin_token.txt; \
+	if [ -s $$f ]; then echo "$$f already exists"; \
+	else openssl rand -hex 32 > $$f && echo "wrote $$f; paste its contents at /admin/login"; fi
+
+destroy: _idle
+	$(COMPOSE) down -v
+	@rm -rf "$(ROOT)/results/app"

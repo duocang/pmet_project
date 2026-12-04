@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -47,6 +49,18 @@ def _results(path: Path) -> tuple[int, int]:
     return tests, significant
 
 
+def _version() -> str | None:
+    """PMET_VERSION when set (container builds), else the checked-out commit."""
+    if os.environ.get("PMET_VERSION"):
+        return os.environ["PMET_VERSION"]
+    try:
+        done = subprocess.run(["git", "describe", "--always", "--dirty"],
+                              cwd=Path(__file__).resolve().parent, capture_output=True, text=True)
+    except OSError:
+        return None
+    return done.stdout.strip() or None
+
+
 def record(workflow: str, index: Path, out: Path, items: list[str]) -> dict:
     parameters: dict[str, str] = {}
     inputs: dict[str, dict] = {}
@@ -60,10 +74,13 @@ def record(workflow: str, index: Path, out: Path, items: list[str]) -> dict:
             inputs[key[len("input:"):]] = entry
         else:
             parameters[key] = value
+    seconds = parameters.pop("run_seconds", None)
     tests, significant = _results(out / "motif_output.txt")
     return {
         "workflow": workflow,
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "run_seconds": int(seconds) if seconds else None,
+        "version": _version(),
         "parameters": parameters,
         "inputs": inputs,
         "counts": {

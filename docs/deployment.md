@@ -2,7 +2,7 @@
 
 **[English](#en) · [汉文](#cn)**
 
-A companion to [main README §8](../README.md#en-8) for the parts that don't fit there: SSL, horizontal worker scaling, backup, health checks, and recipes for the most common operational issues. **Read main README §8 first** for the basic bring-up — that covers prerequisites, ports, the `make up` lifecycle, bind mounts, and admin auth.
+A companion to [main README](../README.md) for the parts that don't fit there: SSL, horizontal worker scaling, backup, health checks, and recipes for the most common operational issues. **Read main README first** for the basic bring-up — that covers prerequisites, ports, the `make up` lifecycle, bind mounts, and admin auth.
 
 ---
 
@@ -131,7 +131,7 @@ The default `make up` exposes `5960` over plain HTTP. For a public deploy:
 1. Get certificates (Let's Encrypt via certbot is easiest). Place `cert.pem` and `key.pem` somewhere docker can mount, e.g. `deploy/nginx/ssl/`.
 2. Edit [`deploy/nginx/nginx.conf`](../deploy/nginx/) to add an HTTPS `server { listen 443 ssl; ... }` block alongside (or replacing) the HTTP one.
 3. Update `deploy/docker-compose.yml`'s nginx service to publish 443 (and optionally 80 for redirect) and to mount the SSL dir.
-4. `cd deploy && make restart-nginx` (no rebuild needed; the nginx config is bind-mounted).
+4. `make restart-nginx` (no rebuild needed; the nginx config is bind-mounted).
 
 Verify: `curl -vfsSL https://your.domain.example/api/health`. If you serve HTTP on 80 only for the certbot ACME challenge, be sure the `/.well-known/acme-challenge/` location stays plain HTTP.
 
@@ -171,7 +171,7 @@ find results/app/ -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} \;
 du -sh results/app/ data/precomputed_indexes/
 
 # Wipe everything (careful — destroys task history)
-make clean-results-app
+make destroy
 ```
 
 Periodic tasks worth scripting via cron or your scheduler:
@@ -195,7 +195,7 @@ cd deploy && docker compose logs worker | tail -50
 Most common: an OOM kill (one task ran the host out of RAM, took the worker with it). Restart and lower `PMET_WORKERS` or scale horizontally instead. Less common: redis lost connection — `docker compose logs redis` for the cause.
 
 ```bash
-cd deploy && make restart-worker
+make restart-worker
 ```
 
 ### File upload fails with "413 Request Entity Too Large"
@@ -372,7 +372,7 @@ cd deploy && docker compose up -d --scale worker=3
 1. 拿证书（Let's Encrypt + certbot 最容易）。把 `cert.pem` 和 `key.pem` 放到 docker 能 mount 的地方，比如 `deploy/nginx/ssl/`。
 2. 编辑 [`deploy/nginx/nginx.conf`](../deploy/nginx/) 加一个 HTTPS `server { listen 443 ssl; ... }` 块，与 HTTP 并存或替换。
 3. 改 `deploy/docker-compose.yml` 的 nginx 服务，发布 443（可选发布 80 做跳转），mount SSL 目录。
-4. `cd deploy && make restart-nginx`（不用 rebuild；nginx config 是 bind-mount）。
+4. `make restart-nginx`（不用 rebuild；nginx config 是 bind-mount）。
 
 验证：`curl -vfsSL https://your.domain.example/api/health`。如果你只在 80 上跑 certbot ACME challenge，记得 `/.well-known/acme-challenge/` 这个 location 要保留 plain HTTP。
 
@@ -412,7 +412,7 @@ find results/app/ -mindepth 1 -maxdepth 1 -type d -mtime +7 -exec rm -rf {} \;
 du -sh results/app/ data/precomputed_indexes/
 
 # 全清（小心 —— 会清掉任务历史）
-make clean-results-app
+make destroy
 ```
 
 值得用 cron 或调度器跑的周期任务：
@@ -436,7 +436,7 @@ cd deploy && docker compose logs worker | tail -50
 最常见：OOM kill（某个任务把 host 内存吃光，把 worker 也带挂）。重启后调低 `PMET_WORKERS` 或改成横向扩。次常见：redis 掉连接 —— `docker compose logs redis` 找原因。
 
 ```bash
-cd deploy && make restart-worker
+make restart-worker
 ```
 
 ### 文件上传报 "413 Request Entity Too Large"

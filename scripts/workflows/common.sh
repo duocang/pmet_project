@@ -156,5 +156,5 @@ finish_pairing() {  # <workflow> <index_dir> <pairing_dir> [key=value | input:ke
     local workflow=$1 index=$2 out=$3
     shift 3
     draw_heatmaps "$out/motif_output.txt" "$out/plot"
-    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" "$@"
+    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" run_seconds="$SECONDS" "$@"
 }

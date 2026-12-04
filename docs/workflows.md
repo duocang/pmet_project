@@ -1,0 +1,39 @@
+# Workflows
+
+Four pipelines and a sweep, all under `scripts/workflows/`. Each lists its options with `-h`.
+
+| Script | Question it answers | Index built from |
+| --- | --- | --- |
+| `promoter.sh` | which motif pairs are enriched in the promoters of my gene clusters? | genome + GFF3 |
+| `intervals.sh` | the same for arbitrary sequences (ATAC / ChIP peaks) | FASTA of the intervals |
+| `elements.sh` | the same for mRNA, exon, CDS or UTR sequences | genome + GFF3 |
+| `pair.sh` | the same question against an index that already exists | — |
+| `sweep.sh` | how do results change with promoter length, hit cap or universe size? | genome + GFF3 |
+
+## Stages
+
+1. **Index** (homotypic): extract sequences, scan every motif with FIMO, keep the best hits and set a binomial threshold per motif.
+2. **Pair** (heterotypic): for every cluster and motif pair, test whether genes carrying both motifs are over-represented (hypergeometric), after removing overlapping hits that share too much information content.
+3. **Report**: plots and `run.json`.
+
+## Output
+
+```text
+<run>/indexing/   universe.txt, promoter_lengths.txt, binomial_thresholds.txt, IC.txt, fimohits/
+<run>/pairing/    motif_output.txt      one row per cluster and motif pair
+                  genes_used_PMET.txt   gene rows found in the index
+                  genes_not_found.txt   gene rows that were not
+                  run.json              parameters, input checksums, counts, run time, version
+                  pmet.log              engine log
+                  plot/                 heatmap.png, heatmap_overlap*.png, histogram/
+```
+
+`elements.sh` writes one `pairing/<gene list>/` per list. Command-line runs default to `results/cli/<workflow>/`; the web application writes the same two folders under `results/app/<task id>/`.
+
+The index format is specified in [methods/homotypic-contract.md](methods/homotypic-contract.md), promoter extraction in [methods/promoter-extraction.md](methods/promoter-extraction.md), and the statistics in [methods/pmet.md](methods/pmet.md).
+
+## Element types
+
+![What each element type indexes](figures/gff3-element-options-en.svg)
+
+`-S longest` takes, per gene, the isoform with the greatest total element length; `-S merged` takes the union over isoforms. For `-e mRNA`, `-U` keeps the UTRs.

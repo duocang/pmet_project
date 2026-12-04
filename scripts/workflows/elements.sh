@@ -24,7 +24,7 @@ Usage: elements.sh [options]
   -f <num>    FIMO p-value threshold    [0.05]
   -c <int>    information content threshold  [4]
   -t <int>    threads                   [4]
-  -o <dir>    output root               [results/cli/elements_<strategy>_<element>]
+  -o <dir>    output root               [results/cli/elements/<strategy>_<element>]
   -K          keep intermediate files
   -h          help
 EOF
@@ -72,7 +72,7 @@ need_cmd bedtools fasta-get-markov python3
 need_bin indexing_fimo_fused pairing_parallel
 check_chromosomes "$genome" "$anno"
 
-root=${root:-results/cli/elements_${strategy}_${element}}
+root=${root:-results/cli/elements/${strategy}_${element}}
 index=${root:?}/indexing
 rm -rf "${root:?}"
 mkdir -p "$index"
