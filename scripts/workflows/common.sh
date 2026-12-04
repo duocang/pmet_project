@@ -16,16 +16,43 @@ yes_no() {
     esac
 }
 
-# A GFF3 that says "1" against a FASTA that says "Chr1" would index nothing
-# while every later step appears to succeed. A few scaffolds may be missing.
-check_chromosomes() {  # <genome.fa> <annotation.gff3>
-    local problem
-    problem=$(export LC_ALL=C; awk '
-        NR == FNR { if (NR == 1) fasta = $1; known[$1] = 1; next }
-        { total += $1; if (!($2 in known)) { missing += $1; if (gff == "") gff = $2 } }
-        END { if (missing * 2 > total) printf "GFF3 uses \047%s\047, FASTA uses \047%s\047", gff, fasta }
-    ' <(grep '^>' "$1" | tr -d '\r' | sed 's/^> *//') <(grep -v '^#' "$2" | cut -s -f1 | uniq -c))
-    [[ -z $problem ]] || die "chromosome name mismatch: $problem"
+# Print the annotation to use. A GFF3 that says "1" against a FASTA that says
+# "Chr1" would index nothing, so names differing only in style (chr1, Chr01, 1;
+# ChrM, MT; ChrC, Pt) are rewritten to the FASTA's, in a copy. Stops if most of
+# the annotation still has no sequence; a few scaffolds may be missing.
+match_chromosomes() {  # <genome.fa> <annotation.gff3> <copy>
+    local f names
+    for f in "$1" "$2"; do
+        [[ $(od -An -tx1 -N2 "$f" | tr -d ' \n') != 1f8b ]] || die "$f is compressed: run gunzip on it first"
+    done
+    names=$(export LC_ALL=C; awk '
+        function plain(n) {
+            n = tolower(n)
+            sub(/^chr(omosome)?[._-]?/, "", n)
+            if (n ~ /^0+[1-9]/) sub(/^0+/, "", n)
+            return n == "mt" ? "m" : n == "pt" ? "c" : n
+        }
+        NR == FNR { if (NR == 1) fasta = $1; if (!known[$1]++) { same[plain($1)]++; name[plain($1)] = $1 }; next }
+        { total += $1; if (!($2 in rows)) { order[++n] = $2; alike[plain($2)]++ }; rows[$2] += $1 }
+        END {
+            for (i = 1; i <= n; i++) {
+                g = order[i]; p = plain(g)
+                if (g in known) continue
+                if (same[p] == 1 && alike[p] == 1) out = out g "\t" name[p] "\n"
+                else { missing += rows[g]; if (gff == "") gff = g }
+            }
+            if (missing * 2 > total) printf "!GFF3 uses \047%s\047, FASTA uses \047%s\047", gff, fasta
+            else printf "%s", out
+        }' <(grep '^>' "$1" | tr -d '\r' | sed 's/^> *//') <(grep -v '^#' "$2" | cut -s -f1 | uniq -c))
+    [[ $names != '!'* ]] || die "chromosome name mismatch: ${names#!}"
+    if [[ -z $names ]]; then printf '%s\n' "$2"; return; fi
+    log "chromosome names taken from the FASTA: $(head -3 <<< "$names" | awk '{printf "%s%s -> %s", s, $1, $2; s = ", "}') ..." >&2
+    awk -F'\t' -v OFS='\t' '
+        NR == FNR { to[$1] = $2; next }
+        /^##sequence-region/ { split($0, f, " "); if (f[2] in to) $0 = f[1] " " to[f[2]] " " f[3] " " f[4] }
+        $1 in to { $1 = to[$1] }
+        { print }' <(printf '%s\n' "$names") "$2" > "$3"
+    printf '%s\n' "$3"
 }
 
 # ---- progress -----------------------------------------------------------------

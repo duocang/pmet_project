@@ -36,9 +36,23 @@ class Gene(NamedTuple):
     utr_end: Optional[int]  # where the 5' UTR meets the CDS or the first intron
 
 
+def declared_lengths(gff3: Path) -> dict[str, int]:
+    with gff3.open(encoding="utf-8", errors="replace") as handle:
+        regions = [line.split() for line in handle if line.startswith("##sequence-region")]
+    return {r[1]: int(r[3]) for r in regions if len(r) == 4 and r[3].isdigit()}
+
+
 def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[Gene]]:
     """Every gene row, by chromosome. `strict` names only rows of type "gene"."""
     id_key += "" if "=" in id_key else "="
+
+    def name_of(text: str, attrs: dict[str, str]) -> Optional[str]:
+        name = next((p.strip()[len(id_key):] for p in text.split(";") if p.strip().startswith(id_key)), None)
+        if (not name or len(name.split()) != 1) and "ID" in attrs:  # later steps split names at spaces
+            name = attrs["ID"]
+            name = name[5:] if name.startswith(("gene:", "gene-")) else name
+        return name if name and len(name.split()) == 1 else None
+
     rows = []                           # (chrom, start, end, strand, type, attributes)
     gene_ids, parents, parts = set(), {}, []
     with gff3.open(encoding="utf-8", errors="replace") as handle:
@@ -65,20 +79,20 @@ def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[
                 gene_ids.add(attrs.get("ID"))
     # A gene row below another gene (some pseudogenes) is a transcript of it.
     rows = [row for row in rows if not gene_ids.intersection(row[6].get("Parent", "").split(","))]
-    tops = {row[6]["ID"] for row in rows if "ID" in row[6]}
-    # Overlapping rows with one ID are one gene.
+    names = [name_of(row[5], row[6]) for row in rows]
+    tops = {row[6]["ID"]: name for row, name in zip(rows, names) if "ID" in row[6]}
+    # Overlapping rows with one name are one gene.
     merged: dict[tuple, int] = {}
     for i, row in enumerate(rows):
-        key = (row[0], row[3], row[6].get("ID", i))
+        key = (row[0], row[3], names[i] or i)
         first = rows[merged.setdefault(key, i)]
         if first is not row and row[1] < first[2] and first[1] < row[2]:
             rows[merged[key]] = (first[0], min(first[1], row[1]), max(first[2], row[2]), *first[3:])
             rows[i] = None
-    rows = [row for row in rows if row]
 
     def owners(ident: str, seen: set[str]) -> Iterator[str]:
         if ident in tops:
-            yield ident
+            yield tops[ident]
         elif ident not in seen:
             seen.add(ident)
             for up in parents.get(ident, []):
@@ -86,11 +100,11 @@ def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[
 
     children: dict[tuple, list[tuple[int, int, bool]]] = {}
     for chrom, start, end, is_cds, above in parts:
-        for ident in {gene for up in above for gene in owners(up, set())}:
-            children.setdefault((chrom, ident), []).append((start, end, is_cds))
+        for name in {gene for up in above for gene in owners(up, set())}:
+            children.setdefault((chrom, name), []).append((start, end, is_cds))
 
-    def utr_end(chrom: str, start: int, end: int, strand: str, ident: Optional[str]) -> Optional[int]:
-        own = [c for c in children.get((chrom, ident), ()) if c[0] < end and start < c[1]]
+    def utr_end(chrom: str, start: int, end: int, strand: str, name: Optional[str]) -> Optional[int]:
+        own = [c for c in children.get((chrom, name), ()) if c[0] < end and start < c[1]]
         cds, exons = [c for c in own if c[2]], [c for c in own if not c[2]]
         if not cds:
             return None
@@ -103,15 +117,14 @@ def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[
 
     genes: dict[str, list[Gene]] = {}
     seen = set()
-    for chrom, start, end, strand, kind, text, attrs in rows:
-        name = next((p.strip()[len(id_key):] for p in text.split(";") if p.strip().startswith(id_key)), None)
-        if (not name or len(name.split()) != 1) and "ID" in attrs:  # later steps split names at spaces
-            name = attrs["ID"]
-            name = name[5:] if name.startswith(("gene:", "gene-")) else name
+    for row, name in zip(rows, names):
+        if not row:
+            continue
+        chrom, start, end, strand, kind = row[:5]
+        utr = utr_end(chrom, start, end, strand, name)
         if name in seen or (strict and kind != "gene"):
             name = None
         seen.add(name)
-        utr = utr_end(chrom, start, end, strand, attrs.get("ID"))
         genes.setdefault(chrom, []).append(Gene(name, start, end, strand, utr))
     return genes
 
@@ -161,11 +174,15 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
             utr: bool = False, id_key: str = "gene_id=", strict: bool = False) -> int:
     """Write the four output files and return the number of promoters."""
     genes = read_genes(gff3, id_key, strict)
+    declared = declared_lengths(gff3)
     total = sum(g.name is not None for rows in genes.values() for g in rows)
     kept = 0
     with (out / "promoters.bed").open("w") as bed, (out / "promoters.fa").open("w") as fasta, \
             (out / "promoter_lengths.txt").open("w") as lengths, (out / "universe.txt").open("w") as universe:
         for chrom, sequence in read_fasta(genome):
+            if declared.get(chrom, 0) > len(sequence):
+                raise SystemExit(f"error: sequence {chrom} has {len(sequence)} bases, but {declared[chrom]} in the "
+                                 "annotation: use a FASTA and a GFF3 of the same assembly")
             rows = genes.pop(chrom, [])
             found = promoters(rows, len(sequence), length, gap, overlap, utr)
             for gene, start, end in sorted(found, key=lambda item: (item[1], item[2], item[0].name)):
@@ -185,7 +202,8 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
     if absent:
         print(f"        {absent} gene(s) on sequences missing from the FASTA: {', '.join(sorted(genes)[:5])}")
     if total - absent - kept:
-        print(f"        {total - absent - kept} gene(s) without {MIN_LENGTH} free, known bases upstream")
+        print(f"        {total - absent - kept} gene(s) without {MIN_LENGTH} free, known bases upstream"
+              + ("" if overlap else "; AllowOverlap keeps most of them"))
     if not kept:
         raise SystemExit("error: no promoter found; check the gene id key, chromosome names and length")
     return kept

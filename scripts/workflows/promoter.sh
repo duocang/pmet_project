@@ -78,7 +78,9 @@ need_file "$meme" "motif library"
 need_cmd fasta-get-markov python3
 need_bin pmet_index
 [[ -n $index_only ]] || need_bin pmet_pairing
-check_chromosomes "$genome" "$anno"
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp:?}"' EXIT
+gff=$(match_chromosomes "$genome" "$anno" "$tmp/annotation.gff3")
 
 total=3; [[ -z $index_only ]] || total=1
 label="Homotypic motif search (motif scan)"
@@ -86,7 +88,7 @@ stage homotypic 1 $total "$label"
 fresh_dir "$index"
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" homotypic 1 $total "$label")
 python3 scripts/indexing/run_homotypic.py \
-    --genome "$genome" --anno "$anno" --meme "$meme" --output-dir "$index" \
+    --genome "$genome" --anno "$gff" --meme "$meme" --output-dir "$index" \
     --length "$length" --gap "$gap" --maxk "$maxk" --topn "$topn" --fimothresh "$fimo" \
     --overlap "$overlap" --utr "$utr" --gff3-id-key "$gff_key" --gene-features "$features" \
     --threads "$threads" --bin-index build/pmet_index ${extra[@]+"${extra[@]}"}

@@ -197,6 +197,10 @@ class AnnotationTests(unittest.TestCase):
         path = gff(("1", "gene", 1, 10, "+", "ID=t1;Name=tRNA-His (GUG)"), ("1", "gene", 21, 30, "+", "ID=t2;Name="))
         self.assertEqual([g.name for g in read_genes(path, "Name=")["1"]], ["t1", "t2"])
 
+    def test_gene_without_any_usable_name_only_blocks(self):
+        path = gff(("1", "gene", 1, 10, "+", "gene_id="), ("1", "gene", 21, 30, "+", "gene_id=a b"))
+        self.assertEqual([g.name for g in read_genes(path, "gene_id=")["1"]], [None, None])
+
     def test_key_without_equals_sign(self):
         path = gff(("1", "gene", 1, 10, "+", "gene_id=A"))
         self.assertEqual(read_genes(path, "gene_id")["1"][0].name, "A")
@@ -204,6 +208,11 @@ class AnnotationTests(unittest.TestCase):
     def test_overlapping_rows_of_one_gene_are_merged(self):
         path = gff(("1", "gene", 2001, 2500, "+", "ID=g"), ("1", "gene", 1951, 2400, "+", "ID=g"))
         self.assertEqual(read_genes(path, "ID=")["1"], [Gene("g", 1950, 2500, "+", None)])
+
+    def test_one_gene_listed_by_two_sources(self):
+        path = gff(("1", "gene", 2001, 2500, "+", "ID=x1;gene_id=A"), ("1", "gene", 1951, 2400, "+", "ID=x2;gene_id=A"),
+                   ("1", "exon", 1951, 2000, "+", "Parent=x2"), ("1", "CDS", 2101, 2200, "+", "Parent=x1"))
+        self.assertEqual(read_genes(path, "gene_id=")["1"], [Gene("A", 1950, 2500, "+", 2000)])
 
     def test_cds_reaching_past_its_gene_row(self):
         path = gff(("1", "gene", 2001, 2500, "-", "ID=g"), ("1", "CDS", 2101, 2503, "-", "Parent=g"))
@@ -276,6 +285,12 @@ class SequenceTests(unittest.TestCase):
         path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
         extract(genome, path, out, length=100)
         self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+
+    def test_annotation_of_another_assembly(self):
+        genome, rows = write(">1\n" + "ACGT" * 50 + "\n"), "1\tx\tgene\t101\t150\t.\t+\t.\tgene_id=g\n"
+        extract(genome, write("##sequence-region   1 1 200\n" + rows), Path(tempfile.mkdtemp()), length=50)
+        with self.assertRaisesRegex(SystemExit, "same assembly"):
+            extract(genome, write("##sequence-region   1 1 201\n" + rows), Path(tempfile.mkdtemp()), length=50)
 
 if __name__ == "__main__":
     unittest.main()

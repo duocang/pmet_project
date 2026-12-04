@@ -70,7 +70,9 @@ need_file "$meme" "motif library"
 for f in "${gene_lists[@]}"; do need_file "$f" "gene list"; done
 need_cmd bedtools fasta-get-markov python3
 need_bin pmet_index pmet_pairing
-check_chromosomes "$genome" "$anno"
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp:?}"' EXIT
+gff=$(match_chromosomes "$genome" "$anno" "$tmp/annotation.gff3")
 
 root=${root:-results/cli/elements/${strategy}_${element}}
 index=${root:?}/indexing
@@ -110,7 +112,7 @@ element_rows() {  # <feature type> <attribute key ending in "transcript:">
                 print $1, $4 - 1, $5, t, g, $7
             }
         }
-    ' "$anno" "$anno"
+    ' "$gff" "$gff"
 }
 element_rows "$element" "$gff3id" > "$bedfile"
 
