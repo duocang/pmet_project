@@ -39,25 +39,16 @@ pub fn non_overlapping(keys: &mut [u64], width: usize, limit: usize, chosen: &mu
     }
 }
 
-#[derive(Clone, Copy)]
-pub enum Tail {
-    Binomial,
-    Poisson,
-}
-
 /// Best score over the prefixes of the chosen hits, and the length of that
 /// prefix (the shortest one on ties). `ln_pvalues` follow the chosen order.
-pub fn best_prefix(ln_pvalues: impl Iterator<Item = f64>, sites: u64, tail: Tail) -> (f64, usize) {
+pub fn best_prefix(ln_pvalues: impl Iterator<Item = f64>, sites: u64) -> (f64, usize) {
     let mut sum = 0.0;
     let mut best = (f64::NAN, 0);
     for (index, ln_p) in ln_pvalues.enumerate() {
         sum += ln_p;
         let m = index as u64 + 1;
         let mean = stats::round10((sum / m as f64).exp());
-        let p = stats::round10(match tail {
-            Tail::Binomial => stats::binomial_tail(m, sites, mean),
-            Tail::Poisson => stats::poisson_tail(m, sites as f64 * mean),
-        });
+        let p = stats::round10(stats::binomial_tail(m, sites, mean));
         // A value that is not a number (rounding overflows below about 1e-299)
         // never beats a number.
         if best.1 == 0 || p < best.0 || (best.0.is_nan() && !p.is_nan()) {
@@ -123,15 +114,8 @@ mod tests {
     #[test]
     fn ties_keep_the_shortest_prefix() {
         // p-values of 1 give a tail of 1 for every prefix.
-        assert_eq!(
-            best_prefix([0.0, 0.0].into_iter(), 100, Tail::Binomial),
-            (1.0, 1)
-        );
-        let (score, len) = best_prefix(
-            [1e-6_f64.ln(), 1e-6_f64.ln()].into_iter(),
-            100,
-            Tail::Binomial,
-        );
+        assert_eq!(best_prefix([0.0, 0.0].into_iter(), 100), (1.0, 1));
+        let (score, len) = best_prefix([1e-6_f64.ln(), 1e-6_f64.ln()].into_iter(), 100);
         assert_eq!(len, 2);
         assert!(score < 1e-7);
     }

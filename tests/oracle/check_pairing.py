@@ -28,7 +28,7 @@ MANIFEST = HERE / "golden" / "pairing.json"
 PAIR_DEMO = ROOT / "data" / "examples" / "pair"
 MEME = ROOT / "data" / "motifs" / "Franco-Zorrilla_et_al_2014.meme"
 
-OPTIONS = {"default": [], "poisson": ["-x", "1"], "minhash": ["-m", "20"], "ic2": ["-i", "2"]}
+OPTIONS = {"default": [], "ic2": ["-i", "2"]}
 
 
 def information_content(meme, out):

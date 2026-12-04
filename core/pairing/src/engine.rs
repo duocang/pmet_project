@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::hits::Motif;
 use crate::inputs::{Clusters, Universe};
-use crate::minhash::Sketch;
 use crate::overlap::ConflictTable;
 use crate::stats::{self, Hypergeometric};
 use crate::text::show;
@@ -22,8 +21,6 @@ const CACHED_HITS: usize = 5;
 pub struct Settings {
     pub threads: usize,
     pub ic_threshold: f64,
-    pub poisson: bool,
-    pub minhash_min: u64,
 }
 
 #[derive(Clone, Copy)]
@@ -171,7 +168,6 @@ struct Engine<'a> {
     motifs: &'a [Motif],
     settings: &'a Settings,
     test: Hypergeometric,
-    sketches: Vec<Sketch>,
     /// Per motif and gene entry: memoised rescoring verdicts.
     verdicts: Vec<Vec<AtomicU64>>,
 }
@@ -186,7 +182,7 @@ impl Engine<'_> {
     ) -> bool {
         let sites = 2 * (u64::from(length - motif.width) + 1);
         let limit = motif.threshold * (1.0 + 1e-12);
-        stats::score_within(survivors, sites, self.settings.poisson, limit)
+        stats::score_within(survivors, sites, limit)
     }
 
     /// `score_passes` for the hits of a gene selected by `mask`, memoised.
@@ -287,11 +283,6 @@ impl Engine<'_> {
     /// Collects the kept genes of a pair into `s.found` and returns their number.
     fn pair(&self, s: &mut Scratch, i: usize, j: usize) -> Result<u32> {
         s.found.iter_mut().for_each(Vec::clear);
-        if self.settings.minhash_min > 0
-            && self.sketches[i].estimate(&self.sketches[j]) < self.settings.minhash_min
-        {
-            return Ok(0);
-        }
         let (a, b) = (&self.motifs[i], &self.motifs[j]);
         s.table
             .build(&a.ic_prefix, &b.ic_prefix, self.settings.ic_threshold);
@@ -358,23 +349,12 @@ pub fn run(
     let tiling = Tiling {
         motifs: motifs.len(),
     };
-    let sketches = if settings.minhash_min > 0 {
-        parallel::map(
-            settings.threads,
-            motifs.len(),
-            || (),
-            |_, m| Ok(Sketch::new(motifs[m].genes())),
-        )?
-    } else {
-        Vec::new()
-    };
     let engine = Engine {
         universe,
         clusters,
         motifs,
         settings,
         test: Hypergeometric::new(universe.len()),
-        sketches,
         verdicts: motifs
             .iter()
             .map(|m| (0..m.gene_count()).map(|_| AtomicU64::new(0)).collect())
@@ -464,25 +444,16 @@ mod tests {
         );
         let clusters = Clusters::parse(b"c g000\nc g001\nc g002\nc g003\nc g004\n", &u).unwrap();
         let motifs = [a, b];
-        let mut settings = Settings {
+        let settings = Settings {
             threads: 2,
             ic_threshold: 4.0,
-            poisson: false,
-            minhash_min: 0,
         };
-        for poisson in [false, true] {
-            settings.poisson = poisson;
-            let r = run(&u, &clusters, &motifs, &settings).unwrap();
-            let row = r.row(0, 1, 0);
-            let mut genes = Vec::new();
-            row.genes.for_each(|g| genes.push(g));
-            assert_eq!((row.shared, genes), (2, vec![0, 2]));
-            assert_eq!(row.pvalue, Hypergeometric::new(200).upper_tail(2, 5, 2));
-        }
-        settings.minhash_min = 1_000_000;
         let r = run(&u, &clusters, &motifs, &settings).unwrap();
         let row = r.row(0, 1, 0);
-        assert_eq!((row.shared, row.genes.len(), row.pvalue), (0, 0, 1.0));
+        let mut genes = Vec::new();
+        row.genes.for_each(|g| genes.push(g));
+        assert_eq!((row.shared, genes), (2, vec![0, 2]));
+        assert_eq!(row.pvalue, Hypergeometric::new(200).upper_tail(2, 5, 2));
     }
 
     /// Nothing may carry over from one cluster to the next: a cluster without a
@@ -496,8 +467,6 @@ mod tests {
         let settings = Settings {
             threads: 1,
             ic_threshold: 4.0,
-            poisson: false,
-            minhash_min: 0,
         };
         let rows = |clusters: &[u8]| {
             let clusters = Clusters::parse(clusters, &u).unwrap();
@@ -539,8 +508,6 @@ mod tests {
         let settings = Settings {
             threads: 1,
             ic_threshold: 4.0,
-            poisson: false,
-            minhash_min: 0,
         };
         let r = run(&u, &clusters, &[a, b], &settings).unwrap();
         assert_eq!(r.row(0, 1, 0).shared, 1);
@@ -555,8 +522,6 @@ mod tests {
         let settings = Settings {
             threads: 1,
             ic_threshold: 4.0,
-            poisson: false,
-            minhash_min: 0,
         };
         assert!(run(&u, &clusters, &[a, b], &settings).is_err());
     }

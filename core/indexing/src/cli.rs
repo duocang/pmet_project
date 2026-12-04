@@ -14,7 +14,6 @@ pub const USAGE: &str =
   --motif-pseudo F         pseudocount (default 0.1)
   --oc DIR | --o DIR       output directory (default fimo_out)
   --text-output            write text fimohits instead of binary
-  --poisson                score with the Poisson tail
   --norc                   scan the forward strand only
   --motif ID               process only this motif (repeatable)
   --threads T              worker threads (default OMP_NUM_THREADS or all cores)
@@ -34,7 +33,6 @@ pub struct Options {
     pub pseudo: f64,
     pub output: PathBuf,
     pub text: bool,
-    pub poisson: bool,
     pub both_strands: bool,
     pub selected: Vec<String>,
     pub threads: Option<usize>,
@@ -63,7 +61,6 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
         pseudo: 0.1,
         output: PathBuf::from("fimo_out"),
         text: false,
-        poisson: false,
         both_strands: true,
         selected: Vec::new(),
         threads: None,
@@ -86,7 +83,6 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Command> {
             "--motif-pseudo" => o.pseudo = non_negative(name, value()?)?,
             "--oc" | "--o" => o.output = value()?.into(),
             "--text-output" => o.text = true,
-            "--poisson" => o.poisson = true,
             "--norc" => o.both_strands = false,
             "--motif" => o.selected.push(string(name, value()?)?),
             "--threads" => o.threads = Some(positive(name, value()?)?),

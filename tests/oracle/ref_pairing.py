@@ -11,7 +11,6 @@ import struct
 import sys
 from pathlib import Path
 
-MASK64 = (1 << 64) - 1
 HEADER = ("Cluster\tMotif 1\tMotif 2\tNumber of genes in cluster with both motifs\t"
           "Total number of genes with both motifs\tNumber of genes in cluster\tRaw p-value\t"
           "Adjusted p-value (BH)\tAdjusted p-value (Bonf)\tAdjusted p-value (Global Bonf)\tGenes\n")
@@ -92,39 +91,13 @@ def binom_tail(m, n, p):
     return max(0.0, 1 - c)
 
 
-def poisson_tail(m, lam):
-    if lam <= 0:
-        return 0.0
-
-    def pmf(i):
-        acc = 0.0
-        for j in range(1, i + 1):
-            acc += math.log(j)
-        return math.exp(-lam + i * math.log(lam) - acc)
-
-    if m > lam:
-        t = s = pmf(m)
-        i = m
-        while True:
-            t = t * lam / (i + 1)
-            s += t
-            i += 1
-            if t <= s * 1e-18:
-                break
-        return min(s, 1.0)
-    c = 0.0
-    for i in range(m):
-        c += pmf(i)
-    return max(0.0, 1 - c)
-
-
-def best_score(pvals, length, w, poisson):
+def best_score(pvals, length, w):
     n = 2 * (length - w + 1)
     best, logsum = math.inf, 0.0
     for m, p in enumerate(sorted(pvals), 1):
         logsum += math.log(p)
         gm = round10(math.exp(logsum / m))
-        tail = poisson_tail(m, n * gm) if poisson else binom_tail(m, n, gm)
+        tail = binom_tail(m, n, gm)
         best = min(best, round10(tail))
     return best
 
@@ -149,21 +122,6 @@ def conflict(m1, h1, m2, h2, threshold):
     return min(side(m1, st1, True, o), side(m2, st2, False, o)) > threshold
 
 
-def splitmix64(x):
-    x = (x + 0x9E3779B97F4A7C15) & MASK64
-    x = ((x ^ (x >> 30)) * 0xBF58476D1CE4E5B9) & MASK64
-    x = ((x ^ (x >> 27)) * 0x94D049BB133111EB) & MASK64
-    return x ^ (x >> 31)
-
-
-def sketch(genes):
-    out = []
-    for s in range(128):
-        seed = splitmix64((s + 0xA5A5A5A5A5A5A5A5) & MASK64)
-        out.append(min((splitmix64(g ^ seed) for g in genes), default=MASK64))
-    return out
-
-
 G = {}
 
 
@@ -174,32 +132,27 @@ def pairs_of(i):
     for j in range(i + 1, len(motifs)):
         m2 = motifs[j]
         kept = []
-        skip = False
-        if a.m > 0:
-            matches = sum(x == y for x, y in zip(m1["sketch"], m2["sketch"]))
-            skip = int(matches * (len(m1["hits"]) + len(m2["hits"])) / 128.0) < a.m
-        if not skip:
-            for g in sorted(m1["hits"].keys() & m2["hits"].keys()):
-                h1, h2 = m1["hits"][g], m2["hits"][g]
-                length = G["lengths"][g]
-                if length < m1["w"] or length < m2["w"]:
-                    die("promoter shorter than a motif")
-                bad1, bad2 = set(), set()
-                for x, p in enumerate(h1):
-                    for y, q in enumerate(h2):
-                        if conflict(m1, p, m2, q, a.i):
-                            bad1.add(x)
-                            bad2.add(y)
-                if len(bad1) == len(h1) or len(bad2) == len(h2):
+        for g in sorted(m1["hits"].keys() & m2["hits"].keys()):
+            h1, h2 = m1["hits"][g], m2["hits"][g]
+            length = G["lengths"][g]
+            if length < m1["w"] or length < m2["w"]:
+                die("promoter shorter than a motif")
+            bad1, bad2 = set(), set()
+            for x, p in enumerate(h1):
+                for y, q in enumerate(h2):
+                    if conflict(m1, p, m2, q, a.i):
+                        bad1.add(x)
+                        bad2.add(y)
+            if len(bad1) == len(h1) or len(bad2) == len(h2):
+                continue
+            if bad1 or bad2:
+                ok = all(
+                    not bad or best_score([h[3] for t, h in enumerate(hits) if t not in bad], length, m["w"])
+                    <= m["threshold"] * (1 + 1e-12)
+                    for m, hits, bad in ((m1, h1, bad1), (m2, h2, bad2)))
+                if not ok:
                     continue
-                if bad1 or bad2:
-                    ok = all(
-                        not bad or best_score([h[3] for t, h in enumerate(hits) if t not in bad], length, m["w"], a.x == 1)
-                        <= m["threshold"] * (1 + 1e-12)
-                        for m, hits, bad in ((m1, h1, bad1), (m2, h2, bad2)))
-                    if not ok:
-                        continue
-                kept.append(g)
+            kept.append(g)
         out.append((i, j, kept))
     return out
 
@@ -241,8 +194,6 @@ def main():
     p.add_argument("-c", default="IC.txt")
     p.add_argument("-f", default="fimohits/")
     p.add_argument("-o", default="./")
-    p.add_argument("-x", type=int, default=0)
-    p.add_argument("-m", type=int, default=0)
     a = p.parse_args()
     root = Path(a.d)
 
@@ -275,8 +226,7 @@ def main():
             prefix.append(prefix[-1] + v)
         if len(ic[name]) != w:
             die(f"IC length mismatch for {name}")
-        motifs.append({"name": name, "w": w, "hits": hits, "prefix": prefix, "threshold": thresholds[name],
-                       "sketch": sketch(hits) if a.m > 0 else None})
+        motifs.append({"name": name, "w": w, "hits": hits, "prefix": prefix, "threshold": thresholds[name]})
 
     G.update(args=a, motifs=motifs, lengths=lengths)
     with multiprocessing.get_context("fork").Pool(a.t) as pool:

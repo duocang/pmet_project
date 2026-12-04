@@ -42,17 +42,6 @@
             "title": "Admin Notify Email",
             "type": "string"
           },
-          "minhash_threshold": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minhash Threshold"
-          },
           "notify_on_submit": {
             "title": "Notify On Submit",
             "type": "boolean"
@@ -82,7 +71,6 @@
           "notify_user_on_start",
           "submissions_paused",
           "admin_notify_email",
-          "minhash_threshold",
           "result_retention_days"
         ],
         "title": "AdminSettingsResponse",
@@ -100,17 +88,6 @@
               }
             ],
             "title": "Admin Notify Email"
-          },
-          "minhash_threshold": {
-            "anyOf": [
-              {
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Minhash Threshold"
           },
           "notify_on_submit": {
             "anyOf": [

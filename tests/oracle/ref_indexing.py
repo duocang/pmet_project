@@ -204,33 +204,7 @@ def binom_tail(m, n, p):
     return max(0.0, 1 - cdf)
 
 
-def poisson_tail(m, lam):
-    if lam <= 0:
-        return 0.0
-
-    def pmf(i):
-        acc = 0.0
-        for j in range(1, i + 1):
-            acc += math.log(j)
-        return math.exp(-lam + i * math.log(lam) - acc)
-
-    if m > lam:
-        t = total = pmf(m)
-        i = m
-        while True:
-            t = t * lam / (i + 1)
-            total += t
-            i += 1
-            if t <= total * 1e-18:
-                break
-        return min(total, 1.0)
-    cdf = 0.0
-    for i in range(m):
-        cdf += pmf(i)
-    return max(0.0, 1 - cdf)
-
-
-def best_prefix(hits, k, length, w, norc, poisson):
+def best_prefix(hits, k, length, w, norc):
     hits.sort(key=lambda h: (h[0], h[1], h[2] != "+"))
     kept = []
     for h in hits:
@@ -245,7 +219,7 @@ def best_prefix(hits, k, length, w, norc, poisson):
     for m, h in enumerate(kept, 1):
         logsum += math.log(h[0])
         gm = round10(math.exp(logsum / m))
-        tail = poisson_tail(m, n * gm) if poisson else binom_tail(m, n, gm)
+        tail = binom_tail(m, n, gm)
         tail = round10(tail)
         if best is None or tail < best:
             best, best_m = tail, m
@@ -313,7 +287,7 @@ def run_motif(motif):
         if a.dump_raw:
             raw += [(name, h[1], h[4], h[2], h[3], h[0]) for h in hits]
         if hits:
-            score, kept = best_prefix(hits, a.topk, SHARED["lengths"][name], w, a.norc, a.poisson)
+            score, kept = best_prefix(hits, a.topk, SHARED["lengths"][name], w, a.norc)
             top.append((score, name.encode(), name, kept))
     top.sort(key=lambda t: (t[0], t[1]))
     top = top[:a.topn]
@@ -333,7 +307,6 @@ def main():
     p.add_argument("--oc", required=True)
     p.add_argument("--norc", action="store_true")
     p.add_argument("--binary", action="store_true", help="write fimohits/*.bin instead of text")
-    p.add_argument("--poisson", action="store_true")
     p.add_argument("--dump-raw", help="directory for every thresholded hit, per motif")
     p.add_argument("--threads", type=int, default=multiprocessing.cpu_count())
     a = p.parse_args()

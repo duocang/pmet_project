@@ -155,7 +155,6 @@ def _build_fixture(root: Path) -> dict:
         NOTIFY_ON_SUBMIT=False,
         NOTIFY_USER_ON_START=False,
         ADMIN_NOTIFY_EMAIL="",
-        MINHASH_THRESHOLD=None,
         RESULT_RETENTION_DAYS=None,
         EMAIL_USERNAME="",
         EMAIL_PASSWORD="",
@@ -251,8 +250,7 @@ def collect() -> dict:
             call("admin.me", "GET", "/api/admin/me")
             call("admin.settings", "GET", "/api/admin/settings")
             call("admin.settings_put", "PUT", "/api/admin/settings", json={
-                "notify_on_submit": False, "minhash_threshold": 7,
-                "result_retention_days": 30, "admin_notify_email": "a@b.c"})
+                "notify_on_submit": False, "result_retention_days": 30, "admin_notify_email": "a@b.c"})
             with patch.object(admin_stats, "datetime", _FrozenNow):
                 call("admin.stats", "GET", "/api/admin/stats", params={"days": 365})
             call("admin.health", "GET", "/api/admin/health/check")

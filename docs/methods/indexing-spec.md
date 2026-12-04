@@ -13,7 +13,6 @@
   --motif-pseudo F         伪计数，默认 0.1
   --oc DIR | --o DIR       输出目录，默认 fimo_out
   --text-output            写文本 fimohits/*.txt；默认写二进制 fimohits/*.bin
-  --poisson                打分用 Poisson 尾概率代替二项尾概率
   --norc                   只扫正链
   --motif ID               只处理指定 motif，可重复
   --threads T              线程数；未给出时读环境变量 OMP_NUM_THREADS，再退回 CPU 核数
@@ -87,8 +86,6 @@
 - 记 `pmf(i) = exp(lnC(n,i) + i×ln p + (n−i)×log1p(−p))`，其中 `lnC(n,i) = Σ_{j=1}^{i} ln((n−i+j)/j)`，按 j 从 1 到 i 累加。
 - 若 `m > n×p`（小尾）：`t = pmf(m)`，`sum = t`；对 i 从 m 到 n−1：`t = t × ((n−i)/(i+1)) × (p/(1−p))`，`sum += t`，当 `t <= sum × 1e-18` 时停止。返回 `min(sum, 1)`。
 - 否则：`cdf = Σ_{i=0}^{m−1} pmf(i)`（i 从 0 递增），返回 `max(0, 1 − cdf)`。
-
-`--poisson`：`λ = n×p`，`pmf(i) = exp(−λ + i×ln λ − Σ_{j=1}^{i} ln j)`；若 `m > λ` 用递推 `t = t × λ/(i+1)` 向上求和（i 无上限，同样的停止条件）；否则 `max(0, 1 − Σ_{i<m} pmf(i))`。`λ <= 0` 返回 0。
 
 ## 6. Top-N 与输出
 

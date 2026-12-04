@@ -24,7 +24,6 @@ Motif scan and pairing
   -k, --max-hits <int>      max hits per promoter  [5]
   -n, --top <int>           promoters kept per motif, at most a fifth of them all  [5000]
   -f, --pvalue <num>        p-value threshold of a motif hit  [0.05]
-  -P, --poisson             Poisson instead of binomial thresholds
   -c, --ic <int>            information content threshold  [4]
   -t, --threads <int>       threads  [4]
 Output
@@ -46,12 +45,12 @@ index_only= extra=()
 
 short_options "$@"
 set -- ${args[@]+"${args[@]}"}
-while getopts ':s:a:m:g:i:F:p:G:v:u:k:n:f:Pc:t:o:IKh' opt; do
+while getopts ':s:a:m:g:i:F:p:G:v:u:k:n:f:c:t:o:IKh' opt; do
     case $opt in
         s) genome=$OPTARG ;; a) anno=$OPTARG ;; m) meme=$OPTARG ;; g) genes=$OPTARG ;;
         i) gff_key=$OPTARG ;; F) features=$OPTARG ;; p) length=$OPTARG ;; G) gap=$OPTARG ;;
         v) overlap=$OPTARG ;; u) utr=$OPTARG ;; k) maxk=$OPTARG ;; n) topn=$OPTARG ;;
-        f) fimo=$OPTARG ;; P) extra+=(--poisson) ;; c) ic=$OPTARG ;; t) threads=$OPTARG ;;
+        f) fimo=$OPTARG ;; c) ic=$OPTARG ;; t) threads=$OPTARG ;;
         o) root=$OPTARG ;; I) index_only=1 ;; K) extra+=(--keep-intermediate) ;;
         h) usage; exit 0 ;;
         *) usage >&2; die "bad option -$OPTARG" ;;

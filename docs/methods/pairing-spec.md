@@ -16,12 +16,10 @@
   -f NAME  默认 fimohits/              （相对 -d）
   -o DIR   输出目录，默认 ./，结果文件为 DIR/temp_results.txt
   -s FILE  接受并忽略
-  -x 0|1   1 表示用 Poisson 尾概率
-  -m K     MinHash 预筛，默认 0（关闭）
   -h       帮助
 ```
 
-未知选项、缺值、非法数字（含非有限的 `-i`）报错退出（非零状态；`-h` 退出 0）。开始时删除输出目录里旧的 `temp_results.txt`。输入文本含 NUL 字节报错。`-x` 必须与建索引时的尾概率模型一致（流水线依据索引目录里的 `poisson_model` 标记自动传入）；pairing 总按双链计位点数，不支持 `--norc` 索引。进度信息写 stdout/stderr，格式不限。任何读写失败都以非零状态退出，且不留下看似完整的结果文件。
+未知选项、缺值、非法数字（含非有限的 `-i`）报错退出（非零状态；`-h` 退出 0）。开始时删除输出目录里旧的 `temp_results.txt`。输入文本含 NUL 字节报错。pairing 总按双链计位点数，不支持 `--norc` 索引。进度信息写 stdout/stderr，格式不限。任何读写失败都以非零状态退出，且不留下看似完整的结果文件。
 
 ## 2. 输入与校验
 
@@ -55,7 +53,7 @@
 - 没有任何 hit 被丢：保留。
 - 否则，丢了 hit 的 motif 用幸存 hit 重新打分，得分须满足 `score <= threshold × (1 + 1e-12)`；没丢 hit 的一方得分未变，直接视为通过。两方都通过才保留。
 
-重新打分：幸存 hit 按 pval 升序，按 indexing-spec 第 5 节第 3–5 步计算（`n = 2×(L−w+1)`，几何平均与尾概率都做 10 位舍入（`round10`，用库函数 `log10`），取所有前缀的最小值）。`-x 1` 时用 Poisson 尾。
+重新打分：幸存 hit 按 pval 升序，按 indexing-spec 第 5 节第 3–5 步计算（`n = 2×(L−w+1)`，几何平均与尾概率都做 10 位舍入（`round10`，用库函数 `log10`），取所有前缀的最小值）。
 
 记保留的基因集合为 `U`，`K = |U|`。
 
@@ -97,9 +95,3 @@ cluster \t m1 \t m2 \t k \t K \t n \t p %.10e \t BH %.10e \t Bonf %.10e \t Globa
 ```
 
 基因按编号（即名字字节序）排列，每个后面跟一个 `;`；`k = 0` 时该列为空。输出与线程数无关。结果只在全部成功后才出现在最终文件名上。
-
-## 6. MinHash 预筛（-m K，K > 0）
-
-每个 motif 对其基因编号集合建 128 槽 sketch。`splitmix64(x)`：`x += 0x9E3779B97F4A7C15; x = (x ^ (x >> 30)) × 0xBF58476D1CE4E5B9; x = (x ^ (x >> 27)) × 0x94D049BB133111EB; x ^= x >> 31`（64 位回绕）。第 `s` 槽（s = 0..127）`seed = splitmix64(s + 0xA5A5A5A5A5A5A5A5)`，槽值 = `min_g splitmix64(g ^ seed)`。
-
-对一个 motif 对，`matches` = 相等槽数，`est = trunc(matches × (|G1| + |G2|) / 128.0)`。`est < K` 时跳过第 3 节，直接令 `U` 为空（所有 cluster 的行仍输出，p = 1，仍计入 BH）。

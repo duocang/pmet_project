@@ -117,7 +117,6 @@
   "admin.settings_put": {
     "body": {
       "admin_notify_email": "a@b.c",
-      "minhash_threshold": 7,
       "notify_on_submit": false,
       "notify_user_on_start": false,
       "result_retention_days": 30,

@@ -29,7 +29,7 @@ INPUTS = HERE / "inputs"
 BACKGROUND = INPUTS / "promoters.bg"
 MOTIFS = ROOT / "data" / "motifs"
 
-EDGE_CASES = {"text": ["--text-output"], "bin": [], "text_poisson": ["--text-output", "--poisson"],
+EDGE_CASES = {"text": ["--text-output"], "bin": [], 
               "text_norc": ["--text-output", "--norc"]}
 
 
@@ -79,7 +79,6 @@ def cases(work, full):
         "short_bin": (base + ["--thresh", "0.05"], short, subset),
         "long_loose_text": (base + ["--thresh", "0.05", "--text-output"], work / "long.meme", subset),
         "long_strict_bin": (base + ["--thresh", "1e-4"], work / "long.meme", subset),
-        "long_poisson_text": (base + ["--thresh", "0.05", "--poisson", "--text-output"], work / "long.meme", subset),
         "long_norc_text": (base + ["--thresh", "0.05", "--norc", "--text-output"], work / "long.meme", subset),
     }
     if full:

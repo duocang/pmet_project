@@ -20,7 +20,6 @@ Inputs:
     --utr {Yes,No}
     --gff3-id-key STR       attribute key (e.g. 'gene_id=' or 'ID=gene:')
     --threads INT           number of parallel FIMO batches
-    [--poisson]             pass --poisson to pmet_index
     [--keep-intermediate]   retain intermediate files for debugging
 
 Output (canonical homotypic_dir contract — see docs/methods/homotypic-contract.md):
@@ -82,7 +81,6 @@ def main() -> int:
              "Every gene row limits its neighbours either way.",
     )
     parser.add_argument("--threads", type=int, default=4)
-    parser.add_argument("--poisson", action="store_true")
     parser.add_argument("--keep-intermediate", action="store_true")
     parser.add_argument(
         "--bin-index",
@@ -141,18 +139,10 @@ def main() -> int:
          f"{args.threads} threads)")
     fimohits_dir.mkdir(parents=True, exist_ok=True)
 
-    poisson_args = ["--poisson"] if args.poisson else []
-    # Pairing must re-score with the same tail model; run_pairing looks for this.
-    poisson_marker = out / "poisson_model"
-    if args.poisson:
-        poisson_marker.write_text("binomial_thresholds.txt holds Poisson tails\n")
-    else:
-        poisson_marker.unlink(missing_ok=True)
     index_env = {**os.environ, "OMP_NUM_THREADS": str(args.threads)}
     run(
         [
             str(args.bin_index),
-            *poisson_args,
             "--no-qvalue", "--text",
             "--thresh", str(args.fimothresh),
             "--verbosity", "1",

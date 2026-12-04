@@ -12,7 +12,7 @@
 | [api-contract.md](api-contract.md) | the interface between web frontend and backend |
 | [deployment.md](deployment.md) | running the web stack |
 | [email-setup.md](email-setup.md) | result e-mails |
-| [reference/minhash-calibration.md](reference/minhash-calibration.md) | why the MinHash prefilter is off by default |
+| [reference/removed-options.md](reference/removed-options.md) | the MinHash prefilter and Poisson scoring: what they did and why they are gone |
 | [reference/runtime-reference.md](reference/runtime-reference.md) | expected run times |
 | [reference/engine-report.md](reference/engine-report.md) | engine review, fixes, rewrites and benchmarks |
 | [glossary.md](glossary.md) | terms |

@@ -10,7 +10,6 @@ const initial: AdminSettings = {
   notify_user_on_start: true,
   submissions_paused: false,
   admin_notify_email: '',
-  minhash_threshold: null,
   result_retention_days: null,
 };
 
@@ -33,7 +32,6 @@ export function SettingsCard() {
   // Number fields render as text so the user can briefly clear them
   // without the input snapping to "0". We hold the raw string and parse
   // on save.
-  const [minhashRaw, setMinhashRaw] = useState('');
   const [retentionRaw, setRetentionRaw] = useState('');
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState<number | null>(null);
@@ -46,7 +44,6 @@ export function SettingsCard() {
         const got = await adminApi.getSettings();
         if (!alive) return;
         setS(got);
-        setMinhashRaw(got.minhash_threshold == null ? '' : String(got.minhash_threshold));
         setRetentionRaw(got.result_retention_days == null ? '' : String(got.result_retention_days));
       } catch (e: any) {
         if (alive) setErr(e?.message ?? 'Failed to load settings');
@@ -65,12 +62,10 @@ export function SettingsCard() {
     try {
       const payload: AdminSettings = {
         ...s,
-        minhash_threshold: parseIntOrNull(minhashRaw),
         result_retention_days: parseIntOrNull(retentionRaw),
       };
       const result = await adminApi.updateSettings(payload);
       setS(result);
-      setMinhashRaw(result.minhash_threshold == null ? '' : String(result.minhash_threshold));
       setRetentionRaw(result.result_retention_days == null ? '' : String(result.result_retention_days));
       // Keep the global store in sync so the /submit banner reacts
       // without waiting for the next AdminInitializer fetch.
@@ -176,23 +171,6 @@ export function SettingsCard() {
         </h3>
 
         <div>
-          <label className="mb-1 block text-sm font-medium text-slate-700">
-            {t('admin.settings.minhash_threshold.label')}
-          </label>
-          <input
-            type="number"
-            min={1}
-            value={minhashRaw}
-            onChange={(e) => setMinhashRaw(e.target.value)}
-            placeholder={t('admin.settings.minhash_threshold.placeholder')}
-            className="input-field"
-          />
-          <p className="mt-1 text-xs text-slate-500">
-            {t('admin.settings.minhash_threshold.help')}
-          </p>
-        </div>
-
-        <div className="mt-5">
           <label className="mb-1 block text-sm font-medium text-slate-700">
             {t('admin.settings.result_retention_days.label')}
           </label>

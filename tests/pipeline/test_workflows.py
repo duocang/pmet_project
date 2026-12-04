@@ -86,8 +86,8 @@ class LongOptionTests(unittest.TestCase):
         return done.stdout.splitlines() if done.returncode == 0 else done.stderr
 
     def test_long_options_become_short_ones(self):
-        self.assertEqual(self.expand("promoter", "--genes", "my genes.txt", "-k", "3", "--length=500", "--poisson"),
-                         ["-g", "my genes.txt", "-k", "3", "-p", "500", "-P"])
+        self.assertEqual(self.expand("promoter", "--genes", "my genes.txt", "-k", "3", "--length=500", "--index-only"),
+                         ["-g", "my genes.txt", "-k", "3", "-p", "500", "-I"])
         self.assertEqual(self.expand("sweep", "--threads", "2", "--", "--genome", "g.fa"),
                          ["-t", "2", "--", "--genome", "g.fa"])
         self.assertIn("unknown option --genom", self.expand("promoter", "--genom", "x"))
@@ -243,17 +243,6 @@ class RunRecordTests(unittest.TestCase):
         self.assertEqual(data["parameters"], {"ic_threshold": "4"})
         self.assertEqual(len(data["inputs"]["genes"]["sha256"]), 64)
         json.dumps(data)
-
-    @unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "needs 'make build'")
-    def test_switches_that_change_results_are_recorded(self):
-        tmp = Path(tempfile.mkdtemp())
-        shutil.copytree(REPO / "data/examples/pair", tmp / "index")
-        (tmp / "index" / "poisson_model").write_text("x\n")
-        for env, index, expected in (({}, "data/examples/pair", ("0", "No")), ({"PMET_MINHASH_MIN": "20"}, tmp / "index", ("20", "Yes"))):
-            subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", str(index), "-g", "data/examples/pair/gene.txt",
-                            "-o", str(tmp / "out")], cwd=REPO, env={**os.environ, **env}, check=True, capture_output=True)
-            parameters = json.loads((tmp / "out" / "run.json").read_text())["parameters"]
-            self.assertEqual((parameters.get("minhash_min"), parameters.get("poisson")), expected)
 
 
 if __name__ == "__main__":

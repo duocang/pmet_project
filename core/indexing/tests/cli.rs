@@ -51,10 +51,9 @@ fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
 
 #[test]
 fn reproduces_the_golden_outputs_with_any_thread_count() {
-    let cases: [(&str, &[&str]); 4] = [
+    let cases: [(&str, &[&str]); 3] = [
         ("expected_text", &["--text-output"]),
         ("expected_bin", &[]),
-        ("expected_text_poisson", &["--text-output", "--poisson"]),
         ("expected_text_norc", &["--text-output", "--norc"]),
     ];
     let dir = scratch("golden");

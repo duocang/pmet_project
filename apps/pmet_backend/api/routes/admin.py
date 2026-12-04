@@ -175,7 +175,6 @@ class AdminSettingsUpdate(BaseModel):
     admin_notify_email: Optional[str] = None
     # 0 / negative is treated as "unset" — same convention used by the
     # config loader so the JSON file shape matches the API contract.
-    minhash_threshold: Optional[int] = None
     result_retention_days: Optional[int] = None
 
 
@@ -271,7 +270,6 @@ def _settings_snapshot() -> dict:
         "notify_user_on_start": config.NOTIFY_USER_ON_START,
         "submissions_paused": config.SUBMISSIONS_PAUSED,
         "admin_notify_email": config.ADMIN_NOTIFY_EMAIL,
-        "minhash_threshold": config.MINHASH_THRESHOLD,
         "result_retention_days": config.RESULT_RETENTION_DAYS,
     }
 
@@ -304,12 +302,6 @@ async def update_settings(payload: AdminSettingsUpdate, request: Request):
         # Empty string is a valid "clear the override" instruction; keep
         # the field present so the file shape stays predictable.
         existing["admin_notify_email"] = payload.admin_notify_email.strip()
-    if payload.minhash_threshold is not None:
-        # 0 / negative collapses to None (= "use default") to keep the
-        # JSON file readable for the next operator.
-        existing["minhash_threshold"] = (
-            payload.minhash_threshold if payload.minhash_threshold > 0 else None
-        )
     if payload.result_retention_days is not None:
         existing["result_retention_days"] = (
             payload.result_retention_days if payload.result_retention_days > 0 else None

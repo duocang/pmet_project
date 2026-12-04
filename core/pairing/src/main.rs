@@ -5,7 +5,6 @@ mod cli;
 mod engine;
 mod hits;
 mod inputs;
-mod minhash;
 mod output;
 mod overlap;
 mod parallel;
@@ -51,8 +50,6 @@ fn run(opts: &cli::Options) -> Result<()> {
     let settings = engine::Settings {
         threads: opts.threads,
         ic_threshold: opts.ic_threshold,
-        poisson: opts.poisson,
-        minhash_min: opts.minhash_min,
     };
     let results = engine::run(&universe, &clusters, &motifs, &settings)?;
     report(format_args!(

@@ -112,42 +112,6 @@ pub fn binomial_tail(m: u64, n: u64, p: f64) -> f64 {
     }
 }
 
-/// `P(X >= m)` for `X ~ Poisson(lambda)`.
-pub fn poisson_tail(m: u64, lambda: f64) -> f64 {
-    if lambda <= 0.0 {
-        return 0.0;
-    }
-    let ln_lambda = lambda.ln();
-    if m as f64 > lambda {
-        let mut ln_factorial = 0.0;
-        for j in 1..=m {
-            ln_factorial += (j as f64).ln();
-        }
-        let mut t = (-lambda + m as f64 * ln_lambda - ln_factorial).exp();
-        let mut sum = t;
-        let mut i = m;
-        loop {
-            t = t * lambda / (i + 1) as f64;
-            sum += t;
-            if t <= sum * STOP_RATIO || t.is_nan() {
-                break;
-            }
-            i += 1;
-        }
-        sum.min(1.0)
-    } else {
-        let mut cdf = 0.0;
-        let mut ln_factorial = 0.0;
-        for i in 0..m {
-            if i > 0 {
-                ln_factorial += (i as f64).ln();
-            }
-            cdf += (-lambda + i as f64 * ln_lambda - ln_factorial).exp();
-        }
-        (1.0 - cdf).max(0.0)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -204,23 +168,5 @@ mod tests {
         close(binomial_tail(2, 3, 0.2), 3.0 * 0.04 * 0.8 + 0.008, 1e-12);
         // Tiny tails keep their relative precision where 1 - CDF would cancel.
         close(binomial_tail(1, 1000, 1e-30), 1e-27, 1e-12);
-    }
-
-    #[test]
-    fn poisson_matches_direct_sums() {
-        for &(m, lambda) in &[(1u64, 0.01), (4, 0.5), (2, 7.0)] {
-            let below: f64 = (0..m)
-                .map(|i| {
-                    f64::exp(-lambda) * f64::powi(lambda, i as i32)
-                        / (1..=i).product::<u64>().max(1) as f64
-                })
-                .sum();
-            assert!(
-                (poisson_tail(m, lambda) - (1.0 - below)).abs() < 1e-12,
-                "{m} {lambda}"
-            );
-        }
-        assert_eq!(poisson_tail(1, 0.0), 0.0);
-        close(poisson_tail(1, 1000.0 * 1e-30), 1e-27, 1e-12);
     }
 }

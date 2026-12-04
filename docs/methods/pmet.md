@@ -46,7 +46,7 @@ The artifacts written by this stage form the **homotypic contract** — see [`ho
 Goal: for each motif pair `(A, B)` and each user-defined gene cluster, score whether `A`'s promoters and `B`'s promoters intersect more inside the cluster than chance predicts.
 
 1. **IC threshold.** The information content (IC) threshold `-i <X>` (default 4.0) governs overlapping hits in step 3: a partial overlap is a conflict only if both motifs carry more than `X` bits in the shared bases. No motif is dropped for low IC. The exact rules are in [`pairing-spec.md`](pairing-spec.md).
-2. **For each unordered pair `(A, B)`:** intersect the two top-N promoter sets. If the intersection is empty, skip. Optionally a MinHash prefilter (`-m K`, default off) skips pairs whose estimated intersection is below `K`; see [`docs/reference/minhash-calibration.md`](../reference/minhash-calibration.md).
+2. **For each unordered pair `(A, B)`:** intersect the two top-N promoter sets. If the intersection is empty, skip.
 3. **Overlap check.** For each promoter in the intersection, hits of `A` and `B` that overlap too informatively (containment, or a partial overlap above the IC threshold) may be one binding site counted twice and are dropped. A motif that lost hits is re-scored with the rest and must still reach its own threshold from indexing.
 4. **Hypergeometric test against the user cluster.** Build the contingency table:
 
@@ -117,7 +117,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 目标：对每个 motif 对 `(A, B)` 和每个用户给的基因 cluster，判断 `A` 的启动子和 `B` 的启动子在 cluster 内的交集是否显著高于偶然。
 
 1. **IC 阈值。** 信息量阈值 `-i <X>`（默认 4.0）只作用于第 3 步的重叠 hit：部分重叠时，两个 motif 在共享碱基上的 IC 都超过 `X` 比特才算冲突。不会因为 IC 低而丢掉 motif。精确规则见 [`pairing-spec.md`](pairing-spec.md)。
-2. **对每个无序对 `(A, B)`：** 对两个 top-N 启动子集合取交。空集就跳过。可选的 MinHash 粗筛（`-m K`，默认关）会跳过估计交集低于 `K` 的 pair；详见 [`docs/reference/minhash-calibration.md`](../reference/minhash-calibration.md)。
+2. **对每个无序对 `(A, B)`：** 对两个 top-N 启动子集合取交。空集就跳过。
 3. **重叠检查。** 对交集里每个启动子，`A` 与 `B` 重叠得信息量过高的 hit（包含关系，或超过 IC 阈值的部分重叠）可能是同一个结合位点被算了两次，予以丢弃。丢了 hit 的 motif 用剩下的重新打分，仍须达到它在 indexing 中的阈值。
 4. **对用户 cluster 做超几何检验。** 列联表：
 

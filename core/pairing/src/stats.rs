@@ -1,20 +1,16 @@
 //! Numerics of the spec. Floating point operations are written in the order the
 //! spec gives them; results must match to the last bit, so do not "simplify".
 
-use pmet_common::stats::{binomial_tail, poisson_tail, round10};
+use pmet_common::stats::{binomial_tail, round10};
 
 /// A series stops once a term no longer matters to the sum.
 const STOP_RATIO: f64 = 1e-18;
 
 /// The homotypic statistic of a prefix of `m` p-values whose logarithms sum to
 /// `ln_sum`, among `sites` possible sites.
-fn prefix_score(ln_sum: f64, m: u64, sites: u64, poisson: bool) -> f64 {
+fn prefix_score(ln_sum: f64, m: u64, sites: u64) -> f64 {
     let mean = round10((ln_sum / m as f64).exp());
-    round10(if poisson {
-        poisson_tail(m, sites as f64 * mean)
-    } else {
-        binomial_tail(m, sites, mean)
-    })
+    round10(binomial_tail(m, sites, mean))
 }
 
 // Limits inside which `Bounds` may decide without evaluating the statistic.
@@ -24,10 +20,10 @@ const BOUND_FLOOR: f64 = -600.0;
 const BOUND_MARGIN: f64 = 1e-5;
 const BOUND_MAX_PREFIX: u64 = 1000;
 
-/// Cheap brackets of a prefix statistic. With `U = C(n, m) g^m` for the binomial
-/// (`(n g)^m / m!` for Poisson) and `g` the geometric mean, the tail lies
-/// between `pmf(m)` and `U`, and `ln pmf(m) >= ln U - loss` where `loss` is
-/// `(n - m) p / (1 - p)` (`n p` for Poisson) for any `p >= g`.
+/// Cheap brackets of a prefix statistic. With `U = C(n, m) g^m` and `g` the
+/// geometric mean, the tail lies between `pmf(m)` and `U`, and
+/// `ln pmf(m) >= ln U - loss` where `loss` is `(n - m) p / (1 - p)` for any
+/// `p >= g`.
 #[derive(Clone, Copy)]
 enum Verdict {
     Within,
@@ -50,29 +46,19 @@ fn bound(ln_upper: f64, loss: f64, ln_limit: f64) -> Verdict {
 ///
 /// The answer is exactly that of evaluating `prefix_score` for each prefix; most
 /// prefixes are settled by rigorous bounds that need far fewer library calls.
-pub fn score_within<I: Iterator<Item = f64>>(
-    pvalues: I,
-    sites: u64,
-    poisson: bool,
-    limit: f64,
-) -> bool {
+pub fn score_within<I: Iterator<Item = f64>>(pvalues: I, sites: u64, limit: f64) -> bool {
     let ln_limit = limit.ln();
     let bounded = ln_limit > BOUND_FLOOR && ln_limit.is_finite();
     let mut ln_sum = 0.0;
-    // ln C(n, m), or ln(n^m / m!) for Poisson.
+    // ln C(n, m).
     let mut ln_count = 0.0;
     for (p, m) in pvalues.zip(1u64..) {
         ln_sum += p.ln();
         if bounded && m <= sites && m <= BOUND_MAX_PREFIX {
-            let free = if poisson { sites } else { sites - m + 1 };
-            ln_count += (free as f64 / m as f64).ln();
+            ln_count += ((sites - m + 1) as f64 / m as f64).ln();
             if ln_sum > BOUND_FLOOR {
                 // `p` is the largest of the prefix.
-                let loss = if poisson {
-                    sites as f64 * p
-                } else {
-                    (sites - m) as f64 * p / (1.0 - p)
-                };
+                let loss = (sites - m) as f64 * p / (1.0 - p);
                 match bound(ln_count + ln_sum, loss, ln_limit) {
                     Verdict::Within => return true,
                     Verdict::Above => continue,
@@ -80,7 +66,7 @@ pub fn score_within<I: Iterator<Item = f64>>(
                 }
             }
         }
-        if prefix_score(ln_sum, m, sites, poisson) <= limit {
+        if prefix_score(ln_sum, m, sites) <= limit {
             return true;
         }
     }
@@ -163,7 +149,7 @@ mod tests {
     fn scores_use_geometric_means_of_prefixes() {
         let ln_sum = 1e-6_f64.ln() + 1e-4_f64.ln();
         assert_eq!(
-            prefix_score(ln_sum, 2, 100, false),
+            prefix_score(ln_sum, 2, 100),
             round10(binomial_tail(2, 100, 1e-5))
         );
     }
@@ -189,14 +175,14 @@ mod tests {
                 p[0] = 1.0;
             }
             p.sort_by(f64::total_cmp);
-            for poisson in [false, true] {
+            {
                 let mut ln_sum = 0.0;
                 let scores: Vec<f64> = p
                     .iter()
                     .zip(1u64..)
                     .map(|(&v, m)| {
                         ln_sum += v.ln();
-                        prefix_score(ln_sum, m, sites, poisson)
+                        prefix_score(ln_sum, m, sites)
                     })
                     .collect();
                 let best = scores.iter().copied().fold(f64::INFINITY, f64::min);
@@ -208,9 +194,9 @@ mod tests {
                 }
                 for limit in limits {
                     assert_eq!(
-                        score_within(p.iter().copied(), sites, poisson, limit),
+                        score_within(p.iter().copied(), sites, limit),
                         best <= limit,
-                        "{p:?} {sites} {poisson} {limit}"
+                        "{p:?} {sites} {limit}"
                     );
                 }
             }

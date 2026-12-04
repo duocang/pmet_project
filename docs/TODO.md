@@ -8,7 +8,7 @@
 
 ## 后端
 
-- 管理页清空 MinHash 门槛或结果保留天数再保存，旧值不会被清掉：前端传 `null`，[admin.py](../apps/pmet_backend/api/routes/admin.py) 把 `null` 当作“未修改”。填 0 可以清除。
+- 管理页清空结果保留天数再保存，旧值不会被清掉：前端传 `null`，[admin.py](../apps/pmet_backend/api/routes/admin.py) 把 `null` 当作“未修改”。填 0 可以清除。
 - 上传会话存在进程内存里（[upload_sessions.py](../apps/pmet_backend/api/upload_sessions.py)），API 只能跑一个进程；要用 `uvicorn --workers N`，先把会话移到 Redis。
 - [results.py](../apps/pmet_backend/api/routes/results.py) 把所有匹配行读进内存再排序，百万行的结果约占 250 MB。改用 `heapq.nsmallest` 可以只保留需要的行。
 - 失败任务的部分结果可能接近 1 GB，下载时没有压缩。先看线上文件的实际大小，再决定是否值得用 gzip。

@@ -17,8 +17,6 @@ Usage: pmet_pair [options]
   -f NAME  hit directory, relative to -d (default fimohits/)
   -o DIR   output directory (default ./); writes DIR/temp_results.txt
   -s FILE  accepted and ignored
-  -x 0|1   1 uses the Poisson tail (default 0)
-  -m K     MinHash prefilter, 0 is off (default 0)
   -h       this help
 ";
 
@@ -33,8 +31,6 @@ pub struct Options {
     pub ic_name: PathBuf,
     pub hits_name: PathBuf,
     pub out_dir: PathBuf,
-    pub poisson: bool,
-    pub minhash_min: u64,
 }
 
 impl Default for Options {
@@ -49,8 +45,6 @@ impl Default for Options {
             ic_name: "IC.txt".into(),
             hits_name: "fimohits/".into(),
             out_dir: "./".into(),
-            poisson: false,
-            minhash_min: 0,
         }
     }
 }
@@ -72,7 +66,7 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command> {
         }
         if !matches!(
             flag,
-            "-d" | "-g" | "-i" | "-t" | "-p" | "-b" | "-c" | "-f" | "-o" | "-s" | "-x" | "-m"
+            "-d" | "-g" | "-i" | "-t" | "-p" | "-b" | "-c" | "-f" | "-o" | "-s"
         ) {
             return Err(format!("unknown option '{}'", arg.to_string_lossy()));
         }
@@ -107,16 +101,6 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I) -> Result<Command> {
                     .filter(|&v| v >= 1)
                     .ok_or_else(bad)?;
             }
-            "-x" => {
-                opts.poisson = match text {
-                    Some("0") => false,
-                    Some("1") => true,
-                    _ => return Err(bad()),
-                };
-            }
-            "-m" => {
-                opts.minhash_min = text.and_then(|s| s.parse::<u64>().ok()).ok_or_else(bad)?;
-            }
             _ => unreachable!("flag list and match arms agree"),
         }
     }
@@ -141,12 +125,9 @@ mod tests {
     #[test]
     fn defaults_and_values() {
         let o = options(&[]);
-        assert_eq!((o.threads, o.ic_threshold, o.poisson), (16, 4.0, false));
-        let o = options(&[
-            "-t", "3", "-i", "2.5", "-x", "1", "-m", "50", "-s", "log", "-o", "out",
-        ]);
-        assert_eq!((o.threads, o.ic_threshold, o.minhash_min), (3, 2.5, 50));
-        assert!(o.poisson);
+        assert_eq!((o.threads, o.ic_threshold), (16, 4.0));
+        let o = options(&["-t", "3", "-i", "2.5", "-s", "log", "-o", "out"]);
+        assert_eq!((o.threads, o.ic_threshold), (3, 2.5));
         assert_eq!(o.out_dir, PathBuf::from("out"));
     }
 

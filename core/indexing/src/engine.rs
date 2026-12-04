@@ -11,7 +11,7 @@ use crate::meme::Motif;
 use crate::output::{BinaryFile, Hit, HitFile, TextFile};
 use crate::pssm::Model;
 use crate::scan::{self, Scanner};
-use crate::select::{self, Tail};
+use crate::select;
 use crate::text;
 
 /// Read-only inputs shared by all workers.
@@ -134,11 +134,6 @@ impl Worker {
         self.kept.clear();
         let width = self.model.width;
         let strands = if options.both_strands { 2 } else { 1 };
-        let tail = if options.poisson {
-            Tail::Poisson
-        } else {
-            Tail::Binomial
-        };
         for (index, record) in inputs.sequences.records.iter().enumerate() {
             self.keys.clear();
             self.scanner.scan(
@@ -178,7 +173,6 @@ impl Worker {
                     .iter()
                     .map(|&key| model.ln_pvalue(scan::key_rank(key))),
                 sites,
-                tail,
             );
             self.candidates.push(Candidate {
                 score,

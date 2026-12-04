@@ -55,19 +55,6 @@ impl Motif {
     pub fn hit_range(&self, entry: usize) -> std::ops::Range<usize> {
         self.starts[entry] as usize..self.starts[entry + 1] as usize
     }
-
-    pub fn genes(&self) -> impl Iterator<Item = u32> + '_ {
-        self.words.iter().enumerate().flat_map(|(w, &word)| {
-            let mut rest = word;
-            std::iter::from_fn(move || {
-                (rest != 0).then(|| {
-                    let bit = rest.trailing_zeros();
-                    rest &= rest - 1;
-                    w as u32 * 64 + bit
-                })
-            })
-        })
-    }
 }
 
 #[derive(Clone, Copy)]
@@ -456,7 +443,7 @@ pub mod tests {
             let t = HashMap::from([(b"m".to_vec(), 0.5)]);
             let m = build_motif(file, u.len(), &ic, &t).unwrap();
             assert_eq!(m.ic_prefix, [0.0, 1.0, 3.0, 3.5, 3.75]);
-            assert_eq!(m.genes().collect::<Vec<_>>(), [2, 70]);
+            assert_eq!(m.words[..2], [1 << 2, 1 << 6]); // genes 2 and 70
             assert_eq!((m.entry(0, 2), m.entry(1, 6)), (0, 1));
             assert_eq!(m.hit_range(1), 1..3);
             assert_eq!(

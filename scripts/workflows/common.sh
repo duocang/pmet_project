@@ -154,22 +154,6 @@ count_motifs() {  # <meme_file>
 
 # ---- pairing ------------------------------------------------------------------
 
-# MinHash prefilter value for pmet_pair -m. Off unless asked for: see
-# docs/reference/minhash-calibration.md.
-#   PMET_MINHASH_MIN=N        use N
-#   PMET_MINHASH_DEFAULT=N    use N once the library reaches
-#   PMET_MINHASH_THRESHOLD=N  motifs (default 500)
-resolve_minhash_min() {  # <fimohits_dir>
-    if [[ -n "${PMET_MINHASH_MIN:-}" ]]; then printf '%s' "$PMET_MINHASH_MIN"; return; fi
-    local n=0
-    [[ -d $1 ]] && n=$(find "$1" -maxdepth 1 -type f | wc -l | tr -d ' ')
-    if (( n > 0 && n >= ${PMET_MINHASH_THRESHOLD:-500} )); then
-        printf '%s' "${PMET_MINHASH_DEFAULT:-0}"
-    else
-        printf '0'
-    fi
-}
-
 # Ensembl ids match whatever their version (ENSG00000123456.7); in other ids the
 # number after the dot can be part of the name.
 gene_match='
@@ -224,15 +208,12 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     # The engine runs in its own directory, so nothing of the user's is touched.
     local work
     work=$(mktemp -d "$out/.pairing.XXXXXX")
-    local poisson=0
-    [[ ! -f $index/poisson_model ]] || poisson=1
     # The engine reports progress and errors on stderr; both go to the log, and
     # a failure is repeated so that the caller sees the reason.
     if ! build/pmet_pair \
-        -x "$poisson" \
         -d "$index" -g "$out/genes_used_PMET.txt" -i "$4" \
         -p promoter_lengths.txt -b binomial_thresholds.txt -c IC.txt -f fimohits \
-        -o "$work" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log" 2>&1; then
+        -o "$work" -t "$5" > "$out/pmet.log" 2>&1; then
         cat "$out/pmet.log" >&2
         die "pairing failed (see $out/pmet.log)"
     fi
@@ -275,9 +256,6 @@ draw_heatmaps() {  # <motif_output.txt> <plot_dir>
 finish_pairing() {  # <workflow> <index_dir> <pairing_dir> [key=value | input:key=path ...]
     local workflow=$1 index=$2 out=$3
     shift 3
-    local poisson=No
-    [[ ! -f $index/poisson_model ]] || poisson=Yes
     draw_heatmaps "$out/motif_output.txt" "$out/plot"
-    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" run_seconds="$SECONDS" \
-        minhash_min="$(resolve_minhash_min "$index/fimohits")" poisson="$poisson" "$@"
+    python3 scripts/workflows/run_record.py "$workflow" "$index" "$out" run_seconds="$SECONDS" "$@"
 }

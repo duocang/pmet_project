@@ -15,7 +15,6 @@ class AdminSettingsResponse(ResponseModel):
     notify_user_on_start: bool
     submissions_paused: bool
     admin_notify_email: str
-    minhash_threshold: Optional[int] = None
     result_retention_days: Optional[int] = None
 
 

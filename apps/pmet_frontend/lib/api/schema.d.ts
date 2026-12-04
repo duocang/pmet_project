@@ -920,8 +920,6 @@ export interface components {
         AdminSettingsResponse: {
             /** Admin Notify Email */
             admin_notify_email: string;
-            /** Minhash Threshold */
-            minhash_threshold: number | null;
             /** Notify On Submit */
             notify_on_submit: boolean;
             /** Notify User On Start */
@@ -935,8 +933,6 @@ export interface components {
         AdminSettingsUpdate: {
             /** Admin Notify Email */
             admin_notify_email?: string | null;
-            /** Minhash Threshold */
-            minhash_threshold?: number | null;
             /** Notify On Submit */
             notify_on_submit?: boolean | null;
             /** Notify User On Start */

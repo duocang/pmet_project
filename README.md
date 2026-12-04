@@ -113,7 +113,6 @@ Cuts the promoters out of a genome, scans them for motifs, then tests your gene 
 | `-k`, `--max-hits` | most hits counted per motif and promoter | `5` |
 | `-n`, `--top` | promoters kept per motif, at most a fifth of them all | `5000` |
 | `-f`, `--pvalue` | p-value up to which a match counts as a motif hit | `0.05` |
-| `-P`, `--poisson` | score promoters with the Poisson instead of the binomial distribution | off |
 | `-c`, `--ic` | information content threshold, as for `pair` | `4` |
 | `-t`, `--threads` | threads | `4` |
 | `-I`, `--index-only` | build the index only, without testing a gene list | off |
@@ -395,7 +394,6 @@ heat_up AT5G12020
 | `-k`, `--max-hits` | 每个 motif 在每个启动子中最多计入的命中数 | `5` |
 | `-n`, `--top` | 每个 motif 保留的启动子数，最多为总数的五分之一 | `5000` |
 | `-f`, `--pvalue` | 匹配的 p 值不超过它才算命中 | `0.05` |
-| `-P`, `--poisson` | 用泊松分布代替二项分布给启动子打分 | 关 |
 | `-c`, `--ic` | 信息量阈值，同 `pair` | `4` |
 | `-t`, `--threads` | 线程数 | `4` |
 | `-I`, `--index-only` | 只建索引，不分析基因列表 | 关 |
