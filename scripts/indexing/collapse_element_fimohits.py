@@ -38,7 +38,7 @@ HIT_FMT = "<IIIB3sdd"           # seq_offset, start, stop, strand, _pad[3], scor
 HIT_SIZE = struct.calcsize(HIT_FMT)              # 32
 
 # ---------------------------------------------------------------------------
-# Strip __GENE__N -> GENE (matches step 9's awk: sub(/^__/,"") + sub(/__[0-9]+$/,""))
+# Strip __GENE__N -> GENE 
 # ---------------------------------------------------------------------------
 _LEADING_UU = re.compile(r"^__")
 _TRAILING_INTERVAL = re.compile(r"__\d+$")

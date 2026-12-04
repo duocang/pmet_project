@@ -23,31 +23,21 @@ Inputs:
     [--poisson]             pass --poisson to indexing_fimo_fused
     [--keep-intermediate]   retain intermediate files for debugging
 
-Output (canonical homotypic_dir contract — see docs/contracts/homotypic.md):
+Output (canonical homotypic_dir contract — see docs/methods/homotypic-contract.md):
     promoter_lengths.txt
     binomial_thresholds.txt
     IC.txt
     universe.txt
-    fimohits/<motif>.txt
+    fimohits/<motif>.bin
 
-The Python helpers used:
-    build_gene_bed.py, calculate_chrom_lengths.py, build_promoters.py,
-    calculate_ic_from_meme.py,
-    check_homotypic_contract.py.
-
-The external tools used (must be on PATH):
-    samtools, bedtools, sortBed, fasta-get-markov
-    build/indexing_fimo_fused.
-
-Pipelines that build their own gene BED differently (06/07 use
-pmet_index_element.sh) do not use this entrypoint.
+Needs samtools, bedtools, sortBed, fasta-get-markov and
+build/indexing_fimo_fused.
 """
 
 from __future__ import annotations
 
 import argparse
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -234,14 +224,8 @@ def main() -> int:
         env=fused_env,
     )
 
-    # ---- 8. Sanity: file count ----
-    # Upstream indexing_fimo_fused emits .bin since PMET_project commit 8fa9b66
-    # ("perf: add binary SoA fimohits format"); older builds still emit .txt.
-    # pairing_parallel auto-detects via the binary header magic, so accept either.
-    fimohits_files = [
-        p for p in fimohits_dir.iterdir()
-        if p.is_file() and p.suffix in (".txt", ".bin")
-    ]
+    # ---- 8. Sanity: one hit file per motif ----
+    fimohits_files = [p for p in fimohits_dir.iterdir() if p.suffix == ".bin"]
     empty = [p for p in fimohits_files if p.stat().st_size == 0]
     if empty:
         print(
@@ -266,20 +250,13 @@ def main() -> int:
     # ---- 10. Cleanup intermediates ----
     if not args.keep_intermediate:
         for relpath in (
-            "bedgenome.genome", "genelines.bed", "genelines.gff3",
-            "genome_stripped.fa", "genome_stripped.fa.fai",
-            "meme_upper.meme",
-            "promoters.bed", "promoters.bg", "promoters.fa",
-            "promoters_rough.fa", "sorted.gff3",
+            "bedgenome.genome", "genelines.bed", "genome_stripped.fa",
+            "genome_stripped.fa.fai", "meme_upper.meme", "promoters.bed",
+            "promoters.bg", "promoters.fa", "sorted.gff3",
             "promoters_removed_lt10.bed", "promoters_removed_lt20.bed",
-            "invalid_gff3_lines.txt", "feature_types.txt",
-            "length_to_tss.txt", "fimo",
         ):
             target = out / relpath
-            if target.is_dir():
-                shutil.rmtree(target, ignore_errors=True)
-            elif target.is_file():
-                target.unlink()
+            target.unlink(missing_ok=True)
 
     gene_count = sum(1 for _ in universe_txt.open())
     print(

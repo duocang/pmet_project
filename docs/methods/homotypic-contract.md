@@ -125,7 +125,7 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 5. Heterotypic output (separate)
 
-`$heterotypic_output/motif_output.txt` is the result of the pairing binary; it has its own 11-column TSV header documented at the top of [`scripts/plotting/process_pmet_result.R`](../../scripts/plotting/process_pmet_result.R) and explained in main README §6.
+`$heterotypic_output/motif_output.txt` is the result of the pairing binary; it has its own 11-column TSV header explained in the main [README](../../README.md#results).
 
 <a id="en-6"></a>
 
@@ -256,7 +256,7 @@ python3 scripts/indexing/check_homotypic_contract.py path/to/homotypic_output/
 
 ## 5. Heterotypic 输出（另一份契约）
 
-`$heterotypic_output/motif_output.txt` 是 pairing 二进制的产物；它自己的 11 列 TSV 表头记在 [`scripts/plotting/process_pmet_result.R`](../../scripts/plotting/process_pmet_result.R) 顶部，主 README §6 也有讲。
+`$heterotypic_output/motif_output.txt` 是 pairing 二进制的产物；它自己的 11 列 TSV 表头见主 [README](../../README.zh.md#结果)。
 
 <a id="cn-6"></a>
 

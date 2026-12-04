@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Validate a homotypic output directory against the contract in
-docs/contracts/homotypic.md.
+docs/methods/homotypic-contract.md.
 
 Usage:
     python3 scripts/indexing/check_homotypic_contract.py <homotypic_dir>
@@ -247,7 +247,7 @@ def check_fimohits_motifs(
 def main() -> int:
     parser = argparse.ArgumentParser(
         description="Validate a homotypic output directory against "
-        "docs/contracts/homotypic.md."
+        "docs/methods/homotypic-contract.md."
     )
     parser.add_argument("homotypic_dir", type=Path)
     args = parser.parse_args()

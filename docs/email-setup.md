@@ -294,7 +294,7 @@ This is **temporary** — the IP will rotate again. Fix the relay and revert to 
 | May 25 ~10:00 | End-to-end test passed — relay chain working |
 
 **Prevention:**
-- `tests/unit/test_mail_dispatch.py` → `SmtpErrorHandlingTests` validates Brevo error codes (525, 535) produce distinct `send_fail` audit records
+- `tests/backend/test_mail_dispatch.py` → `SmtpErrorHandlingTests` validates Brevo error codes (525, 535) produce distinct `send_fail` audit records
 - socat now runs as a systemd service with `Restart=always`, surviving VPS reboots
 - `config.py` line 4 now supports `host:port` format
 
@@ -588,6 +588,6 @@ VPS 中继完全失效、必须立即发信时：
 | 5 月 25 日 ~10:00 | 端到端测试通过 — 中继链恢复 |
 
 **预防措施：**
-- `tests/unit/test_mail_dispatch.py` → `SmtpErrorHandlingTests` 验证 Brevo 错误码（525, 535）产生可区分的 `send_fail` 审计记录
+- `tests/backend/test_mail_dispatch.py` → `SmtpErrorHandlingTests` 验证 Brevo 错误码（525, 535）产生可区分的 `send_fail` 审计记录
 - socat 现作为 systemd 服务运行，`Restart=always`，VPS 重启后自动恢复
 - `config.py` 第 4 行支持 `host:port` 格式

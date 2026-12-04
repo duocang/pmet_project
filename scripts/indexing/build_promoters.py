@@ -35,11 +35,13 @@ Pipelines retain final responsibility for short-promoter removal logs
 from __future__ import annotations
 
 import argparse
-import os
 import subprocess
 import sys
 from pathlib import Path
 from typing import Optional
+
+
+HERE = Path(__file__).parent
 
 
 def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
@@ -159,12 +161,6 @@ def main() -> int:
     parser.add_argument("--out-universe", type=Path, required=True)
     parser.add_argument("--out-removed-dir", type=Path, default=None,
                         help="Directory to drop promoters_removed_lt{10,20}.bed.")
-    parser.add_argument("--assess-integrity",
-                        type=Path,
-                        default=Path(__file__).parent / "assess_integrity.py")
-    parser.add_argument("--parse-utrs",
-                        type=Path,
-                        default=Path(__file__).parent / "parse_utrs.py")
     args = parser.parse_args()
 
     if args.utr == "Yes" and args.sorted_gff3 is None:
@@ -237,11 +233,11 @@ def main() -> int:
 
     # 7. resolve split promoters (NoOverlap)
     if args.overlap == "NoOverlap":
-        run(["python3", str(args.assess_integrity), str(out_bed)])
+        run(["python3", str(HERE / "assess_integrity.py"), str(out_bed)])
 
     # 8. UTR extension (utr=Yes)
     if args.utr == "Yes":
-        run(["python3", str(args.parse_utrs), str(out_bed), str(args.sorted_gff3)])
+        run(["python3", str(HERE / "parse_utrs.py"), str(out_bed), str(args.sorted_gff3)])
 
     # 9. promoter_lengths.txt
     with args.out_lengths.open("w") as fh:

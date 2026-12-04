@@ -107,7 +107,7 @@ Per-isoform precision needs parsing `mRNA` / `transcript` rows instead, with non
 
 The 5'UTR is **not** part of the promoter. TSS is the first transcribed base; 5'UTR runs from TSS to the start of the CDS as part of the mRNA. The promoter is upstream of TSS.
 
-This pipeline can optionally extend the promoter downstream past the TSS to the start of the CDS (i.e. include the 5'UTR), for a broader cis-regulatory analysis. `parse_utrs.py` handles this by taking the outermost CDS start across all isoforms.
+This pipeline can optionally extend the promoter downstream past the TSS to the start of the CDS (i.e. include the 5'UTR), for a broader cis-regulatory analysis. `parse_utrs.py` handles this by taking the first coding base across all isoforms of the gene, following each CDS's `Parent` chain. Only a promoter that reaches the TSS is extended; one cut short by a neighbouring gene is left as it is.
 
 <a id="en-8"></a>
 
@@ -286,7 +286,7 @@ gene 级的 GFF3 行报的是所有转录本的最外层边界（这里 `6788..9
 
 5'UTR **不**是启动子的一部分。TSS 是第一个被转录的碱基；5'UTR 从 TSS 到 CDS start，是 mRNA 的一段。启动子在 TSS 上游。
 
-本管道可选地把启动子向下游延伸到 CDS start（即把 5'UTR 包进去），用于更广义的顺式调控元件分析。`parse_utrs.py` 干这个，取所有转录本中最外层的 CDS start 来延。
+本管道可选地把启动子向下游延伸到 CDS start（即把 5'UTR 包进去），用于更广义的顺式调控元件分析。`parse_utrs.py` 干这个：沿 `Parent` 关系找到基因所有转录本里最靠前的编码碱基。只延长紧贴 TSS 的启动子；被邻近基因截短的启动子保持原样。
 
 <a id="cn-8"></a>
 

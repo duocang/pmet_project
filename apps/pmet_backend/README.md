@@ -10,7 +10,7 @@
 
 | | |
 |---|---|
-| [1. What this is](#en-1) | [4. Smoke test](#en-4) |
+| [1. What this is](#en-1) | [4. Tests](#en-4) |
 | [2. Quick start](#en-2) | [5. Environment variables](#en-5) |
 | [3. API endpoints](#en-3) | [6. Architecture](#en-6) |
 
@@ -63,16 +63,12 @@ celery -A worker.celery_app worker --loglevel=info
 
 <a id="en-4"></a>
 
-## 4. Smoke test
+## 4. Tests
 
-A 5-stage import-and-load check that catches the obvious "did I break something" cases without needing docker. Hits each of the five top-level pieces (config, Pydantic models, storage service, executor, FastAPI app object) and reports per-stage PASS/FAIL.
+Backend tests run on the host, no docker needed (see [tests/README.md](../../tests/README.md)):
 
 ```bash
-# Run on the host (needs `pip install -r requirements.txt` first).
-python ../../tests/unit/test_api_smoke.py
-
-# Or run inside the backend docker image (no host deps needed; image already has them).
-cd deploy && make test
+make test-unit
 ```
 
 **Needs** — `python3` plus the backend deps (`pip install -r requirements.txt`), since each stage actually imports the production module. Doesn't need Redis or a running Celery worker.
@@ -166,7 +162,7 @@ pmet_backend/
 
 | | |
 |---|---|
-| [1. 这是什么](#cn-1) | [4. Smoke 测试](#cn-4) |
+| [1. 这是什么](#cn-1) | [4. 测试](#cn-4) |
 | [2. Quick start](#cn-2) | [5. 环境变量](#cn-5) |
 | [3. API 端点](#cn-3) | [6. 目录结构](#cn-6) |
 
@@ -219,16 +215,12 @@ celery -A worker.celery_app worker --loglevel=info
 
 <a id="cn-4"></a>
 
-## 4. Smoke 测试
+## 4. 测试
 
-5 stage 的 import + load 检查，不用 docker 就能逮住"我是不是把什么弄坏了"这类常见问题。逐个戳后端的 5 大件（config、Pydantic 模型、存储服务、executor、FastAPI app 对象），逐 stage 报 PASS/FAIL。
+后端测试直接在 host 上跑，不用 docker（见 [tests/README.md](../../tests/README.md)）：
 
 ```bash
-# host 上跑（先 `pip install -r requirements.txt`）。
-python ../../tests/unit/test_api_smoke.py
-
-# 或在后端 docker 镜像里跑（无需 host 依赖；镜像里都装了）。
-cd deploy && make test
+make test-unit
 ```
 
 **需要** —— `python3` 加后端依赖（`pip install -r requirements.txt`），因为每个 stage 都真的 import 生产模块。不需要 Redis、不需要 Celery worker 在跑。

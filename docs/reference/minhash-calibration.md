@@ -44,8 +44,7 @@ This document records the calibration sweep that picked the production default a
 | Gene files | `data/genes/random_genes_300.txt` (4 random clusters, 1136 genes); `data/genes/heat_top300.txt` (heat_up + heat_down, 600 genes) |
 | Significance criterion | adj.p (per-cluster Bonferroni) ≤ 0.05 |
 | Hardware | macOS arm64, 8 worker threads |
-| Sweep tool | [`apps/cli/scripts/bench/calibrate_minhash.sh`](../../apps/cli/scripts/bench/calibrate_minhash.sh) |
-| Analyzer | [`apps/cli/scripts/bench/analyze_minhash_calibration.py`](../../apps/cli/scripts/bench/analyze_minhash_calibration.py) |
+| Sweep | `PMET_MINHASH_MIN` with `scripts/workflows/pair.sh` (below) |
 
 Ground truth is the `m=0` (prefilter off) run; every `m>0` run is compared against that set of significant pairs to compute false-negative rate and speedup. False positives are 0 by construction (skipped pairs become dummies with `pval=1.0`).
 
@@ -150,7 +149,7 @@ The workflows source [`scripts/workflows/common.sh`](../../scripts/workflows/com
 
 Worker side: `executor.py` does `env = os.environ.copy()` before spawning the workflow subprocess, so anything set on the worker container's `environment:` in `deploy/docker-compose.yml` propagates automatically.
 
-The bash unit test at [`tests/unit/test_minhash_resolver.sh`](../../tests/unit/test_minhash_resolver.sh) pins the resolver policy. Hooked into `tests/unit/run.sh`.
+The bash unit test at [`tests/pipeline/test_minhash_resolver.sh`](../../tests/pipeline/test_minhash_resolver.sh) pins the resolver policy. Hooked into `tests/run.sh`.
 
 <a id="en-8"></a>
 
@@ -159,26 +158,19 @@ The bash unit test at [`tests/unit/test_minhash_resolver.sh`](../../tests/unit/t
 Three commands, run in order. The trailing `\` is a bash line continuation — lines joined by `\` are one command; a line without `\` ends the command.
 
 ```bash
-# 1. Make sure pairing_parallel is freshly compiled.
 make build
-
-# 2. Run the sweep — one command, four lines glued by `\`.
-#    Positional args after the script: <index_dir> <gene_list> <m_values…>
-NUM_THREADS=8 apps/cli/scripts/bench/calibrate_minhash.sh \
-    data/precomputed_indexes/Arabidopsis_thaliana/CIS-BP2 \
-    data/genes/random_genes_300.txt \
-    0 3 5 10 20
-
-# 3. Analyse the sweep output — one command, two lines glued by `\`.
-apps/cli/scripts/bench/analyze_minhash_calibration.py \
-    results/bench/calibrate/Arabidopsis_thaliana__CIS-BP2__random_genes_300
+for m in 0 3 5 10 20; do
+  PMET_MINHASH_MIN=$m bash scripts/workflows/pair.sh -t 8 \
+    -d data/precomputed_indexes/Arabidopsis_thaliana/CIS-BP2 \
+    -g data/genes/random_genes_300.txt -o results/cli/minhash/m$m
+done
 ```
 
 **Needs** — built `build/pairing_parallel` (`make build`); the named precomputed index (`make fetch-data` Tier 2); a gene-list file in two-column format. `bash` + `python3` only on the host.
 
-**Produces** — `results/bench/calibrate/<species>__<library>__<gene-list>/` with one `m=N/` subdir per sweep value (TSVs of pair output) and a top-level `ANALYSIS.tsv` produced by the analyzer. Stdout shows per-m runtime + speedup + FN.
+**Produces** — one pairing output per value; compare `motif_output.txt` against `m0` for false negatives and `run_seconds` in `run.json` for speed. The tables below were measured with the sweep scripts of an earlier tree.
 
-**How to read it** — the `ANALYSIS.tsv` is the data feeding the tables in §3 / §4. Reproduce them by passing the species/library/gene-list combination of interest. When you change the MinHash sketch (the K value, the SplitMix constants, or the sketch construction) re-run the sweep against CIS-BP2 + `random_genes_300.txt` and update the table here.
+When you change the MinHash sketch (the K value, the SplitMix constants, or the sketch construction) re-run the sweep against CIS-BP2 + `random_genes_300.txt` and update the table here.
 
 ---
 
@@ -220,8 +212,7 @@ pair 阶段（`pairing_parallel`）对每对 motif `(i, j)` 评估它们在每�
 | Gene 文件 | `data/genes/random_genes_300.txt`（4 个随机 cluster，1136 基因）；`data/genes/heat_top300.txt`（heat_up + heat_down，600 基因） |
 | 显著判定 | adj.p（per-cluster Bonferroni）≤ 0.05 |
 | 硬件 | macOS arm64，8 个 worker 线程 |
-| Sweep 工具 | [`apps/cli/scripts/bench/calibrate_minhash.sh`](../../apps/cli/scripts/bench/calibrate_minhash.sh) |
-| Analyzer | [`apps/cli/scripts/bench/analyze_minhash_calibration.py`](../../apps/cli/scripts/bench/analyze_minhash_calibration.py) |
+| Sweep | 用 `PMET_MINHASH_MIN` 配合 `scripts/workflows/pair.sh`（见下） |
 
 Ground truth 是 `m=0`（关粗筛）那次的输出；每次 `m>0` 的运行跟它对比，算 false-negative 率和加速比。false positive 因构造原因为 0（被跳过的 pair 都是 `pval=1.0` 的 dummy）。
 
@@ -326,7 +317,7 @@ workflow 通过 [`scripts/workflows/common.sh`](../../scripts/workflows/common.s
 
 worker 侧：`executor.py` spawn workflow 子进程前 `env = os.environ.copy()`，所以 worker 容器 `deploy/docker-compose.yml` 里 `environment:` 设的东西会自然透传过去。
 
-bash 单元测试 [`tests/unit/test_minhash_resolver.sh`](../../tests/unit/test_minhash_resolver.sh) 钉死了 resolver 策略，挂在 `tests/unit/run.sh` 里。
+bash 单元测试 [`tests/pipeline/test_minhash_resolver.sh`](../../tests/pipeline/test_minhash_resolver.sh) 钉死了 resolver 策略，挂在 `tests/run.sh` 里。
 
 <a id="cn-8"></a>
 
@@ -335,23 +326,16 @@ bash 单元测试 [`tests/unit/test_minhash_resolver.sh`](../../tests/unit/test_
 三条命令，按顺序跑。行尾的 `\` 是 bash 行延续符 —— 用 `\` 粘起来的算同一条；不带 `\` 的那行就是命令结束。
 
 ```bash
-# 1. 确保 pairing_parallel 是新编的。
 make build
-
-# 2. 跑 sweep —— 一条命令，4 行用 `\` 粘成。
-#    脚本后的位置参数：<索引目录> <基因列表> <m 值…>
-NUM_THREADS=8 apps/cli/scripts/bench/calibrate_minhash.sh \
-    data/precomputed_indexes/Arabidopsis_thaliana/CIS-BP2 \
-    data/genes/random_genes_300.txt \
-    0 3 5 10 20
-
-# 3. 分析 sweep 输出 —— 一条命令，2 行用 `\` 粘成。
-apps/cli/scripts/bench/analyze_minhash_calibration.py \
-    results/bench/calibrate/Arabidopsis_thaliana__CIS-BP2__random_genes_300
+for m in 0 3 5 10 20; do
+  PMET_MINHASH_MIN=$m bash scripts/workflows/pair.sh -t 8 \
+    -d data/precomputed_indexes/Arabidopsis_thaliana/CIS-BP2 \
+    -g data/genes/random_genes_300.txt -o results/cli/minhash/m$m
+done
 ```
 
 **需要** —— 编好的 `build/pairing_parallel`（`make build`）；指定的预计算索引（`make fetch-data` Tier 2）；两列格式的基因列表文件。host 上只要 `bash` + `python3`。
 
-**产出** —— `results/bench/calibrate/<species>__<library>__<gene-list>/`，每个 sweep 值一个 `m=N/` 子目录（pair 输出 TSV），顶层一份 analyzer 写的 `ANALYSIS.tsv`。stdout 给出 per-m 用时 + 加速比 + FN。
+**产出** — 每个取值一份配对结果；与 `m0` 比较 `motif_output.txt` 看假阴性，用 `run.json` 的 `run_seconds` 看速度。下面的表是用旧目录结构里的扫描脚本测得的。
 
-**怎么解读** —— `ANALYSIS.tsv` 就是 §3 / §4 那两张表的数据来源。换个 species/library/gene-list 组合就能复现自己关心的场景。改了 MinHash sketch 实现（K 值、SplitMix 常数、sketch 构造方式）后必须在 CIS-BP2 + `random_genes_300.txt` 上重跑一次 sweep 并更新本文里的表。
+改了 MinHash sketch 实现（K 值、SplitMix 常数、sketch 构造方式）后必须在 CIS-BP2 + `random_genes_300.txt` 上重跑一次 sweep 并更新本文里的表。

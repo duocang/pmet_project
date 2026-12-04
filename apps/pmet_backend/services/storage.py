@@ -47,8 +47,9 @@ class StorageService:
         try:
             with zipfile.ZipFile(part_path, 'w', zipfile.ZIP_DEFLATED) as zf:
                 for file_path in result_dir.rglob("*"):
-                    # progress.json is live status, not a result.
-                    if file_path.is_file() and file_path != result_dir / "progress.json":
+                    # live status and the workflows' directory marker are not results
+                    if (file_path.is_file() and file_path != result_dir / "progress.json"
+                            and file_path.name != ".pmet-output"):
                         arcname = file_path.relative_to(result_dir)
                         zf.write(file_path, arcname)
             part_path.replace(zip_path)

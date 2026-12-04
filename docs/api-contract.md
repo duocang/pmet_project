@@ -16,7 +16,7 @@ apps/pmet_backend/api/models/*.py
 1. 改后端模型和路由。每个 JSON 接口都要声明 `response_model`；没有声明的字段会被静默丢弃。
 2. 运行 `make api-types`，把生成的两个文件一起提交。
 3. 运行 `cd apps/pmet_frontend && npx tsc --noEmit`，按报错改调用处。
-4. 如果返回内容是有意改变的，运行 `PMET_UPDATE_BASELINE=1 /tmp/pmet_test_venv/bin/python tests/unit/test_api_contract.py` 更新基线，并检查基线的 diff。
+4. 如果返回内容是有意改变的，运行 `PMET_UPDATE_BASELINE=1 /tmp/pmet_test_venv/bin/python tests/backend/test_api_contract.py` 更新基线，并检查基线的 diff。
 
 CI 运行 `make api-types-check`，生成文件与代码不一致时失败。生成结果依赖 FastAPI 和 Pydantic 版本，请用 `apps/pmet_backend/requirements.lock` 安装依赖。
 
