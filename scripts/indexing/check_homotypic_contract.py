@@ -266,13 +266,10 @@ def main() -> int:
     universe = parse_universe(root / "universe.txt", violations)
     prom_genes = parse_promoter_lengths(root / "promoter_lengths.txt", violations)
 
-    if set(motifs_thr) != set(motifs_ic):
+    # A motif without any hit has an IC row but neither a threshold nor a hit file.
+    if not set(motifs_thr) <= set(motifs_ic):
         only_thr = sorted(set(motifs_thr) - set(motifs_ic))[:5]
-        only_ic = sorted(set(motifs_ic) - set(motifs_thr))[:5]
-        violations.append(
-            f"motif sets differ between binomial_thresholds.txt and IC.txt; "
-            f"only-thr={only_thr} only-ic={only_ic}"
-        )
+        violations.append(f"motifs in binomial_thresholds.txt but not in IC.txt: {only_thr}")
 
     if not prom_genes.issubset(universe):
         missing = sorted(prom_genes - universe)[:5]

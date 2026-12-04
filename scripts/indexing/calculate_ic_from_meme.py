@@ -97,11 +97,16 @@ def main():
     with args.memefile.open() as fh:
         lines = fh.readlines()
 
-    rows = []
+    rows, seen = [], set()
     for name, block in split_motifs(lines):
         length = motif_length(block)
         mat = extract_matrix(block, length)
         ic = calculate_ic(mat)
+        if '/' in name:
+            raise SystemExit(f"error: motif name {name} contains '/': rename it")
+        if name in seen:
+            raise SystemExit(f"error: motif name {name} occurs twice (upper and lower case count as equal)")
+        seen.add(name)
         rows.append(name + ' ' + ' '.join(str(v) for v in ic))
 
     # Single-column TSV — matches the prior file shape exactly.

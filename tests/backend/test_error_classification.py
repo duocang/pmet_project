@@ -55,6 +55,14 @@ PERMANENT_FIXTURES = {
     # scripts/workflows/common.sh
     "chromosome_name_mismatch":
         "error: chromosome name mismatch: GFF3 uses 'chr1', FASTA uses '1'",
+    "no_motif_hit":
+        "error: no motif has a hit at p <= 1e-06",
+    "motif_names":
+        "error: motif name ABC occurs twice (upper and lower case count as equal)",
+    "compressed_input":
+        "error: genome.fa is compressed: run gunzip on it first",
+    "another_assembly":
+        "error: sequence 1 has 200 bases, but 201 in the annotation: use a FASTA and a GFF3 of the same assembly",
     "no_gene_indexed":
         "error: no gene in genes.txt is in the index universe",
     # scripts/indexing/build_promoters.py

@@ -292,7 +292,8 @@ if [[ -z $keep ]]; then
         "${index:?}/genome_stripped.fa.fai" "${index:?}/promoter.bg" "${index:?}/promoter.fa"
 fi
 found=$(find "$index/fimohits" -maxdepth 1 -type f -name '*.bin' | wc -l | tr -d ' ')
-(( found == nummotifs )) || die "$found fimohits files for $nummotifs motifs (a motif may have no hit at -f $fimo)"
+(( found > 0 )) || die "no motif has a hit at -f $fimo"
+(( found == nummotifs )) || log "$((nummotifs - found)) of $nummotifs motifs have no hit at -f $fimo and are left out"
 python3 scripts/indexing/check_homotypic_contract.py "$index" || die "index failed validation"
 
 stage heterotypic 2 2 "Heterotypic pairing, ${#gene_lists[@]} gene list(s)"

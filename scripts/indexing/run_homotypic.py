@@ -164,7 +164,7 @@ def main() -> int:
         env=index_env,
     )
 
-    # ---- 4. Sanity: one hit file per motif ----
+    # ---- 4. One hit file per motif that has hits ----
     fimohits_files = [p for p in fimohits_dir.iterdir() if p.suffix == ".bin"]
     empty = [p for p in fimohits_files if p.stat().st_size == 0]
     if empty:
@@ -172,13 +172,11 @@ def main() -> int:
             f"        WARNING: {len(empty)} empty fimohit file(s)",
             file=sys.stderr,
         )
-    if len(fimohits_files) != nummotifs:
-        print(
-            f"error: expected {nummotifs} fimohit files, found "
-            f"{len(fimohits_files)}",
-            file=sys.stderr,
-        )
+    if not fimohits_files:
+        print(f"error: no motif has a hit at p <= {args.fimothresh}", file=sys.stderr)
         return 1
+    if len(fimohits_files) < nummotifs:
+        print(f"        {nummotifs - len(fimohits_files)} motif(s) without a hit at p <= {args.fimothresh} are left out")
 
     # ---- 5. Contract validation ----
     step("5. Validating homotypic contract")

@@ -104,7 +104,7 @@ $homotypic_output/
 
 These hold across the contract and are checked by the Python validator:
 
-1. `set(motifs in binomial_thresholds.txt)` == `set(motifs in IC.txt)` == `set(basenames of fimohits/*.txt)`.
+1. `set(motifs in binomial_thresholds.txt)` == `set(basenames of fimohits/*)`, and both are in `IC.txt`. A motif without any hit has only its `IC.txt` row.
 2. `set(genes in promoter_lengths.txt)` ⊆ `set(genes in universe.txt)`.
 3. Every gene mentioned in any `fimohits/<motif>.txt` (column 2) is in `universe.txt`.
 4. No empty files; no duplicate motif names; no duplicate gene names within a single file.
@@ -235,7 +235,7 @@ $homotypic_output/
 
 下面这些跨文件成立，由 Python validator 检查：
 
-1. `set(binomial_thresholds.txt 的 motifs)` == `set(IC.txt 的 motifs)` == `set(fimohits/*.txt 的 basename)`。
+1. `set(binomial_thresholds.txt 的 motifs)` == `set(fimohits/* 的文件名)`，且都在 `IC.txt` 里。没有任何命中的 motif 只在 `IC.txt` 里有一行。
 2. `set(promoter_lengths.txt 的 genes)` ⊆ `set(universe.txt 的 genes)`。
 3. `fimohits/<motif>.txt` 第 2 列里出现的每个 gene 都在 `universe.txt` 里。
 4. 文件不能空；motif 名不能重；同一个文件内 gene 名不能重。

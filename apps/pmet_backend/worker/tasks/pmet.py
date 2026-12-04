@@ -51,7 +51,11 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     "Index fimohits/ directory missing",
     # FASTA / GFF3 mismatch — uploaded files are incompatible.
     "chromosome name mismatch",
+    "same assembly",
+    "is compressed",
     "no promoter found",
+    "no motif has a hit",
+    "error: motif name",
     "start and end must be numbers",
     "-p must exceed -G",
     # Pairing engine: gene-id namespace mismatch or empty input.

@@ -96,6 +96,31 @@ class GeneFilterTests(unittest.TestCase):
             self.assertEqual(done.returncode, expected, name)
 
 
+class MotifTests(unittest.TestCase):
+    MOTIF = "MOTIF {}\nletter-probability matrix: alength= 4 w= 1\n1 0 0 0\n"
+
+    def test_names_that_would_share_or_break_a_hit_file_are_rejected(self):
+        for names, message in ((["AbC", "aBc"], "twice"), (["NKX2/5"], "'/'")):
+            tmp = Path(tempfile.mkdtemp())
+            (tmp / "m.meme").write_text("".join(self.MOTIF.format(n) for n in names))
+            done = subprocess.run([sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"),
+                                   str(tmp / "IC.txt")], cwd=REPO, capture_output=True, text=True)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn(message, done.stderr.splitlines()[-1])
+
+    def test_index_may_lack_motifs_without_a_hit(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "fimohits").mkdir()
+        (tmp / "fimohits" / "A.txt").write_text("A\tg\t1\t2\t+\t1\t0.1\n")
+        for name, text in (("IC.txt", "A 1 1\nB 1 1\n"), ("binomial_thresholds.txt", "A\t0.1\n"),
+                           ("universe.txt", "g\n"), ("promoter_lengths.txt", "g\t100\n")):
+            (tmp / name).write_text(text)
+        check = [sys.executable, "scripts/indexing/check_homotypic_contract.py", str(tmp)]
+        self.assertEqual(subprocess.run(check, cwd=REPO, capture_output=True).returncode, 0)
+        (tmp / "IC.txt").write_text("B 1 1\n")
+        self.assertNotEqual(subprocess.run(check, cwd=REPO, capture_output=True).returncode, 0)
+
+
 class OutputSafetyTests(unittest.TestCase):
     def fresh(self, path):
         return subprocess.run(["bash", "-c", 'source scripts/workflows/common.sh; fresh_dir "$1"', "_", str(path)],
