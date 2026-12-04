@@ -7,7 +7,8 @@ gene is scored once, however many fragments it has.
 
 Isoforms: "longest" keeps the isoform with the greatest total element length,
 "merged" the union of all isoforms. A "longest" mRNA runs from the first to the
-last CDS base, introns included; --keep-utr gives the whole transcript.
+last CDS base, introns included; --keep-utr gives the whole transcript. A
+transcript without UTR rows gets its UTRs from its exons and CDS.
 
 Writes promoter.fa, promoter_lengths.txt and universe.txt to --out-dir.
 """
@@ -21,7 +22,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Callable, Iterable, Iterator
 
-MIN_LENGTH = 30  # fragments with fewer known bases are dropped
+MIN_LENGTH = 30  # genes with fewer known bases are dropped
 COMPLEMENT = str.maketrans("ACGTacgt", "TGCAtgca")
 
 Interval = tuple[str, int, int, str]  # chromosome, 0-based start, end, strand
@@ -87,11 +88,26 @@ def union(intervals: list[Interval]) -> list[Interval]:
     return merged
 
 
+def add_utrs(found: dict, element: str) -> None:
+    """Give coding transcripts that lack `element` rows the exon parts outside the CDS."""
+    for transcript, cds in found["CDS"].items():
+        if transcript in found[element]:
+            continue
+        first, last = min(i[1] for i in cds), max(i[2] for i in cds)
+        upstream = (element == "five_prime_UTR") == (next(iter(cds))[3] != "-")
+        parts = {(c, s, min(e, first), strand) if upstream else (c, max(s, last), e, strand)
+                 for c, s, e, strand in found["exon"].get(transcript, ())}
+        parts = {part for part in parts if part[1] < part[2]}
+        if parts:
+            found[element][transcript] = parts
+
+
 def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, strategy: str,
                    coding_only: bool) -> dict[str, list[Interval]]:
     isoforms: dict[str, list[str]] = defaultdict(list)
     for transcript in found[element]:
-        isoforms[gene_of(transcript)].append(transcript)
+        if not coding_only or transcript in found["CDS"]:
+            isoforms[gene_of(transcript)].append(transcript)
 
     chosen: dict[str, list[Interval]] = {}
     for gene, transcripts in isoforms.items():
@@ -101,8 +117,8 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
         best = min(transcripts, key=lambda t: (-total(found[element][t]), t))
         chosen[gene] = sorted(found[element][best])
         if coding_only:
-            cds = sorted(found["CDS"].get(best, ()))
-            chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])] if cds else []
+            cds = sorted(found["CDS"][best])
+            chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])]
     return chosen
 
 
@@ -121,6 +137,10 @@ def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
         yield name, sequence
 
 
+def known(piece: str) -> int:
+    return len(piece) - piece.upper().count("N")
+
+
 def sequences(genome: Path, chosen: dict[str, list[Interval]], declared: dict[str, int]) -> dict[str, str]:
     """The joined sequence of each gene that has one, by gene name."""
     wanted = defaultdict(list)
@@ -135,11 +155,11 @@ def sequences(genome: Path, chosen: dict[str, list[Interval]], declared: dict[st
                      "use a FASTA and a GFF3 of the same assembly")
         for gene, position, start, end, strand in wanted.pop(chrom, ()):  # a repeated record is ignored
             piece = bases[start:end].decode("ascii")
-            if end <= len(bases) and len(piece) - piece.upper().count("N") >= MIN_LENGTH:
+            if end <= len(bases) and known(piece):
                 pieces[gene][position] = piece.translate(COMPLEMENT)[::-1] if strand == "-" else piece
 
     return {gene: "N".join(pieces[gene][p] for p in sorted(pieces[gene], reverse=chosen[gene][0][3] == "-"))
-            for gene in sorted(pieces)}
+            for gene in sorted(pieces) if sum(map(known, pieces[gene].values())) >= MIN_LENGTH}
 
 
 def main() -> int:
@@ -155,10 +175,13 @@ def main() -> int:
     args = parser.parse_args()
 
     coding_only = args.element == "mRNA" and args.strategy == "longest" and not args.keep_utr
-    kinds = {args.element, "CDS"} if coding_only else {args.element}
+    utr = args.element.endswith("UTR")
+    kinds = {args.element} | ({"CDS"} if coding_only or utr else set()) | ({"exon"} if utr else set())
     features, declared, gene_of = read_gff3(args.gff3, kinds, args.id_key)
+    if utr:
+        add_utrs(features, args.element)
     if not features[args.element]:
-        sys.exit(f"error: no {args.element} rows in {args.gff3}")
+        sys.exit(f"error: no {args.element} in {args.gff3}")
     chosen = gene_intervals(features, gene_of, args.element, args.strategy, coding_only)
     found = sequences(args.genome, chosen, declared)
     if not found:

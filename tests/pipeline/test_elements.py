@@ -84,10 +84,30 @@ class ElementTests(unittest.TestCase):
         self.assertEqual(self.build(rows, "--element", "exon", "--strategy", "merged"),
                          {"A": dna(1001, 1500) + "N" + dna(1701, 2000)})
 
-    def test_fragments_under_30_bp_are_dropped(self):
-        rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1029), (1301, 1400)])
+    def test_short_exons_stay_and_genes_under_30_bp_go(self):
+        rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1012), (1301, 1400)])
         rows += transcript("B", "B.1", "+", (3001, 3020), exon=[(3001, 3020)])
-        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1301, 1400)})
+        self.assertEqual(self.build(rows, "--element", "exon"), {"A": dna(1001, 1012) + "N" + dna(1301, 1400)})
+
+    def test_mrna_takes_the_longest_coding_isoform(self):
+        rows = transcript("A", "A.1", "+", (1001, 2800))
+        rows += transcript("A", "A.2", "+", (1001, 2000), CDS=[(1401, 1600)])
+        self.assertEqual(self.build(rows, "--element", "mRNA"), {"A": dna(1401, 1600)})
+
+    def test_utrs_missing_from_the_annotation_come_from_exons_and_cds(self):
+        for strand, first, last in (("+", "five_prime_UTR", "three_prime_UTR"),
+                                    ("-", "three_prime_UTR", "five_prime_UTR")):
+            rows = transcript("A", "A.1", strand, (1001, 2000), exon=[(1001, 1100), (1301, 1500), (1701, 2000)],
+                              CDS=[(1351, 1500), (1701, 1800)])
+            rows += transcript("B", "B.1", strand, (4001, 4400), exon=[(4001, 4400)])       # non-coding
+            # One annotated UTR elsewhere must not switch the others off.
+            rows += transcript("C", "C.1", strand, (6001, 6400), CDS=[(6101, 6300)],
+                               **{first: [(6001, 6100)], last: [(6301, 6400)]})
+            low = [dna(1001, 1100), dna(1301, 1350)]
+            pieces = low if strand == "+" else [revcomp(p) for p in reversed(low)]
+            whole = dna if strand == "+" else lambda *ends: revcomp(dna(*ends))
+            self.assertEqual(self.build(rows, "--element", first), {"A": "N".join(pieces), "C": whole(6001, 6100)})
+            self.assertEqual(self.build(rows, "--element", last), {"A": whole(1801, 2000), "C": whole(6301, 6400)})
 
     def test_feature_shared_by_two_transcripts(self):
         rows = transcript("A", "A.1", "+", (1001, 1400)) + transcript("B", "B.1", "+", (1001, 1400))
