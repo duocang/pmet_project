@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { processPmetResult, type SelectionRow } from '../lib/pmetSelection';
 
-const dir = join(__dirname, '../../../tests/unit/fixtures/heatmap');
+const dir = join(__dirname, '../../../tests/fixtures/heatmap');
 
 function rows(name: string): SelectionRow[] {
   return readFileSync(join(dir, `${name}.txt`), 'utf8').trim().split('\n').slice(1).map((line) => {

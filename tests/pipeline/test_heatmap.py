@@ -17,7 +17,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[2]
 PLOTTING = REPO / "scripts" / "plotting"
-FIXTURES = Path(__file__).parent / "fixtures" / "heatmap"
+FIXTURES = Path(__file__).resolve().parents[1] / "fixtures" / "heatmap"
 sys.path.insert(0, str(PLOTTING))
 
 import heatmaps  # noqa: E402

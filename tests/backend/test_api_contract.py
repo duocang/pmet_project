@@ -32,7 +32,7 @@ from pmet_backend.api.routes import admin as admin_mod  # noqa: E402
 from pmet_backend.api.routes import admin_stats  # noqa: E402
 from pmet_backend.config import config  # noqa: E402
 
-BASELINE = Path(__file__).parent / "fixtures" / "api_contract_baseline.json"
+BASELINE = Path(__file__).resolve().parents[1] / "fixtures" / "api_contract_baseline.json"
 TOKEN = "test-admin-token-fixture-do-not-use-in-prod"
 
 DONE = "pmet_aaaaaaaaaaaa"

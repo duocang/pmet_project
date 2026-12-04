@@ -61,9 +61,7 @@ apps/pmet_frontend/test-results/
 apps/pmet_frontend/playwright-report/
 
 # baseline-check transient capture (committed baseline lives in
-# tests/baseline/fingerprints.txt; this file is the "actual" side of
 # the comparison and is rewritten on every check)
-tests/baseline/fingerprints.actual.txt
 .env
 .env.*
 
@@ -97,7 +95,6 @@ data/precomputed_indexes/
 
 # Branch comparison output (regeneratable)
 branch-compare/
-# tests/audit/runs/ moved to results/tests/audit/runs/; results/ is
 # already covered above.
 
 # Per-session scratch / matrix-run artefacts (regeneratable, often GBs)

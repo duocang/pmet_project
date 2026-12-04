@@ -1,6 +1,6 @@
 name: tests
 
-# Run the fast tracks (core + unit + integration) on every push to main
+# Run the fast tracks (core + unit) on every push to main
 # and on every PR. The heavy tracks (audit, baseline, E2E) stay opt-in;
 # they need real data (audit) or a running stack (E2E) and would balloon
 # the workflow runtime past what GitHub Actions free minutes can absorb.
@@ -59,32 +59,8 @@ jobs:
         run: npm ci --silent
       - name: Run test-unit
         run: make test-unit
-      - name: Run backend smoke (test_api.py)
-        run: make test-backend-smoke
       - name: API contract is up to date
         run: make api-types-check
-
-  # -------------------------------------------------------------------
-  # Pipeline-level integration smoke (bedtools strand / chrom preflight
-  # / GFF3 fragment handling). Does NOT need the full motif corpus —
-  # the smoke is gated on tiny in-repo fixtures.
-  # -------------------------------------------------------------------
-  test-integration:
-    name: integration smoke
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-      - name: Install workflow deps
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq bedtools samtools
-          python -m pip install --quiet numpy pandas
-      - name: Run test-integration
-        run: make test-integration
 
   # -------------------------------------------------------------------
   # Frontend lint, type check and production build.

@@ -1,6 +1,6 @@
 # PMET monorepo top-level Makefile
 
-.PHONY: api-types api-types-check help build build-core clean-core-binaries build-indexing build-pairing baseline clean \
+.PHONY: test-e2e test-e2e-full test-browser api-types api-types-check help build build-core clean-core-binaries build-indexing build-pairing clean \
         clean-results clean-results-app clean-results-cli clean-results-tests \
         fetch-data build-app up down logs ps rebuild \
         test test-core test-pairing test-indexing test-unit test-integration test-audit
@@ -18,23 +18,15 @@ help:
 	@echo "    clean              - remove ./build/ (compiled core binaries)"
 	@echo "    clean-results-app  - wipe results/app/ (web-app task outputs)"
 	@echo "    clean-results-cli  - wipe results/cli/ (CLI / pipeline outputs)"
-	@echo "    clean-results-tests - wipe results/tests/ (smoke / baseline / heatmap logs)"
 	@echo "    clean-results      - all three of the above"
 	@echo ""
-	@echo "  Tests — every track has a make target; 'make test' chains the fast ones"
-	@echo "    test             - test-core + test-unit + test-integration  (~10 s, gate before commit)"
-	@echo "    test-all         - test + backend api smoke + baseline (~30 s, opt-in but hermetic)"
-	@echo "    test-core        - C/C++ math kernels (test-pairing + test-indexing, ~5 s)"
-	@echo "    test-pairing     - just the pairing kernel tests"
-	@echo "    test-indexing    - just the indexing kernel tests"
-	@echo "    test-unit        - repo-wide unit tests (Python / bash / TS, ~5 s)"
-	@echo "    test-integration - integration smoke (~3-10 s; tests/integration/scripts/* need real data)"
-	@echo "    test-backend-smoke - backend FastAPI 5-stage smoke (~2 s; needs /tmp/pmet_test_venv or fastapi on \$$PATH)"
-	@echo "    test-audit       - workflow audit; renders docs/workflows/*.md (minutes)"
-	@echo "    test-e2e         - Playwright admin walkthrough (needs dev server + PMET_E2E_ADMIN_TOKEN)"
-	@echo "    baseline         - alias for baseline-check (non-destructive)"
-	@echo "    baseline-check   - diff current output hashes against committed fingerprints; exits non-0 on regression"
-	@echo "    baseline-update  - rewrite tests/baseline/fingerprints.txt (only after an intentional behavioural change)"
+	@echo "Tests (see tests/README.md)"
+	@echo "  test             - test-core + test-unit + test-e2e"
+	@echo "  test-core        - C/C++ math kernels"
+	@echo "  test-unit        - backend, pipeline, deploy, frontend TypeScript"
+	@echo "  test-e2e         - demo workflows against recorded checksums"
+	@echo "  test-e2e-full    - adds TAIR10 promoter and element runs"
+	@echo "  test-browser     - Playwright against a running stack"
 	@echo ""
 	@echo "  Web app stack — docker-compose, exposes nginx on http://localhost:5960"
 	@echo "    build-app    - build the docker images only (api + worker + frontend)"
@@ -111,70 +103,22 @@ api-types-check: api-types
 	@git diff --exit-code -- apps/pmet_frontend/lib/api/openapi.json apps/pmet_frontend/lib/api/schema.d.ts \
 		|| { echo "API contract is stale: run 'make api-types' and commit the result"; exit 1; }
 
-# Repo-wide unit tests — Python / bash / TS, < 5 s, no docker.
-# Auto-skips TS rows when their toolchains aren't installed.
+# Fast tests: backend, pipeline, deploy and frontend TypeScript.
 test-unit:
-	@bash tests/unit/run.sh
+	@bash tests/run.sh
 
-# Integration smoke — bedtools / samtools invariants on tiny fixtures,
-# plus a TAIR10 strand check that auto-skips when the reference isn't
-# present. The other scripts under tests/integration/ are heavier (need
-# the full pipeline) and stay opt-in — see tests/integration/README.md.
-test-integration:
-	@bash tests/integration/smoke/run.sh
-
-# Workflow audit — runs each workflow against canonical inputs and
-# renders the per-workflow docs at docs/workflows/*.md. Minutes
-# (pair_only ~15 s, intervals ~16 s, promoter ~2 min, elements ~5 min),
-# so kept out of the default `make test` aggregator.
-test-audit:
-	@python3 tests/audit/generate.py
-
-# Default aggregator: all the fast tracks. Audit + baseline write
-# files to disk, so they remain explicit opt-ins.
-test: test-core test-unit test-integration
-
-# Backend API smoke — 5 stages (imports / TaskCreate / StorageService /
-# PMETExecutor / app load). Reads from the canonical /tmp/pmet_test_venv
-# if it exists, falls back to system python3 (which may be missing
-# fastapi, in which case the script prints a clear ImportError).
-test-backend-smoke:
-	@if [ -x /tmp/pmet_test_venv/bin/python ]; then \
-		/tmp/pmet_test_venv/bin/python tests/unit/test_api_smoke.py; \
-	else \
-		python3 tests/unit/test_api_smoke.py; \
-	fi
-
-# Full local test bundle — everything that runs without an external
-# service or live dev server. Adds backend api smoke + baseline on
-# top of `make test`. Baseline rewrites tests/baseline/fingerprints.txt
-# so a non-empty `git diff` after this target is meaningful evidence
-# of a behavioural change.
-#
-# Not included (need extra infrastructure):
-#   - make test-audit       — minutes; rewrites docs/workflows/*.md
-#   - make test-e2e         — needs dev server + admin token
-#   - tests/integration/scripts/* — need TAIR10 / real-data fixtures
-test-all: test test-backend-smoke baseline-check
-
-# Frontend E2E (Playwright). Needs the dev server (npm run dev) on
-# :3000 against a live backend on :5960, and PMET_E2E_ADMIN_TOKEN
-# pointing at a valid admin token. Skipped specs are fine — they
-# self-skip when the env var is absent.
+# Real workflows against recorded checksums (tests/e2e/expected.json).
 test-e2e:
+	@python3 tests/e2e/run.py
+
+test-e2e-full:
+	@python3 tests/e2e/run.py --full
+
+test: test-core test-unit test-e2e
+
+# Playwright against a running stack; specs skip without PMET_E2E_ADMIN_TOKEN.
+test-browser:
 	@cd apps/pmet_frontend && npm run test:e2e
-
-baseline-check:
-	@bash tests/baseline/check.sh
-
-baseline-update:
-	@bash tests/baseline/capture.sh > tests/baseline/fingerprints.txt
-	@echo "[baseline] updated tests/baseline/fingerprints.txt"
-
-# Back-compat alias — old muscle memory + docs may say `make baseline`.
-# Default is the non-destructive comparison; if you actually want to
-# overwrite the tracked file, call baseline-update explicitly.
-baseline: baseline-check
 
 fetch-data:
 	@bash scripts/fetch_data.sh
