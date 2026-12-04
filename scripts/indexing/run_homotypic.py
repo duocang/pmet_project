@@ -8,7 +8,7 @@ script then only orchestrates configuration and the heterotypic +
 heatmap stages.
 
 Inputs:
-    --genome PATH           genome FASTA (will be linearised + indexed)
+    --genome PATH           genome FASTA
     --anno PATH             GFF3 annotation
     --meme PATH             MEME motif file
     --output-dir PATH       homotypic output directory
@@ -30,8 +30,7 @@ Output (canonical homotypic_dir contract — see docs/methods/homotypic-contract
     universe.txt
     fimohits/<motif>.bin
 
-Needs samtools, bedtools, sortBed, fasta-get-markov and
-build/pmet_index.
+Needs fasta-get-markov and build/pmet_index.
 """
 
 from __future__ import annotations
@@ -41,8 +40,6 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-
-from sort_gff3 import sort_gff3
 
 
 PY_DIR = Path(__file__).resolve().parent
@@ -56,21 +53,6 @@ def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
 
 def step(label: str) -> None:
     print(f"   [{label}]", flush=True)
-
-
-def linearise_fasta(src: Path, dst: Path) -> None:
-    """Strip line wrapping from a FASTA so bedtools getfasta is happy."""
-    with src.open() as src_fh, dst.open("w") as dst_fh:
-        first = True
-        for line in src_fh:
-            if line.startswith(">"):
-                if not first:
-                    dst_fh.write("\n")
-                dst_fh.write(line.rstrip("\n") + "\n")
-                first = False
-            else:
-                dst_fh.write(line.rstrip("\n"))
-        dst_fh.write("\n")
 
 
 def main() -> int:
@@ -95,12 +77,8 @@ def main() -> int:
         "--gene-features",
         choices=("all", "strict"),
         default="all",
-        help=(
-            "Which GFF3 column-3 feature types count as a gene. "
-            "'all' (default) → regex 'gene$' — gene, ncRNA_gene, "
-            "pseudogene, transposable_element_gene, etc. "
-            "'strict' → regex '^gene$' — only canonical 'gene' rows."
-        ),
+        help="Genes given a promoter: every row type ending in 'gene', or only 'gene'. "
+             "Every gene row limits its neighbours either way.",
     )
     parser.add_argument("--threads", type=int, default=4)
     parser.add_argument("--poisson", action="store_true")
@@ -116,11 +94,6 @@ def main() -> int:
     out = args.output_dir
     out.mkdir(parents=True, exist_ok=True)
 
-    sorted_gff3 = out / "sorted.gff3"
-    gene_bed = out / "genelines.bed"
-    chrom_sizes = out / "bedgenome.genome"
-    stripped_fa = out / "genome_stripped.fa"
-    promoters_bed = out / "promoters.bed"
     promoters_fa = out / "promoters.fa"
     promoters_bg = out / "promoters.bg"
     universe_txt = out / "universe.txt"
@@ -128,65 +101,26 @@ def main() -> int:
     ic_txt = out / "IC.txt"
     fimohits_dir = out / "fimohits"
 
-    # ---- 1. Sort GFF3 ----
-    step("1. Sorting GFF3")
-    with sorted_gff3.open("wb") as fh:
-        sort_gff3(args.anno, fh)
-
-    # ---- 2. Build gene BED ----
-    step(f"2. Building gene BED (gene_features={args.gene_features})")
-    feature_regex = "^gene$" if args.gene_features == "strict" else "gene$"
+    # ---- 1. Promoters ----
+    step(f"1. Extracting promoters (length={args.length}, gap={args.gap})")
     run([
-        "python3", str(PY_DIR / "build_gene_bed.py"),
-        "--gff3", str(sorted_gff3),
-        "--out", str(gene_bed),
-        "--id-key", args.gff3_id_key,
-        "--feature-regex", feature_regex,
-    ])
-
-    # ---- 3. Chromosome sizes ----
-    step("3. Chromosome lengths")
-    run([
-        "python3", str(PY_DIR / "calculate_chrom_lengths.py"),
-        "--gff3", str(args.anno),
-        "--genome", str(args.genome),
-        "--out", str(chrom_sizes),
-    ])
-
-    # ---- 4. Linearise FASTA + faidx ----
-    step("4. Linearising FASTA")
-    linearise_fasta(args.genome, stripped_fa)
-    run(["samtools", "faidx", str(stripped_fa)])
-
-    # ---- 5. Build promoters ----
-    step("5. Building promoters (length=%d, gap=%d)" % (args.length, args.gap))
-    cmd = [
         "python3", str(PY_DIR / "build_promoters.py"),
-        "--gene-bed", str(gene_bed),
-        "--genome-sizes", str(chrom_sizes),
-        "--genome-fasta", str(stripped_fa),
-        "--sorted-gff3", str(sorted_gff3),
-        "--length", str(args.length),
-        "--gap", str(args.gap),
-        "--overlap", args.overlap,
-        "--utr", args.utr,
-        "--out-bed", str(promoters_bed),
-        "--out-fasta", str(promoters_fa),
-        "--out-bg", str(promoters_bg),
-        "--out-lengths", str(lengths_txt),
-        "--out-universe", str(universe_txt),
-        "--out-removed-dir", str(out),
-    ]
-    run(cmd)
+        "--genome", str(args.genome), "--gff3", str(args.anno), "--out-dir", str(out),
+        "--length", str(args.length), "--gap", str(args.gap),
+        "--overlap", args.overlap, "--utr", args.utr,
+        "--id-key", args.gff3_id_key, "--gene-features", args.gene_features,
+    ])
+    with promoters_bg.open("w") as fh:
+        run(["fasta-get-markov", str(promoters_fa)], stdout=fh)
 
-    # ---- 6. IC ----
-    step("6. Computing IC (per-motif)")
+    # ---- 2. IC ----
+    step("2. Computing IC (per-motif)")
     run([
         "python3", str(PY_DIR / "calculate_ic_from_meme.py"),
         str(args.meme), str(ic_txt),
     ])
 
-    # ---- 7. Motif scan and homotypic index via pmet_index ----
+    # ---- 3. Motif scan and homotypic index via pmet_index ----
     # Upper-case MOTIF header lines so motif ids are consistent with the IC
     # helper (which also upper-cases the MOTIF header before extracting the id)
     # — pmet_pairing joins fimohits ↔ IC ↔ binomial_thresholds by motif id.
@@ -202,7 +136,7 @@ def main() -> int:
     if nummotifs <= 0:
         print("error: MEME file has no motifs", file=sys.stderr)
         return 1
-    step(f"7. Scanning and indexing ({nummotifs} motifs, "
+    step(f"3. Scanning and indexing ({nummotifs} motifs, "
          f"{args.threads} threads)")
     fimohits_dir.mkdir(parents=True, exist_ok=True)
 
@@ -230,7 +164,7 @@ def main() -> int:
         env=index_env,
     )
 
-    # ---- 8. Sanity: one hit file per motif ----
+    # ---- 4. Sanity: one hit file per motif ----
     fimohits_files = [p for p in fimohits_dir.iterdir() if p.suffix == ".bin"]
     empty = [p for p in fimohits_files if p.stat().st_size == 0]
     if empty:
@@ -246,20 +180,17 @@ def main() -> int:
         )
         return 1
 
-    # ---- 9. Contract validation ----
-    step("9. Validating homotypic contract")
+    # ---- 5. Contract validation ----
+    step("5. Validating homotypic contract")
     run([
         "python3", str(PY_DIR / "check_homotypic_contract.py"),
         str(out),
     ])
 
-    # ---- 10. Cleanup intermediates ----
+    # ---- 6. Cleanup intermediates ----
     if not args.keep_intermediate:
         for relpath in (
-            "bedgenome.genome", "genelines.bed", "genome_stripped.fa",
-            "genome_stripped.fa.fai", "meme_upper.meme", "promoters.bed",
-            "promoters.bg", "promoters.fa", "sorted.gff3",
-            "promoters_removed_lt10.bed", "promoters_removed_lt20.bed",
+            "meme_upper.meme", "promoters.bed", "promoters.bg", "promoters.fa",
         ):
             target = out / relpath
             target.unlink(missing_ok=True)

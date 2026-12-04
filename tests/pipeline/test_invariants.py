@@ -45,11 +45,6 @@ class SplitPromoterTests(unittest.TestCase):
 
 
 class StrandTests(unittest.TestCase):
-    def test_promoter_extraction_is_strand_aware(self):
-        source = (REPO / "scripts/indexing/build_promoters.py").read_text()
-        call = source[source.index('"getfasta"'):][:400]
-        self.assertIn('"-s"', call)
-
     @unittest.skipUnless(shutil.which("bedtools"), "bedtools not installed")
     def test_bedtools_reverse_complements_minus_strand(self):
         tmp = Path(tempfile.mkdtemp())

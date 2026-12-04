@@ -15,11 +15,11 @@ Inputs
   -g <file>   gene list                 [data/genes/genes_cell_type_treatment.txt]
 Promoters
   -i <key>    GFF3 gene id attribute    [gene_id=]
-  -F <set>    gene rows: all | strict   [all]
-  -p <bp>     promoter length           [1000]
+  -F <set>    genes to index: all | strict (type "gene" only)  [all]
+  -p <bp>     window upstream of the TSS, gap included  [1000]
   -G <bp>     gap between promoter and TSS; above 0 turns the UTR off  [0]
-  -v <mode>   NoOverlap | AllowOverlap  [NoOverlap]
-  -u <yn>     include the 5' UTR        [Yes]
+  -v <mode>   NoOverlap: stop at the next gene | AllowOverlap  [NoOverlap]
+  -u <yn>     include the 5' UTR, up to its first intron  [Yes]
 Motif scan and pairing
   -k <int>    max hits per promoter     [5]
   -n <int>    promoters kept per motif  [5000]
@@ -63,6 +63,8 @@ shift $((OPTIND - 1))
 
 case $overlap in NoOverlap|AllowOverlap) ;; *) die "-v must be NoOverlap or AllowOverlap" ;; esac
 case $features in all|strict) ;; *) die "-F must be all or strict" ;; esac
+[[ $length =~ ^[1-9][0-9]*$ && $gap =~ ^(0|[1-9][0-9]*)$ ]] || die "-p and -G must be whole numbers"
+(( length - gap >= 20 )) || die "-p must exceed -G by at least 20"
 utr=$(yes_no "$utr")
 if (( gap > 0 )); then utr=No; fi
 
@@ -73,7 +75,7 @@ need_file "$genome" genome
 need_file "$anno" annotation
 need_file "$meme" "motif library"
 [[ -n $index_only ]] || need_file "$genes" "gene list"
-need_cmd samtools bedtools sortBed fasta-get-markov python3
+need_cmd fasta-get-markov python3
 need_bin pmet_index
 [[ -n $index_only ]] || need_bin pmet_pairing
 check_chromosomes "$genome" "$anno"
