@@ -9,7 +9,7 @@ PYTHON  := $(shell [ -x /tmp/pmet_test_venv/bin/python ] && echo /tmp/pmet_test_
         test test-core test-unit test-e2e test-e2e-full test-browser \
         api-types api-types-check \
         up down ps logs rebuild rebuild-frontend rebuild-backend restart-worker restart-nginx \
-        admin-token destroy _idle
+        deploy admin-token destroy _idle
 
 help:
 	@echo "Command line"
@@ -25,6 +25,7 @@ help:
 	@echo "  rebuild-backend    after editing core/, the Dockerfile or requirements.lock"
 	@echo "  restart-worker     after editing worker or service code"
 	@echo "  restart-nginx      after editing deploy/nginx/nginx.conf"
+	@echo "  deploy             on a server: pull the prebuilt images and restart"
 	@echo "  admin-token        create deploy/configure/admin_token.txt if missing"
 	@echo "  destroy            stop the stack, delete its volumes and results/app"
 	@echo "Tests (tests/README.md)"
@@ -126,6 +127,10 @@ restart-worker: _idle
 
 restart-nginx:
 	$(COMPOSE) restart nginx
+
+# Production: prebuilt images (deploy/compose.prod.yml), nothing is compiled.
+deploy:
+	@bash deploy/deploy.sh
 
 admin-token:
 	@f=deploy/configure/admin_token.txt; \

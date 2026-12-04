@@ -1,0 +1,99 @@
+# Production stack: published images only. Server state lives in
+# ../data, ./configure and ../results/app.
+x-backend: &backend
+  image: ghcr.io/duocang/pmet-backend:${PMET_TAG:-latest}
+  restart: unless-stopped
+  environment: &backend-env
+    REDIS_URL: redis://redis:6379/0
+    PMET_WORKERS: '2'
+    PMET_RESULT_DIR_REL: results
+    PMET_CONFIGURE_DIR: /app/deploy/configure
+    PMET_VERSION: ${PMET_TAG:-}  # recorded in run.json
+  volumes:
+    - ../data:/app/data:ro
+    - ./configure:/app/deploy/configure
+    - ../results/app:/app/results
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  api:
+    <<: *backend
+    command: uvicorn pmet_backend.api.main:app --host 0.0.0.0 --port 8000
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', 'http://localhost:8000/health']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *backend
+    command: celery -A pmet_backend.worker.celery_app worker --loglevel=info --concurrency=2
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      # Ping this node only, so another replica cannot answer for it.
+      test: ['CMD-SHELL', 'celery -A pmet_backend.worker.celery_app inspect ping -d celery@$$HOSTNAME']
+      interval: 30s
+      timeout: 20s
+      retries: 5
+      start_period: 30s
+
+  liveness-watchdog:
+    <<: *backend
+    environment:
+      <<: *backend-env
+      PMET_LIVENESS_TIMEOUT_SEC: '900'
+      PMET_WATCHDOG_POLL_SEC: '60'
+    command: python -m pmet_backend.worker.watchdog
+    pid: 'service:worker'
+    depends_on:
+      redis:
+        condition: service_healthy
+      worker:
+        condition: service_started
+
+  frontend:
+    image: ghcr.io/duocang/pmet-frontend:${PMET_TAG:-latest}
+    restart: unless-stopped
+    depends_on:
+      - api
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1:3000/']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nginx:
+    image: ghcr.io/duocang/pmet-nginx:${PMET_TAG:-latest}
+    restart: unless-stopped
+    ports:
+      - '5960:80'
+    volumes:
+      - ../results/app:/var/www/result:ro
+    depends_on:
+      api:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-qO', '/dev/null', 'http://127.0.0.1/health']
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  redis_data:
