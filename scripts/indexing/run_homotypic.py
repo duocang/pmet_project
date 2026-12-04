@@ -207,6 +207,12 @@ def main() -> int:
     fimohits_dir.mkdir(parents=True, exist_ok=True)
 
     poisson_args = ["--poisson"] if args.poisson else []
+    # Pairing must re-score with the same tail model; run_pairing looks for this.
+    poisson_marker = out / "poisson_model"
+    if args.poisson:
+        poisson_marker.write_text("binomial_thresholds.txt holds Poisson tails\n")
+    else:
+        poisson_marker.unlink(missing_ok=True)
     fused_env = {**os.environ, "OMP_NUM_THREADS": str(args.threads)}
     run(
         [

@@ -130,7 +130,10 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     # The engine runs in its own directory, so nothing of the user's is touched.
     local work
     work=$(mktemp -d "$out/.pairing.XXXXXX")
+    local poisson=0
+    [[ ! -f $index/poisson_model ]] || poisson=1
     build/pairing_parallel \
+        -x "$poisson" \
         -d "$index" -g "$out/genes_used_PMET.txt" -i "$4" \
         -p promoter_lengths.txt -b binomial_thresholds.txt -c IC.txt -f fimohits \
         -o "$work" -t "$5" -m "$(resolve_minhash_min "$index/fimohits")" > "$out/pmet.log"
