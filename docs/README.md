@@ -6,12 +6,15 @@
 | [methods/pmet.md](methods/pmet.md) | what PMET computes and why |
 | [methods/promoter-extraction.md](methods/promoter-extraction.md) | how promoters are derived from a GFF3 |
 | [methods/homotypic-contract.md](methods/homotypic-contract.md) | the on-disk format of an index |
+| [methods/indexing-spec.md](methods/indexing-spec.md) | exact behaviour of the indexing engines |
+| [methods/pairing-spec.md](methods/pairing-spec.md) | exact behaviour of the pairing engines |
 | [methods/overlap-ic-strand.md](methods/overlap-ic-strand.md) | how overlapping motif hits are handled on both strands |
 | [api-contract.md](api-contract.md) | the interface between web frontend and backend |
 | [deployment.md](deployment.md) | running the web stack |
 | [email-setup.md](email-setup.md) | result e-mails |
 | [reference/minhash-calibration.md](reference/minhash-calibration.md) | why the MinHash prefilter is off by default |
 | [reference/runtime-reference.md](reference/runtime-reference.md) | expected run times |
+| [reference/engine-report.md](reference/engine-report.md) | engine review, fixes, rewrites and benchmarks |
 | [glossary.md](glossary.md) | terms |
 | [TODO.md](TODO.md) | open work |
 

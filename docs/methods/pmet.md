@@ -31,9 +31,9 @@ Goal: for each motif, build a small artifact recording "which promoters contain 
 2. **Overlap removal.** If two genes' inferred promoter regions overlap (head-to-head or short intergenic), trim each so they're disjoint. The trimmed regions go to `promoter.fa`.
 3. **Motif scan.** Run FIMO across `promoter.fa` for each motif in the MEME library. For one (motif, promoter) pair FIMO returns multiple "hits" with positions and per-hit p-values.
 4. **Per-promoter score (binomial threshold).** For each (motif, promoter):
-   - Take the `maxk` best (lowest-p) hits (default `-k 5`). Compute their geometric-mean p-value `p_geo`.
+   - Order hits by p-value (ties: position, then `+` strand) and keep, greedily, up to `maxk` hits that do not overlap each other. Take these best (lowest-p) hits (default `-k 5`). Compute their geometric-mean p-value `p_geo`.
    - The number of possible motif start positions is `possibleLocations = 2 * (promoter_length - motif_length + 1)` (×2 for both strands).
-   - For each `n` from 0 to `maxk`, compute the binomial-CDF probability `P(X ≥ n)` of seeing at least `n` hits with success rate `p_geo` over `possibleLocations` trials.
+   - For each `n` from 1 to the number kept, compute the binomial tail probability `P(X ≥ n)` of seeing at least `n` hits with success rate `p_geo` over `possibleLocations` trials.
    - Take the **smallest** `P(X ≥ n)` as the promoter's score for this motif. This rewards "few but extreme hits" and "many moderate hits" symmetrically.
 5. **Top-N filter.** For each motif, keep only the `topn` promoters (default `-n 5000`) with the smallest binomial scores. Write the score to `binomial_thresholds.txt` and the per-motif promoter list to `fimohits/<motif>.txt`.
 
@@ -45,9 +45,9 @@ The artifacts written by this stage form the **homotypic contract** — see [`ho
 
 Goal: for each motif pair `(A, B)` and each user-defined gene cluster, score whether `A`'s promoters and `B`'s promoters intersect more inside the cluster than chance predicts.
 
-1. **Universe filter.** Drop any motif whose information content (IC) is below the threshold `-c <X>` (default 4.0). Low-IC motifs hit too many promoters and contaminate the pair statistics.
+1. **IC threshold.** The information content (IC) threshold `-i <X>` (default 4.0) governs overlapping hits in step 3: a partial overlap is a conflict only if both motifs carry more than `X` bits in the shared bases. No motif is dropped for low IC. The exact rules are in [`pairing-spec.md`](pairing-spec.md).
 2. **For each unordered pair `(A, B)`:** intersect the two top-N promoter sets. If the intersection is empty, skip. Optionally a MinHash prefilter (`-m K`, default off) skips pairs whose estimated intersection is below `K`; see [`docs/reference/minhash-calibration.md`](../reference/minhash-calibration.md).
-3. **Co-occurrence check.** For each promoter in the intersection, also check that the FIMO hit positions of `A` and `B` overlap (so they can plausibly co-bind). Recompute the binomial score using the overlapping hits; keep the pair only if the score is below both per-motif thresholds from step (4) of indexing.
+3. **Overlap check.** For each promoter in the intersection, hits of `A` and `B` that overlap too informatively (containment, or a partial overlap above the IC threshold) may be one binding site counted twice and are dropped. A motif that lost hits is re-scored with the rest and must still reach its own threshold from indexing.
 4. **Hypergeometric test against the user cluster.** Build the contingency table:
 
    - **N** = universe size (number of promoters with usable indexing data)
@@ -102,9 +102,9 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 2. **去重叠。** 两个基因推断出的启动子区域若有重叠（head-to-head 或基因间区太短），各自切掉重叠部分让它们互不相交。切完的区域写入 `promoter.fa`。
 3. **motif 扫描。** 在 `promoter.fa` 上用 FIMO 跑每一个 MEME 库里的 motif。一个 (motif, 启动子) 对 FIMO 会返回多个 "hit"，带位置和单 hit 的 p 值。
 4. **per-promoter 打分（binomial 阈值）。** 对每个 (motif, 启动子)：
-   - 取 `maxk` 个最好（p 最小）的 hit（默认 `-k 5`）。算它们的几何平均 p 值 `p_geo`。
+   - 按 p 值排序（并列时按位置，再按 `+` 链优先），贪心保留至多 `maxk` 个互不重叠的 hit。对这些最好（p 最小）的 hit（默认 `-k 5`）。算它们的几何平均 p 值 `p_geo`。
    - 可能的 motif 起始位置数 `possibleLocations = 2 * (promoter_length - motif_length + 1)`（×2 是因为两条链都要扫）。
-   - 对 `n` 从 0 到 `maxk`，算 binomial-CDF 概率 `P(X ≥ n)`，即在 `possibleLocations` 次试验里、成功率 `p_geo`、看到至少 `n` 次命中的概率。
+   - 对 `n` 从 1 到保留个数，算二项尾概率 `P(X ≥ n)`，即在 `possibleLocations` 次试验里、成功率 `p_geo`、看到至少 `n` 次命中的概率。
    - 取**最小**的 `P(X ≥ n)` 作为这个启动子在这个 motif 下的得分。这种打分对"少而极强的 hit"和"多而中等的 hit"都给好分，对称友好。
 5. **Top-N 过滤。** 每个 motif 只留打分最低（最显著）的 `topn` 个启动子（默认 `-n 5000`）。打分写入 `binomial_thresholds.txt`，per-motif 启动子清单写入 `fimohits/<motif>.txt`。
 
@@ -116,9 +116,9 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 
 目标：对每个 motif 对 `(A, B)` 和每个用户给的基因 cluster，判断 `A` 的启动子和 `B` 的启动子在 cluster 内的交集是否显著高于偶然。
 
-1. **Universe 过滤。** 信息量 IC 低于阈值 `-c <X>`（默认 4.0）的 motif 全部丢掉。低 IC motif 命中太多启动子，会把 pair 统计搅成噪声。
+1. **IC 阈值。** 信息量阈值 `-i <X>`（默认 4.0）只作用于第 3 步的重叠 hit：部分重叠时，两个 motif 在共享碱基上的 IC 都超过 `X` 比特才算冲突。不会因为 IC 低而丢掉 motif。精确规则见 [`pairing-spec.md`](pairing-spec.md)。
 2. **对每个无序对 `(A, B)`：** 对两个 top-N 启动子集合取交。空集就跳过。可选的 MinHash 粗筛（`-m K`，默认关）会跳过估计交集低于 `K` 的 pair；详见 [`docs/reference/minhash-calibration.md`](../reference/minhash-calibration.md)。
-3. **共现检查。** 对交集里每个启动子，再确认 `A` 与 `B` 的 FIMO hit 位置有重叠（这样物理上两 TF 才能共结合）。用重叠的 hit 重算 binomial 得分；只有得分同时低于 indexing 第 (4) 步算的两个 motif 各自的阈值，这个 pair 才保留。
+3. **重叠检查。** 对交集里每个启动子，`A` 与 `B` 重叠得信息量过高的 hit（包含关系，或超过 IC 阈值的部分重叠）可能是同一个结合位点被算了两次，予以丢弃。丢了 hit 的 motif 用剩下的重新打分，仍须达到它在 indexing 中的阈值。
 4. **对用户 cluster 做超几何检验。** 列联表：
 
    - **N** = universe 大小（有可用 indexing 数据的启动子总数）
