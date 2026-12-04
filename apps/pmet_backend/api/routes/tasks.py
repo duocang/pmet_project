@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import FileResponse
+from starlette.concurrency import run_in_threadpool
 from datetime import datetime
 from pathlib import Path
 from typing import Optional
@@ -748,10 +749,14 @@ async def cancel_task(task_id: str, payload: CancelPayload, request: Request):
             task_data["cancel_reason"] = reason
         write_task_meta(task_file, task_data)
 
-    # Email the user. Best-effort; SMTP failures shouldn't fail the API.
+    # Email the user off the event loop. Best-effort; SMTP failures shouldn't fail the API.
     try:
-        MailService().send_cancelled_notification(
-            task_data["email"], task_id, reason or None, task_data
+        await run_in_threadpool(
+            MailService().send_cancelled_notification,
+            task_data["email"],
+            task_id,
+            reason or None,
+            task_data,
         )
     except Exception:
         pass

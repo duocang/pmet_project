@@ -300,6 +300,7 @@ class SmtpErrorHandlingTests(unittest.TestCase):
             ok = self.mail._send_email("u@x.test", "subj", "body")
         self.assertFalse(ok)
         self._assert_audit_fail("Connection refused")
+        self.assertEqual(mock_smtp.call_args.kwargs.get("timeout"), self._mail_mod.SMTP_TIMEOUT_SECONDS)
 
     def test_smtp_not_configured_skips(self):
         """When SMTP creds are missing, audit send_skip — not send_fail."""
