@@ -62,7 +62,7 @@ def extract_matrix(block, length):
     # Whitespace split (not tab) — MEME matrices may be space-padded.
     rows = [[float(v) for v in line.split()[:4]] for line in block[start:start + length]]
     if len(rows) != length or any(len(row) != 4 for row in rows):
-        raise ValueError(f"{block[0].strip()}: expected {length} matrix rows of 4 numbers")
+        raise ValueError(f"expected {length} matrix rows of 4 numbers")
     return rows
 
 
@@ -86,9 +86,10 @@ def main():
 
     rows, seen = [], set()
     for name, block in split_motifs(lines):
-        length = motif_length(block)
-        mat = extract_matrix(block, length)
-        ic = calculate_ic(mat)
+        try:
+            ic = calculate_ic(extract_matrix(block, motif_length(block)))
+        except ValueError as problem:
+            raise SystemExit(f"error: motif {name}: {problem}")
         if '/' in name:
             raise SystemExit(f"error: motif name {name} contains '/': rename it")
         if name in seen:

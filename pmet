@@ -2,7 +2,7 @@
 # Entry point for the command line: ./pmet <command> [options]
 set -euo pipefail
 from=$(pwd -P)
-cd "$(dirname "${BASH_SOURCE[0]}")"
+cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 
 usage() {
     cat <<'USAGE'

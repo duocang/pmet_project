@@ -5,7 +5,8 @@
 
 GTF keeps the stop codon out of the CDS; GFF3 has it inside, so it is added.
 UTR rows are left out (the readers derive UTRs from exons and CDS), and missing
-gene and transcript rows are made from the rows below them.
+gene and transcript rows are made from the rows below them. A gene with copies in
+several places gets a row for each, not one row spanning everything between them.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ ATTRIBUTE = re.compile(r'(\w+)\s+(?:"([^"]*)"|([^\s;]+))')
 
 
 def convert(path: Path, out) -> None:
-    spans: dict[tuple[str, str], list] = {}     # (kind, id): [chrom, start, end, strand, attributes]
+    spans: dict[tuple[str, str, str], list] = {}    # (gene, transcript, chrom): [start, end, strand, attributes]
     written: set[tuple[str, str]] = set()
     coding: dict[str, list] = {}                # transcript: [chrom, strand, [(start, end)]]
     out.write("##gff-version 3\n")
@@ -33,12 +34,10 @@ def convert(path: Path, out) -> None:
                 continue
             text = ";".join(f"{key}={value}" for key, value in attrs.items())
             start, end = sorted((int(cols[3]), int(cols[4])))
-            for key, ident in (("gene", gene), ("transcript", transcript)):
-                if not ident:
-                    continue
-                span = spans.setdefault((key, ident), [cols[0], start, end, cols[6], text, gene])
-                if span[0] == cols[0]:
-                    span[1], span[2] = min(span[1], start), max(span[2], end)
+            # A gene row without a transcript must not widen the rows made here.
+            if transcript or kind != "gene":
+                span = spans.setdefault((gene, transcript or "", cols[0]), [start, end, cols[6], text])
+                span[0], span[1] = min(span[0], start), max(span[1], end)
             if kind == "gene":
                 written.add(("gene", gene))
                 print(*cols[:8], f"ID=gene:{gene};{text}", sep="\t", file=out)
@@ -49,10 +48,29 @@ def convert(path: Path, out) -> None:
                 print(*cols[:8], f"Parent=transcript:{transcript}", sep="\t", file=out)
             elif transcript and kind in ("CDS", "stop_codon"):
                 coding.setdefault(transcript, [cols[0], cols[6], []])[2].append((start, end))
-    for (kind, ident), (chrom, start, end, strand, text, gene) in spans.items():
-        if (kind, ident) not in written:
-            extra = text if kind == "gene" else f"Parent=gene:{gene}"
-            print(chrom, "gtf", kind, start, end, ".", strand, ".", f"ID={kind}:{ident};{extra}", sep="\t", file=out)
+
+    def row(kind: str, chrom: str, start: int, end: int, strand: str, attributes: str) -> None:
+        print(chrom, "gtf", kind, start, end, ".", strand, ".", attributes, sep="\t", file=out)
+
+    copies: dict[tuple[str, str, str], list] = {}   # (gene, chrom, strand): its transcripts
+    done = set()
+    for (gene, transcript, chrom), (start, end, strand, text) in spans.items():
+        copies.setdefault((gene, chrom, strand), []).append((start, end, text))
+        if transcript and transcript not in done and ("transcript", transcript) not in written:
+            done.add(transcript)
+            row("transcript", chrom, start, end, strand, f"ID=transcript:{transcript};Parent=gene:{gene}")
+    for (gene, chrom, strand), parts in copies.items():
+        if ("gene", gene) in written:
+            continue
+        merged: list[list] = []
+        for start, end, text in sorted(parts):
+            if merged and start <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], end)
+            else:
+                merged.append([start, end, text])
+        # The readers name the first row of a gene, so start at its 5' end.
+        for start, end, text in merged[::-1] if strand == "-" else merged:
+            row("gene", chrom, start, end, strand, f"ID=gene:{gene};{text}")
     for transcript, (chrom, strand, parts) in coding.items():
         joined: list[list[int]] = []
         for start, end in sorted(parts):

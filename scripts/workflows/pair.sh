@@ -32,6 +32,7 @@ done
 shift $((OPTIND - 1))
 (( $# == 0 )) || die "unexpected argument: $1"
 [[ -n $index && -n $genes && -n $out ]] || { usage >&2; die "-d and -g are required"; }
+check_numbers 1 1 1 "$ic" "$threads"
 [[ -d $index ]] || index=data/precomputed_indexes/$index
 [[ -d $index ]] || die "no such index: ${index#data/precomputed_indexes/}"
 

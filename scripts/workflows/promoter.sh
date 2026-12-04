@@ -65,6 +65,7 @@ case $overlap in NoOverlap|AllowOverlap) ;; *) die "-v must be NoOverlap or Allo
 case $features in all|strict) ;; *) die "-F must be all or strict" ;; esac
 [[ $length =~ ^[1-9][0-9]*$ && $gap =~ ^(0|[1-9][0-9]*)$ ]] || die "-p and -G must be whole numbers"
 (( length - gap >= 20 )) || die "-p must exceed -G by at least 20"
+check_numbers "$maxk" "$topn" "$fimo" "$ic" "$threads"
 utr=$(yes_no "$utr")
 if (( gap > 0 )); then utr=No; fi
 
@@ -88,7 +89,8 @@ gff=$(match_chromosomes "$fasta" "$gff" "$tmp/annotation.gff3")
 total=3; [[ -z $index_only ]] || total=1
 label="Homotypic motif search (motif scan)"
 stage homotypic 1 $total "$label"
-fresh_dir "$index"
+fresh_dir "$index" "$genome" "$anno" "$meme" "$genes"
+[[ -n $index_only ]] || fresh_dir "$out" "$genome" "$anno" "$meme" "$genes"
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" homotypic 1 $total "$label")
 python3 scripts/indexing/run_homotypic.py \
     --genome "$fasta" --anno "$gff" --meme "$meme" --output-dir "$index" \
@@ -99,7 +101,6 @@ stop_fimo_monitor "$monitor"
 
 if [[ -z $index_only ]]; then
     stage heterotypic 2 3 "Heterotypic pairing"
-    fresh_dir "$out"
     run_pairing "$index" "$genes" "$out" "$ic" "$threads"
 
     stage heatmaps 3 3 "Generating heatmaps"

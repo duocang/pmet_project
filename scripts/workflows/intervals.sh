@@ -42,6 +42,7 @@ done
 shift $((OPTIND - 1))
 (( $# == 0 )) || die "unexpected argument: $1"
 [[ -n $root ]] || die "-o must not be empty"
+check_numbers "$maxk" "$topn" "$fimo" "$ic" "$threads"
 index=$root/indexing out=$root/pairing
 
 need_file "$fasta" "interval FASTA"
@@ -58,8 +59,8 @@ need_unpacked "$sequences"
 
 label="Interval indexing (motif scan)"
 stage indexing 1 3 "$label"
-fresh_dir "$index"
-fresh_dir "$out"
+fresh_dir "$index" "$fasta" "$meme" "$genes"
+fresh_dir "$out" "$fasta" "$meme" "$genes"
 mkdir -p "$index/fimohits"
 
 # Motif ids must match IC.txt, which is upper-cased.

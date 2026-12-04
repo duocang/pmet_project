@@ -151,6 +151,15 @@ class ElementTests(unittest.TestCase):
             self.assertTrue(expected, element)
             self.assertEqual(self.build(done.stdout.splitlines(), "--element", element), expected, element)
 
+    def test_gtf_gene_with_distant_copies_does_not_span_the_gap(self):
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text("".join(f'1\tx\texon\t{start}\t{start + 99}\t.\t-\t.\tgene_id "A"; transcript_id "A.{i}";\n'
+                                for i, start in enumerate((100, 150, 9000))))
+        done = subprocess.run([sys.executable, "scripts/indexing/gtf_to_gff3.py", str(path)],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        genes = [line.split("\t")[3:5] for line in done.stdout.splitlines() if "\tgene\t" in line]
+        self.assertEqual(genes, [["9000", "9099"], ["100", "249"]])
+
     # ---- untidy input ----
 
     EXON = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1400)])

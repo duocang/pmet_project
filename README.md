@@ -172,7 +172,7 @@ The same for transcribed sequences instead of promoters: one sequence per gene.
 
 ### `./pmet sweep`
 
-Runs `promoter` for every combination of the values below and tests each gene list against each index. The values are environment variables, separated by spaces. Anything after `--` is passed on to `promoter`.
+Runs `promoter` for every combination of the values below and tests each gene list against each index. The values are environment variables, separated by spaces. Anything after `--` is passed on to `promoter` when it builds the index.
 
 ```bash
 LENGTHS="500 1000" MAXKS="3 5" GENES="my_genes.txt" ./pmet sweep -t 8
@@ -182,6 +182,7 @@ LENGTHS="500 1000" MAXKS="5" ./pmet sweep -- -s genome.fa -a genes.gff3
 | Option | Meaning | Default |
 | --- | --- | --- |
 | `-o`, `--output` | folder for the results | `results/cli/sweep` |
+| `-c`, `--ic` | information content threshold | `4` |
 | `-t`, `--threads` | threads | `8` |
 | `-h`, `--help` | show the help | |
 | `LENGTHS` | promoter lengths (`-p`) | `50 200 500 1000 1500 2500 5000` |
@@ -453,7 +454,7 @@ heat_up AT5G12020
 
 ### `./pmet sweep`
 
-对下面各个取值的每种组合运行一次 `promoter`，并用每份基因列表分析每个索引。取值用环境变量给出，以空格分隔。`--` 后面的内容会原样传给 `promoter`。
+对下面各个取值的每种组合运行一次 `promoter`，并用每份基因列表分析每个索引。取值用环境变量给出，以空格分隔。`--` 后面的内容会在建索引时传给 `promoter`。
 
 ```bash
 LENGTHS="500 1000" MAXKS="3 5" GENES="my_genes.txt" ./pmet sweep -t 8
@@ -463,6 +464,7 @@ LENGTHS="500 1000" MAXKS="5" ./pmet sweep -- -s genome.fa -a genes.gff3
 | 参数 | 含义 | 默认值 |
 | --- | --- | --- |
 | `-o`, `--output` | 结果目录 | `results/cli/sweep` |
+| `-c`, `--ic` | 信息量阈值 | `4` |
 | `-t`, `--threads` | 线程数 | `8` |
 | `-h`, `--help` | 显示帮助 | |
 | `LENGTHS` | 启动子长度（`-p`） | `50 200 500 1000 1500 2500 5000` |

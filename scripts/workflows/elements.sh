@@ -62,7 +62,10 @@ case $element in
 esac
 [[ $mrnaFull == No || ( $strategy == longest && $element == mRNA ) ]] || die "-U needs -S longest -e mRNA"
 [[ $noncoding == No || $element == exon ]] || die "-N needs -e exon"
+check_numbers "$maxk" "$topn" "$fimo" "$ic" "$threads"
 (( ${#gene_lists[@]} )) || gene_lists=(data/genes/*.txt)
+same=$(for f in "${gene_lists[@]}"; do basename "$f" .txt; done | sort | uniq -d)
+[[ -z $same ]] || die "gene lists need different file names, results are stored by name: $same"
 
 if [[ ! -s $genome || ! -s $anno ]] && [[ $genome == data/reference/TAIR10.fasta ]]; then
     bash scripts/fetch_data.sh --reference
@@ -82,8 +85,8 @@ gff=$(match_chromosomes "$fasta" "$gff" "$tmp/annotation.gff3")
 
 root=${root:-results/cli/elements/${strategy}_${element}}
 index=${root:?}/indexing
-fresh_dir "$root"
-mkdir -p "$index"
+fresh_dir "$index" "$genome" "$anno" "$meme" "${gene_lists[@]}"
+fresh_dir "$root/pairing" "$genome" "$anno" "$meme" "${gene_lists[@]}"
 universefile=$index/universe.txt
 
 stage homotypic 1 2 "Homotypic indexing ($strategy $element)"
@@ -118,6 +121,7 @@ found=$(find "$index/fimohits" -maxdepth 1 -type f -name '*.bin' | wc -l | tr -d
 python3 scripts/indexing/check_homotypic_contract.py "$index" || die "index failed validation"
 
 stage heterotypic 2 2 "Heterotypic pairing, ${#gene_lists[@]} gene list(s)"
+paired=0
 for genes in "${gene_lists[@]}"; do
     task=$(basename "$genes" .txt)
     out=$root/pairing/$task
@@ -132,5 +136,7 @@ for genes in "${gene_lists[@]}"; do
         sequence_num="$topn" fimo_threshold="$fimo" ic_threshold="$ic" \
         input:genome="$genome" input:annotation="$anno" input:motifs="$meme" input:genes="$genes")
     log "$task: $(tail -n 1 <<<"$summary")"
+    paired=$((paired + 1))
 done
+(( paired > 0 )) || die "no gene of any list is in the $element index"
 clear_progress

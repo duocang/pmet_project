@@ -136,6 +136,7 @@ class GeneFilterTests(unittest.TestCase):
 
     def test_gene_first_and_extra_columns(self):
         self.assertEqual(self.filter("AT1\tc1\nc1\tAT2\ta note\n")[0], "c1\tAT1\nc1\tAT2\n")
+        self.assertEqual(self.filter("AT1\t\n")[0], "genes\tAT1\n")       # spreadsheets leave empty columns
 
     def test_cluster_names_the_engine_cannot_hold(self):
         self.assertEqual(self.filter("guard cell\tAT1\nguard cell AT2\na/b\tAT1\n")[0],
@@ -197,6 +198,32 @@ class OutputSafetyTests(unittest.TestCase):
         (out / "stale").write_text("x")
         self.assertEqual(self.fresh(out).returncode, 0)
         self.assertEqual([p.name for p in out.iterdir()], [".pmet-output"])
+
+    def test_other_files_beside_the_results_and_inputs_survive(self):
+        out = Path(tempfile.mkdtemp())
+        (out / "universe.txt").write_text("a file that merely looks like an index")
+        self.assertIn("refusing", self.fresh(out).stderr)
+        run = out / "run"
+        self.fresh(run)
+        (run / "genes.txt").write_text("AT1")
+        done = subprocess.run(["bash", "-c", 'source scripts/workflows/common.sh; fresh_dir "$1" "$1/genes.txt"', "_",
+                               str(run)], cwd=REPO, capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual((run / "genes.txt").read_text(), "AT1")
+
+    def test_pairing_does_not_overwrite_its_gene_list(self):
+        genes = Path(tempfile.mkdtemp()) / "genes_used_PMET.txt"
+        genes.write_text("c\tAT1\n")
+        done = subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", "data/examples/pair", "-g", str(genes),
+                               "-o", str(genes.parent)], cwd=REPO, capture_output=True, text=True)
+        self.assertNotEqual(done.returncode, 0)
+        self.assertEqual(genes.read_text(), "c\tAT1\n")
+
+    def test_numbers_are_checked(self):
+        for bad in (["0", "1", "0.05", "4", "1"], ["5", "1", "5", "4", "1"], ["5", "1", "0.05", "-3", "1"]):
+            done = subprocess.run(["bash", "-c", 'source scripts/workflows/common.sh; check_numbers "$@"', "_", *bad],
+                                  cwd=REPO, capture_output=True)
+            self.assertNotEqual(done.returncode, 0, bad)
 
     def test_misspelled_species_is_rejected(self):
         done = subprocess.run(["bash", "scripts/fetch_data.sh", "Zea_may"], cwd=REPO, capture_output=True, text=True)

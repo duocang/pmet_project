@@ -55,6 +55,16 @@ as_gff3() {  # <annotation> <copy>
 need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || die "required tool not found: $c"; done; }
 need_bin()  { local b; for b in "$@"; do [[ -x build/$b ]] || die "build/$b not found — run 'make build'"; done; }
 
+# Scan and pairing numbers, checked before hours of work depend on them.
+check_numbers() {  # <max hits> <top> <p-value> <ic> <threads>
+    local n
+    for n in "$1" "$2" "$5"; do
+        [[ $n =~ ^[1-9][0-9]*$ ]] || die "-k, -n and -t must be whole numbers above 0, got '$n'"
+    done
+    awk -v p="$3" 'BEGIN { exit !(p ~ /^[0-9.]+([eE]-?[0-9]+)?$/ && p > 0 && p <= 1) }' || die "-f must be above 0 and at most 1, got '$3'"
+    [[ $4 =~ ^[0-9]+$ ]] || die "-c must be a whole number, got '$4'"
+}
+
 # "Yes" or "No" from the usual spellings; anything else is an error.
 yes_no() {
     case $(printf '%s' "$1" | tr '[:upper:]' '[:lower:]') in
@@ -167,7 +177,7 @@ gene_match='
 filter_genes() {  # <genes> <universe> <used_out> <missing_out>
     : > "$3"; : > "$4"
     awk -v used="$3" -v missing="$4" "$gene_match"'
-        { sub(/\r$/, "") }
+        { gsub(/^[ \t]+|[ \t\r]+$/, "") }
         NR == FNR { add($1); next }
         NF {
             n = /\t/ ? split($0, f, /\t/) : split($0, f, " ")
@@ -201,7 +211,14 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
     [[ -d $index/fimohits ]] || die "index has no fimohits/: $index"
     need_file "$genes" "gene list"
     need_bin pmet_pair
+    for f in genes_used_PMET.txt genes_not_found.txt; do
+        [[ ! $genes -ef $out/$f ]] || die "$genes would be overwritten: choose another -o"
+    done
+    local lost
+    lost=$(( $(grep -c . "$index/binomial_thresholds.txt") - $(find "$index/fimohits" -type f ! -name '.*' | wc -l) ))
+    (( lost <= 0 )) || log "warning: $lost motifs of this index have no hit file and are left out; is the copy complete?"
     mkdir -p "${out:?}"
+    rm -f "$out/motif_output.txt" "$out/run.json"      # a failed run must not leave old results
     filter_genes "$genes" "$index/universe.txt" "$out/genes_used_PMET.txt" "$out/genes_not_found.txt"
     [[ -s $out/genes_used_PMET.txt ]] || die "no gene in $genes is in the index universe"
 
@@ -225,15 +242,19 @@ run_pairing() {  # <index_dir> <genes> <out_dir> <ic_threshold> <threads>
 
 # ---- output directories -------------------------------------------------------
 
-# Empty an output directory before a run, but only one that PMET wrote.
-fresh_dir() {  # <dir>
-    local dir=${1:?}
+# Empty an output directory before a run, but only one made here and without an input in it.
+fresh_dir() {  # <dir> [input ...]
+    local dir=${1:?} f
+    shift
     if [[ -e $dir ]]; then
         [[ -d $dir ]] || die "output path is not a directory: $dir"
-        if [[ -n $(ls -A "$dir") && ! -e $dir/.pmet-output && ! -e $dir/universe.txt \
-              && ! -e $dir/motif_output.txt && ! -e $dir/indexing/universe.txt ]]; then
-            die "refusing to overwrite $dir: it is not empty and holds no PMET output"
+        if [[ -n $(ls -A "$dir") && ! -e $dir/.pmet-output ]]; then
+            die "refusing to overwrite $dir: it is not empty and was not made by PMET"
         fi
+        for f in "$@"; do
+            [[ ! -e $f || $(cd "$(dirname "$f")" && pwd -P)/ != "$(cd "$dir" && pwd -P)"/* ]] ||
+                die "$f lies in $dir, which is emptied first: choose another -o"
+        done
         rm -rf "${dir:?}"
     fi
     mkdir -p "$dir"
