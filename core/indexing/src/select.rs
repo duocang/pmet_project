@@ -49,9 +49,7 @@ pub fn best_prefix(ln_pvalues: impl Iterator<Item = f64>, sites: u64) -> (f64, u
         let m = index as u64 + 1;
         let mean = stats::round10((sum / m as f64).exp());
         let p = stats::round10(stats::binomial_tail(m, sites, mean));
-        // A value that is not a number (rounding overflows below about 1e-299)
-        // never beats a number.
-        if best.1 == 0 || p < best.0 || (best.0.is_nan() && !p.is_nan()) {
+        if best.1 == 0 || p < best.0 {
             best = (p, index + 1);
         }
     }

@@ -228,7 +228,8 @@ def best_prefix(hits, k, length, w, norc):
 
 def read_fasta(path):
     code = {b: i for i, b in enumerate(BASES)}
-    code.update({b.lower(): i for i, b in enumerate(BASES)})
+    code["U"] = code["T"]
+    code.update({b.lower(): i for b, i in list(code.items())})
     names, seqs, parts = [], [], None
     for line in Path(path).read_text().splitlines():
         if line.startswith(">"):

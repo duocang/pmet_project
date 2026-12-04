@@ -164,8 +164,7 @@ impl Model {
     }
 }
 
-/// Whether a tail probability passes the site threshold once rounded. A value
-/// that rounds to "not a number" does not.
+/// Whether a tail probability passes the site threshold once rounded.
 fn passes(tail: f64, threshold: f64) -> bool {
     round10_hit(tail) <= threshold
 }

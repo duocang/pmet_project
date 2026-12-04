@@ -19,6 +19,9 @@ const CODES: [u8; 256] = {
         table[b"acgt"[i] as usize] = i as u8;
         i += 1;
     }
+    // RNA sequences.
+    table[b'U' as usize] = 3;
+    table[b'u' as usize] = 3;
     table
 };
 

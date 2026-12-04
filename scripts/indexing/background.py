@@ -17,7 +17,7 @@ def frequencies(fasta: Path) -> dict[str, float]:
     with fasta.open("rb") as handle:
         for line in handle:
             if not line.startswith(b">"):
-                line = line.upper()
+                line = line.upper().replace(b"U", b"T")
                 for base in count:
                     count[base] += line.count(base.encode())
     pseudo = 0.05       # MEME's 0.1 over two strands, so that no base gets probability 0

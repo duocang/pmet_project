@@ -53,7 +53,6 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
     let mut motifs = Vec::new();
     let mut pending: Option<Pending> = None;
     let mut matrix: Option<Matrix> = None;
-    let mut saw_alphabet = false;
 
     for (number, line) in text::lines(data) {
         if let Some(open) = matrix.as_mut() {
@@ -111,7 +110,6 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
         };
         if first.starts_with(b"ALPHABET") {
             check_alphabet(line, path, number)?;
-            saw_alphabet = true;
         } else if first == b"MOTIF" {
             finish_motif(pending.take(), &mut motifs, path)?;
             let id = words
@@ -170,12 +168,6 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
 
     if motifs.is_empty() {
         return Err(Error::new(format!("{}: no motifs found", path.display())));
-    }
-    if !saw_alphabet {
-        return Err(Error::new(format!(
-            "{}: missing 'ALPHABET= ACGT' line",
-            path.display()
-        )));
     }
     check_unique(&motifs, path)?;
     Ok(motifs)
@@ -417,6 +409,6 @@ mod tests {
             assert!(parse_str(&format!("{HEAD}{body}")).is_err(), "{body:?}");
         }
         assert!(parse_str(&format!("ALPHABET= ACGU\nMOTIF a\n{hdr}{row}{row}")).is_err());
-        assert!(parse_str(&format!("MOTIF a\n{hdr}{row}{row}")).is_err());
+        assert!(parse_str(&format!("MOTIF a\n{hdr}{row}{row}")).is_ok());
     }
 }
