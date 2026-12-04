@@ -1,0 +1,128 @@
+//! End-to-end runs of the binary against the golden fixtures of the repository.
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+fn golden() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/oracle/golden/edge")
+}
+
+/// A fresh directory below Cargo's temporary directory.
+fn scratch(name: &str) -> PathBuf {
+    let dir = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    if dir.exists() {
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn index(fasta: &Path, lengths: &Path, out: &Path, extra: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_pmet_index"))
+        .arg("--bgfile")
+        .arg(golden().join("bg.txt"))
+        .args(["--thresh", "0.01", "--topk", "5", "--topn", "4"])
+        .args(extra)
+        .arg("--oc")
+        .arg(out)
+        .arg(golden().join("motifs.meme"))
+        .arg(fasta)
+        .arg(lengths)
+        .output()
+        .unwrap()
+}
+
+/// Names and contents of every output file.
+fn snapshot(dir: &Path) -> Vec<(String, Vec<u8>)> {
+    let mut files = vec![(
+        "binomial_thresholds.txt".to_string(),
+        std::fs::read(dir.join("binomial_thresholds.txt")).unwrap(),
+    )];
+    for entry in std::fs::read_dir(dir.join("fimohits")).unwrap() {
+        let entry = entry.unwrap();
+        files.push((
+            entry.file_name().to_string_lossy().into_owned(),
+            std::fs::read(entry.path()).unwrap(),
+        ));
+    }
+    files.sort();
+    files
+}
+
+#[test]
+fn reproduces_the_golden_outputs_with_any_thread_count() {
+    let cases: [(&str, &[&str]); 4] = [
+        ("expected_text", &["--text-output"]),
+        ("expected_bin", &[]),
+        ("expected_text_poisson", &["--text-output", "--poisson"]),
+        ("expected_text_norc", &["--text-output", "--norc"]),
+    ];
+    let dir = scratch("golden");
+    for (expected, options) in cases {
+        for threads in ["1", "3", "16"] {
+            let out = dir.join(format!("{expected}-{threads}"));
+            let mut extra = options.to_vec();
+            extra.extend(["--threads", threads]);
+            let run = index(
+                &golden().join("seqs.fa"),
+                &golden().join("lengths.txt"),
+                &out,
+                &extra,
+            );
+            assert!(run.status.success(), "{run:?}");
+            assert_eq!(
+                snapshot(&out),
+                snapshot(&golden().join(expected)),
+                "{expected} with {threads} threads"
+            );
+        }
+    }
+}
+
+#[test]
+fn duplicate_records_are_ignored_with_one_warning() {
+    let dir = scratch("duplicates");
+    let original = std::fs::read_to_string(golden().join("seqs.fa")).unwrap();
+    // The fixture already repeats one name. Repeat two more, with sequences that
+    // would add hits if they were used.
+    let doubled = format!("{original}>short\nGATCGATCGATCGATC\n>long again\nACGTTGCAACCGTAGC\n");
+    let fasta = dir.join("seqs.fa");
+    std::fs::write(&fasta, doubled).unwrap();
+    let out = dir.join("out");
+    let run = index(
+        &fasta,
+        &golden().join("lengths.txt"),
+        &out,
+        &["--text-output"],
+    );
+    assert!(run.status.success(), "{run:?}");
+    let warnings = String::from_utf8_lossy(&run.stderr);
+    let repeated: Vec<_> = warnings.lines().filter(|l| l.contains("repeat")).collect();
+    assert_eq!(repeated.len(), 1, "{warnings}");
+    assert!(
+        repeated[0].contains("warning: ignored 3 record(s)"),
+        "{warnings}"
+    );
+    assert_eq!(snapshot(&out), snapshot(&golden().join("expected_text")));
+}
+
+#[test]
+fn failures_exit_with_a_message() {
+    let dir = scratch("failures");
+    let seqs = golden().join("seqs.fa");
+    let lengths = golden().join("lengths.txt");
+    let missing = dir.join("missing");
+    // A directory where a hit file should go makes writing fail.
+    let blocked = dir.join("blocked");
+    std::fs::create_dir_all(blocked.join("fimohits/PALIN.bin")).unwrap();
+    for run in [
+        index(&missing, &lengths, &dir.join("a"), &[]),
+        index(&seqs, &missing, &dir.join("b"), &[]),
+        index(&seqs, &lengths, &blocked, &[]),
+        index(&seqs, &lengths, &dir.join("c"), &["--no-such-option"]),
+    ] {
+        assert_eq!(run.status.code(), Some(1), "{run:?}");
+        let message = String::from_utf8_lossy(&run.stderr);
+        assert!(message.contains("error: "), "{message}");
+    }
+}

@@ -1,0 +1,422 @@
+//! Parser for DNA motifs in the MEME text format.
+
+use std::collections::HashSet;
+use std::path::Path;
+
+use crate::error::{Error, Result};
+use crate::text;
+
+/// Widest motif accepted; keeps integer scores and table sizes bounded.
+pub const MAX_WIDTH: usize = 10_000;
+const DEFAULT_NSITES: f64 = 20.0;
+
+#[derive(Debug, Clone)]
+pub struct Motif {
+    pub id: String,
+    pub nsites: f64,
+    /// One row per position, probabilities in A, C, G, T order.
+    pub rows: Vec<[f64; 4]>,
+}
+
+impl Motif {
+    pub fn width(&self) -> usize {
+        self.rows.len()
+    }
+
+    /// Base name of the per-motif output file.
+    pub fn file_stem(&self) -> String {
+        self.id
+            .to_ascii_uppercase()
+            .trim_start_matches('+')
+            .to_string()
+    }
+}
+
+struct Pending {
+    id: String,
+    line: usize,
+    matrix: Option<(f64, Vec<[f64; 4]>)>,
+}
+
+struct Matrix {
+    declared_width: Option<usize>,
+    nsites: f64,
+    rows: Vec<[f64; 4]>,
+    line: usize,
+}
+
+pub fn read(path: &Path) -> Result<Vec<Motif>> {
+    parse(&text::read_file(path)?, path)
+}
+
+pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
+    let mut motifs = Vec::new();
+    let mut pending: Option<Pending> = None;
+    let mut matrix: Option<Matrix> = None;
+    let mut saw_alphabet = false;
+
+    for (number, line) in text::lines(data) {
+        if let Some(open) = matrix.as_mut() {
+            let row = numeric_row(line);
+            match open.declared_width {
+                Some(width) if open.rows.len() < width => {
+                    if open.rows.is_empty() && text::tokens(line).next().is_none() {
+                        continue;
+                    }
+                    let row = row.ok_or_else(|| {
+                        Error::at(
+                            path,
+                            number,
+                            format!(
+                                "expected row {} of {width} with 4 numeric probabilities",
+                                open.rows.len() + 1
+                            ),
+                        )
+                    })?;
+                    open.rows.push(check_row(row, path, number)?);
+                    continue;
+                }
+                Some(width) => {
+                    if row.is_some() {
+                        return Err(Error::at(
+                            path,
+                            number,
+                            format!("matrix has more than w={width} rows"),
+                        ));
+                    }
+                }
+                None => {
+                    if open.rows.is_empty() && text::tokens(line).next().is_none() {
+                        continue;
+                    }
+                    if let Some(row) = row {
+                        if open.rows.len() == MAX_WIDTH {
+                            return Err(Error::at(
+                                path,
+                                number,
+                                format!("motif is wider than {MAX_WIDTH}"),
+                            ));
+                        }
+                        open.rows.push(check_row(row, path, number)?);
+                        continue;
+                    }
+                }
+            }
+            close_matrix(&mut matrix, &mut pending, path)?;
+        }
+
+        let mut words = text::tokens(line);
+        let Some(first) = words.next() else {
+            continue;
+        };
+        if first.starts_with(b"ALPHABET") {
+            check_alphabet(line, path, number)?;
+            saw_alphabet = true;
+        } else if first == b"MOTIF" {
+            finish_motif(pending.take(), &mut motifs, path)?;
+            let id = words
+                .next()
+                .ok_or_else(|| Error::at(path, number, "MOTIF line without an identifier"))?;
+            let id = std::str::from_utf8(id)
+                .map_err(|_| Error::at(path, number, "motif identifier is not valid UTF-8"))?;
+            if id.contains('/') {
+                return Err(Error::at(
+                    path,
+                    number,
+                    format!("motif identifier '{id}' contains '/'"),
+                ));
+            }
+            if id.trim_start_matches('+').starts_with('.') {
+                return Err(Error::at(
+                    path,
+                    number,
+                    format!("motif identifier '{id}' starts with '.' (pairing skips hidden files)"),
+                ));
+            }
+            if id.contains('\0') {
+                return Err(Error::at(
+                    path,
+                    number,
+                    "motif identifier contains a NUL byte",
+                ));
+            }
+            pending = Some(Pending {
+                id: id.to_string(),
+                line: number,
+                matrix: None,
+            });
+        } else if first == b"letter-probability" {
+            match &pending {
+                None => {
+                    return Err(Error::at(
+                        path,
+                        number,
+                        "probability matrix before any MOTIF line",
+                    ))
+                }
+                Some(p) if p.matrix.is_some() => {
+                    return Err(Error::at(
+                        path,
+                        number,
+                        format!("motif '{}' has two probability matrices", p.id),
+                    ));
+                }
+                Some(_) => matrix = Some(parse_header(line, path, number)?),
+            }
+        }
+    }
+    close_matrix(&mut matrix, &mut pending, path)?;
+    finish_motif(pending, &mut motifs, path)?;
+
+    if motifs.is_empty() {
+        return Err(Error::new(format!("{}: no motifs found", path.display())));
+    }
+    if !saw_alphabet {
+        return Err(Error::new(format!(
+            "{}: missing 'ALPHABET= ACGT' line",
+            path.display()
+        )));
+    }
+    check_unique(&motifs, path)?;
+    Ok(motifs)
+}
+
+fn check_alphabet(line: &[u8], path: &Path, number: usize) -> Result<()> {
+    let compact: Vec<u8> = line
+        .iter()
+        .copied()
+        .filter(|&b| !text::is_space(b))
+        .collect();
+    if compact == b"ALPHABET=ACGT" {
+        Ok(())
+    } else {
+        Err(Error::at(
+            path,
+            number,
+            "only the DNA alphabet 'ALPHABET= ACGT' is supported",
+        ))
+    }
+}
+
+fn parse_header(line: &[u8], path: &Path, number: usize) -> Result<Matrix> {
+    let start = line
+        .iter()
+        .position(|&b| b == b':')
+        .ok_or_else(|| Error::at(path, number, "expected 'letter-probability matrix:'"))?;
+    // Accept both "w= 8" and "w=8".
+    let mut spaced = Vec::with_capacity(line.len());
+    for &b in &line[start + 1..] {
+        spaced.push(b);
+        if b == b'=' {
+            spaced.push(b' ');
+        }
+    }
+    let mut width = None;
+    let mut nsites = DEFAULT_NSITES;
+    let mut words = text::tokens(&spaced);
+    while let Some(key) = words.next() {
+        if !matches!(key, b"alength=" | b"w=" | b"nsites=") {
+            continue;
+        }
+        let value = words.next().ok_or_else(|| {
+            Error::at(
+                path,
+                number,
+                format!("'{}' without a value", text::show(key)),
+            )
+        })?;
+        let bad = || {
+            Error::at(
+                path,
+                number,
+                format!(
+                    "invalid value '{}' for '{}'",
+                    text::show(value),
+                    text::show(key)
+                ),
+            )
+        };
+        match key {
+            b"alength=" => {
+                if text::parse_u64(value) != Some(4) {
+                    return Err(Error::at(path, number, "alength must be 4 for DNA motifs"));
+                }
+            }
+            b"w=" => {
+                let w = text::parse_u64(value).ok_or_else(bad)?;
+                if w == 0 || w > MAX_WIDTH as u64 {
+                    return Err(Error::at(
+                        path,
+                        number,
+                        format!("w must be between 1 and {MAX_WIDTH}"),
+                    ));
+                }
+                width = Some(w as usize);
+            }
+            _ => {
+                let s = text::parse_f64(value)
+                    .filter(|s| s.is_finite())
+                    .ok_or_else(bad)?;
+                // Only the integer part counts, as MEME reads it.
+                if s >= 1.0 {
+                    nsites = s.floor();
+                }
+            }
+        }
+    }
+    Ok(Matrix {
+        declared_width: width,
+        nsites,
+        rows: Vec::new(),
+        line: number,
+    })
+}
+
+/// A line made of exactly four numbers.
+fn numeric_row(line: &[u8]) -> Option<[f64; 4]> {
+    let mut words = text::tokens(line);
+    let mut row = [0.0; 4];
+    for value in &mut row {
+        *value = text::parse_f64(words.next()?)?;
+    }
+    words.next().is_none().then_some(row)
+}
+
+fn check_row(row: [f64; 4], path: &Path, number: usize) -> Result<[f64; 4]> {
+    if row.iter().any(|p| !p.is_finite() || *p < 0.0) {
+        return Err(Error::at(
+            path,
+            number,
+            "probabilities must be finite and non-negative",
+        ));
+    }
+    let sum = row[0] + row[1] + row[2] + row[3];
+    if sum <= 0.0 || !sum.is_finite() {
+        return Err(Error::at(
+            path,
+            number,
+            "probability row sums to zero or overflows",
+        ));
+    }
+    Ok(row)
+}
+
+fn close_matrix(
+    matrix: &mut Option<Matrix>,
+    pending: &mut Option<Pending>,
+    path: &Path,
+) -> Result<()> {
+    let Some(m) = matrix.take() else {
+        return Ok(());
+    };
+    if let Some(width) = m.declared_width {
+        if m.rows.len() != width {
+            return Err(Error::at(
+                path,
+                m.line,
+                format!("matrix has {} rows but w={width}", m.rows.len()),
+            ));
+        }
+    }
+    if m.rows.is_empty() {
+        return Err(Error::at(path, m.line, "probability matrix has no rows"));
+    }
+    if let Some(p) = pending {
+        p.matrix = Some((m.nsites, m.rows));
+    }
+    Ok(())
+}
+
+fn finish_motif(pending: Option<Pending>, motifs: &mut Vec<Motif>, path: &Path) -> Result<()> {
+    let Some(p) = pending else {
+        return Ok(());
+    };
+    let (nsites, rows) = p.matrix.ok_or_else(|| {
+        Error::at(
+            path,
+            p.line,
+            format!("motif '{}' has no letter-probability matrix", p.id),
+        )
+    })?;
+    motifs.push(Motif {
+        id: p.id,
+        nsites,
+        rows,
+    });
+    Ok(())
+}
+
+fn check_unique(motifs: &[Motif], path: &Path) -> Result<()> {
+    let mut upper = HashSet::new();
+    let mut stems = HashSet::new();
+    for m in motifs {
+        if !upper.insert(m.id.to_ascii_uppercase()) {
+            return Err(Error::new(format!(
+                "{}: duplicate motif identifier '{}' (case-insensitive)",
+                path.display(),
+                m.id
+            )));
+        }
+        // Two motifs sharing an output file would make the result depend on timing.
+        if !stems.insert(m.file_stem()) {
+            return Err(Error::new(format!(
+                "{}: motif '{}' maps to the same output file as another motif",
+                path.display(),
+                m.id
+            )));
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parse_str(s: &str) -> Result<Vec<Motif>> {
+        parse(s.as_bytes(), Path::new("test.meme"))
+    }
+
+    const HEAD: &str = "MEME version 4\n\nALPHABET= ACGT\n\n";
+
+    #[test]
+    fn parses_declared_and_undeclared_width() {
+        let m = parse_str(&format!(
+            "{HEAD}MOTIF a alt\nlog-odds matrix: alength= 4 w= 1 E= 0\n 1 2 3 4\n\n\
+       letter-probability matrix: alength= 4 w=2 nsites=7 E= 0\n.25 .25 .25 .25\n1 0 0 0\nURL x\n\
+       MOTIF +b\nletter-probability matrix: nsites= 0\n.1 .2 .3 .4\n\nMOTIF c\n\
+       letter-probability matrix:\n0 0 1 0\n"
+        ))
+        .unwrap();
+        assert_eq!(m.len(), 3);
+        assert_eq!((m[0].width(), m[0].nsites), (2, 7.0));
+        assert_eq!((m[1].width(), m[1].nsites), (1, 20.0));
+        assert_eq!(m[1].file_stem(), "B");
+        assert_eq!(m[1].id, "+b");
+        assert_eq!(m[2].rows, vec![[0.0, 0.0, 1.0, 0.0]]);
+    }
+
+    #[test]
+    fn rejects_bad_input() {
+        let row = ".25 .25 .25 .25\n";
+        let hdr = "letter-probability matrix: alength= 4 w= 2\n";
+        for body in [
+            String::new(),
+            "MOTIF a\n".to_string(),
+            format!("MOTIF a\n{hdr}{row}"),
+            format!("MOTIF a\n{hdr}{row}{row}{row}"),
+            format!("MOTIF a\n{hdr}{row}0 0 0 0\n"),
+            format!("MOTIF a\n{hdr}{row}-1 1 0 0\n"),
+            format!("MOTIF a\n{hdr}{row}nan 1 0 0\n"),
+            format!("MOTIF a\n{hdr}{row}x 1 0 0\n"),
+            format!("MOTIF a/b\n{hdr}{row}{row}"),
+            format!("MOTIF a\n{hdr}{row}{row}MOTIF A\n{hdr}{row}{row}"),
+            "MOTIF a\nletter-probability matrix: w= 0\n".to_string(),
+            format!("MOTIF a\nletter-probability matrix: alength= 20 w= 1\n{row}"),
+        ] {
+            assert!(parse_str(&format!("{HEAD}{body}")).is_err(), "{body:?}");
+        }
+        assert!(parse_str(&format!("ALPHABET= ACGU\nMOTIF a\n{hdr}{row}{row}")).is_err());
+        assert!(parse_str(&format!("MOTIF a\n{hdr}{row}{row}")).is_err());
+    }
+}
