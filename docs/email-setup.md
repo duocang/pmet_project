@@ -189,7 +189,7 @@ noreply@pmet.online               # line 3: From address
 
 Line 4 supports `host:port` — the parser extracts the port so `smtplib` receives host and port separately.
 
-Apply: `cd deploy && docker compose restart worker`
+Apply: `make restart-worker`
 
 <a id="en-6"></a>
 
@@ -250,7 +250,7 @@ If the VPS relay is completely down and mail must go out **now**:
 1. Visit [whatismyip.com](https://whatismyip.com) from the Berlin host → note the IP
 2. Brevo → SMTP & API → IP Access → add that IP
 3. Edit `email_credential.txt` line 4 → `smtp-relay.brevo.com` (direct)
-4. `docker compose restart worker`
+4. `make restart-worker`
 5. Wait ~5 min for Brevo to apply the whitelist change
 
 This is **temporary** — the IP will rotate again. Fix the relay and revert to VPS as soon as possible.
@@ -483,7 +483,7 @@ noreply@pmet.online               # 第 3 行：发件人地址
 
 第 4 行支持 `host:port` 格式，解析器会自动提取端口。
 
-生效：`cd deploy && docker compose restart worker`
+生效：`make restart-worker`
 
 <a id="cn-6"></a>
 
@@ -544,7 +544,7 @@ VPS 中继完全失效、必须立即发信时：
 1. Berlin 主机访问 [whatismyip.com](https://whatismyip.com) → 记下当前 IP
 2. Brevo → SMTP & API → IP Access → 添加该 IP
 3. 编辑 `email_credential.txt` 第 4 行 → `smtp-relay.brevo.com`（直连）
-4. `docker compose restart worker`
+4. `make restart-worker`
 5. 等 ~5 分钟让 Brevo 白名单生效
 
 **这是临时方案** —— 动态 IP 还会变。尽快修复中继并切回 VPS。

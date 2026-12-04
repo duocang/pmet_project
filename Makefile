@@ -119,8 +119,10 @@ rebuild-frontend:
 rebuild-backend: _idle
 	$(COMPOSE) up -d --build api worker liveness-watchdog
 
+# The watchdog shares the worker's processes and stops with it.
 restart-worker: _idle
 	$(COMPOSE) restart worker
+	$(COMPOSE) restart liveness-watchdog
 
 restart-nginx:
 	$(COMPOSE) restart nginx
