@@ -11,7 +11,6 @@
 | | |
 |---|---|
 | [1. Purpose & layout](#en-1) | [6. run_strand_realdata.sh](#en-6) |
-| [2. Per-script status](#en-2) | [7. run_strand_one_combo.sh](#en-7) |
 | [3. Quick start](#en-3) | [8. run_ic_sweep.sh](#en-8) |
 | [5. run_smoke.sh](#en-5) | [10. Adding a new check](#en-10) |
 
@@ -29,7 +28,6 @@ tests/integration/
 │   ├── run.sh                            fast invariants + heatmap consistency (~3–10 s)
 │   └── fixtures/                         tiny FASTA / BED / heatmap fixtures
 └── scripts/                              heavy manual scripts (real-data, slow, opt-in)
-    ├── run_strand_one_combo.sh       one-cell perf-params run end-to-end (~1 min, needs TAIR10)
     ├── run_ic_sweep.sh        IC-threshold sweep on a built homotypic index (~30 s × N values)
     ├── run_strand_realdata.sh  TAIR10 strand extraction sanity (~3 s)
     └── verify_baseline.sh                generic <results_dir> ↔ <hashes.txt> differ
@@ -45,7 +43,6 @@ Every row below was actually run on this machine and the verdict reflects observ
 |---|---|---|---|
 | `run_smoke.sh` | ~3–10 s | bedtools, samtools, python3, optional TAIR10 | ✅ all checks pass; auto-skip the TAIR10 sub-checks if either dep is missing |
 | `run_strand_realdata.sh` | ~3 s | TAIR10 (`data/reference/TAIR10.{fasta,gff3}`) | ✅ skips cleanly without TAIR10, passes with it |
-| `run_strand_one_combo.sh` | ~1 min | TAIR10, full FIMO + PMET stack | ✅ runs end-to-end (verified by source review; rerun whenever `02_perf_params.sh` grid changes) |
 | `run_ic_sweep.sh` | ~15 s × N IC values | a homotypic index dir | ✅ verified end-to-end against `data/demos/promoters/pairing/demo` (2 ICs, ~30 s) |
 | `verify_baseline.sh` | seconds | shasum | ✅ generic differ — diff any results dir against any hashes file you generated |
 
@@ -138,34 +135,6 @@ Sample tail:
 
 Exits 0 on every-check pass, non-zero on any mismatch.
 
-<a id="en-7"></a>
-
-## 7. run_strand_one_combo.sh — single-combo perf-params run
-
-**Why it exists.** `scripts/bench/02_perf_params.sh` sweeps a 4×7×9×1 = 252-combination grid and takes hours. This wrapper rewrites the four grid arrays to a single point so a real-data regression is achievable in ~1 minute. Useful when you've changed something in 02_perf_params.sh's pipeline body and want to confirm it still produces sane output without committing to the full sweep.
-
-**Needs.** TAIR10, the full FIMO + PMET stack (i.e. `make build` plus all the host deps the workflow uses). Outputs land at `results/02_perf_params/` — don't run alongside the full perf-params pipeline.
-
-**Command.**
-
-```bash
-# Defaults: task=genes_cell_type_treatment plen=200 maxk=5 topn=5000.
-bash tests/integration/scripts/run_strand_one_combo.sh
-
-# Override the combo via env vars.
-TASK=my_task PLEN=1000 MAXK=4 TOPN=3000 \
-    bash tests/integration/scripts/run_strand_one_combo.sh
-```
-
-**Produces.**
-
-| Where | What |
-|---|---|
-| `results/02_perf_params/<task>_LEN<plen>_K<maxk>_N<topn>_FIMO0.05/` | one grid cell's full output (binomial_thresholds, fimohits/, motif_output.txt, plot/, etc.) — same shape as a full sweep at this combo |
-| `results/02_perf_params/02_heterotypic/...` | per-cluster heterotypic output (the file the heatmap pipeline reads) |
-
-Mirror the structure of a full sweep at one combo so any downstream tooling that points at the perf-params output keeps working.
-
 <a id="en-8"></a>
 
 ## 8. run_ic_sweep.sh — IC-threshold parameter sweep
@@ -252,7 +221,6 @@ Exits 0 on match, 1 on diverge, 2 on usage errors. The default exclude pattern d
 | | |
 |---|---|
 | [1. 用途与目录](#cn-1) | [6. run_strand_realdata.sh](#cn-6) |
-| [2. 各脚本状态](#cn-2) | [7. run_strand_one_combo.sh](#cn-7) |
 | [3. Quick start](#cn-3) | [8. run_ic_sweep.sh](#cn-8) |
 | [5. run_smoke.sh](#cn-5) | [10. 新增 check](#cn-10) |
 
@@ -270,7 +238,6 @@ tests/integration/
 │   ├── run.sh                            快不变量 + 热图一致性（~3–10 秒）
 │   └── fixtures/                         小 FASTA / BED / 热图 fixture
 └── scripts/                              手动跑的重脚本（真实数据、慢、opt-in）
-    ├── run_strand_one_combo.sh       perf-params 一格端到端（~1 分钟，需 TAIR10）
     ├── run_ic_sweep.sh        已建好同型索引上做 IC 阈值 sweep（每 IC ~30 秒）
     ├── run_strand_realdata.sh  TAIR10 strand 抽取 sanity（~3 秒）
     └── verify_baseline.sh                通用 <results_dir> ↔ <hashes.txt> differ
@@ -286,7 +253,6 @@ tests/integration/
 |---|---|---|---|
 | `run_smoke.sh` | ~3–10 秒 | bedtools、samtools、python3，可选 TAIR10 | ✅ 全过；TAIR10 子项缺依赖时干净跳过 |
 | `run_strand_realdata.sh` | ~3 秒 | TAIR10（`data/reference/TAIR10.{fasta,gff3}`） | ✅ 没 TAIR10 干净跳过，有就过 |
-| `run_strand_one_combo.sh` | ~1 分钟 | TAIR10、完整 FIMO + PMET 栈 | ✅ 端到端能跑（源码 review 验证；改 `02_perf_params.sh` grid 时建议复跑） |
 | `run_ic_sweep.sh` | ~15 秒 × N | 同型索引目录 | ✅ 已在 `data/demos/promoters/pairing/demo` 上端到端跑过（2 个 IC，~30 秒） |
 | `verify_baseline.sh` | 秒级 | shasum | ✅ 通用 differ —— diff 任意 results 目录对你自己抓的 hashes 文件 |
 
@@ -378,34 +344,6 @@ bash tests/integration/scripts/run_strand_realdata.sh
 ```
 
 全过 exit 0，任何不匹配 exit 非 0。
-
-<a id="cn-7"></a>
-
-## 7. run_strand_one_combo.sh —— perf-params 单格运行
-
-**为什么有这玩意**：`scripts/bench/02_perf_params.sh` 扫的是 4×7×9×1 = 252 组合，跑几小时。本 wrapper 把四个 grid 数组改成单点，~1 分钟跑完一份真实数据回归。改了 02_perf_params.sh 流水线 body 想确认还合理时用，比承诺跑全 sweep 强。
-
-**需要**：TAIR10、完整 FIMO + PMET 栈（`make build` 加 host 依赖）。输出落 `results/02_perf_params/` —— 别跟完整 perf-params 同时跑。
-
-**命令**：
-
-```bash
-# 默认：task=genes_cell_type_treatment plen=200 maxk=5 topn=5000。
-bash tests/integration/scripts/run_strand_one_combo.sh
-
-# env 改组合。
-TASK=my_task PLEN=1000 MAXK=4 TOPN=3000 \
-    bash tests/integration/scripts/run_strand_one_combo.sh
-```
-
-**产出**：
-
-| 位置 | 内容 |
-|---|---|
-| `results/02_perf_params/<task>_LEN<plen>_K<maxk>_N<topn>_FIMO0.05/` | 一格输出（binomial_thresholds、fimohits/、motif_output.txt、plot/ 等），结构跟全 sweep 的一格相同 |
-| `results/02_perf_params/02_heterotypic/...` | 各 cluster 的异型输出（热图流水线读这个） |
-
-下游所有指向 perf-params 输出的工具都能继续工作。
 
 <a id="cn-8"></a>
 

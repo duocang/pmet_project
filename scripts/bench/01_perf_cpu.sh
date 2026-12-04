@@ -1,7 +1,8 @@
 #!/bin/bash
 # ==============================================================================
 # Pipeline 01: CPU benchmark — heterotypic search on a precomputed promoter
-# index, running build/pairing_parallel with one thread and with several.
+# index, comparing single-CPU (build/pmet) against multi-threaded
+# (build/pairing_parallel).
 # ==============================================================================
 
 set -euo pipefail
@@ -40,7 +41,9 @@ trap 'rm -f "$temp_genes"' EXIT
 # subdir are forwarded verbatim to the binary (e.g. -t for pairing_parallel).
 
 run_pmet_pass() {
-    local subdir="$1" threads="$2"
+    local binary="$1"
+    local subdir="$2"
+    shift 2
 
     local out_dir="$output/$subdir"
     mkdir -p "$out_dir"
@@ -48,8 +51,7 @@ run_pmet_pass() {
     # Restrict the gene list to genes present in the precomputed index.
     grep -Ff "$indexoutput/universe.txt" "$gene_input_file" > "$temp_genes"
 
-    local start=$SECONDS
-    build/pairing_parallel                          \
+    "$binary"                                       \
         -d .                                        \
         -g "$temp_genes"                            \
         -i "$icthresh"                              \
@@ -58,8 +60,7 @@ run_pmet_pass() {
         -c "$indexoutput/IC.txt"                    \
         -f "$indexoutput/fimohits"                  \
         -o "$out_dir"                               \
-        -t "$threads"
-    print_green "pairing with $threads thread(s): $((SECONDS - start)) s"
+        "$@"
 
     # pairing_parallel writes one file per thread; join them. The aggregate is
     # built outside the *.txt glob so it cannot read itself.
@@ -79,5 +80,5 @@ print_green "Searching for heterotypic motif hits with single CPU..."
 run_pmet_pass build/pairing_parallel single -t 1
 
 # ==================== Parallel ====================
-print_green "Searching for heterotypic motif hits with $parallel_threads threads..."
-run_pmet_pass parallel "$parallel_threads"
+print_green "Searching for heterotypic motif hits with pairing_parallel..."
+run_pmet_pass build/pairing_parallel parallel -t "$parallel_threads"
