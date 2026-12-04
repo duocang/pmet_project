@@ -4,6 +4,12 @@
 log()       { printf '%s\n' "$*"; }
 die()       { printf 'error: %s\n' "$*" >&2; exit 1; }
 need_file() { [[ -s $1 ]] || die "${2:-file} missing or empty: $1"; }
+need_unpacked() {
+    local f
+    for f in "$@"; do
+        [[ $(od -An -tx1 -N2 "$f" | tr -d ' \n') != 1f8b ]] || die "$f is compressed: run gunzip on it first"
+    done
+}
 need_cmd()  { local c; for c in "$@"; do command -v "$c" >/dev/null || die "required tool not found: $c"; done; }
 need_bin()  { local b; for b in "$@"; do [[ -x build/$b ]] || die "build/$b not found — run 'make build'"; done; }
 
@@ -21,10 +27,8 @@ yes_no() {
 # ChrM, MT; ChrC, Pt) are rewritten to the FASTA's, in a copy. Stops if most of
 # the annotation still has no sequence; a few scaffolds may be missing.
 match_chromosomes() {  # <genome.fa> <annotation.gff3> <copy>
-    local f names
-    for f in "$1" "$2"; do
-        [[ $(od -An -tx1 -N2 "$f" | tr -d ' \n') != 1f8b ]] || die "$f is compressed: run gunzip on it first"
-    done
+    local names
+    need_unpacked "$1" "$2"
     names=$(export LC_ALL=C; awk '
         function plain(n) {
             n = tolower(n)

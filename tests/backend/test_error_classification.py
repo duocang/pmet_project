@@ -63,6 +63,11 @@ PERMANENT_FIXTURES = {
         "error: genome.fa is compressed: run gunzip on it first",
     "another_assembly":
         "error: sequence 1 has 200 bases, but 201 in the annotation: use a FASTA and a GFF3 of the same assembly",
+    # scripts/indexing/interval_lengths.py
+    "intervals_without_sequence":
+        "error: no interval has 20 known bases",
+    "intervals_not_fasta":
+        "error: no FASTA records in peaks.fa",
     "no_gene_indexed":
         "error: no gene in genes.txt is in the index universe",
     # scripts/indexing/build_promoters.py

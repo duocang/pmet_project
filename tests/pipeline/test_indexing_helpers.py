@@ -11,7 +11,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "scripts" / "indexing"))
 
-from interval_lengths import lengths  # noqa: E402
+from interval_lengths import records  # noqa: E402
 import collapse_element_fimohits as collapse  # noqa: E402
 
 
@@ -22,10 +22,10 @@ def write(text: str) -> Path:
     return Path(handle.name)
 
 
-class LengthTests(unittest.TestCase):
+class RecordTests(unittest.TestCase):
     def test_first_record_wins_and_whitespace_is_ignored(self):
         source = write(">a desc\nACGT\nAC\n>b\r\nAC GT\r\n>a\nTTTTTTTTTT\n>c\n")
-        self.assertEqual(lengths(source), {"a": 6, "b": 4, "c": 0})
+        self.assertEqual(list(records(source)), [("a", "ACGTAC"), ("b", "ACGT"), ("c", "")])
 
 
 class CollapseTests(unittest.TestCase):

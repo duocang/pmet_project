@@ -54,6 +54,8 @@ NON_RETRYABLE_ERROR_SNIPPETS = (
     "same assembly",
     "is compressed",
     "no promoter found",
+    "no FASTA records",
+    "no interval has",
     "no motif has a hit",
     "error: motif name",
     "start and end must be numbers",

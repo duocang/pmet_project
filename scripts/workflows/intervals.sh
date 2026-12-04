@@ -46,6 +46,7 @@ shift $((OPTIND - 1))
 need_file "$fasta" "interval FASTA"
 need_file "$meme" "motif library"
 need_file "$genes" "interval list"
+need_unpacked "$fasta" "$meme" "$genes"
 need_cmd fasta-get-markov python3
 need_bin pmet_index pmet_pairing
 
@@ -55,12 +56,12 @@ fresh_dir "$index"
 fresh_dir "$out"
 mkdir -p "$index/fimohits"
 
-# FIMO motif ids must match IC.txt, which is upper-cased.
-motifs=$(mktemp)
-trap 'rm -f "${motifs:?}"' EXIT
-awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$motifs"
+tmp=$(mktemp -d)
+trap 'rm -rf "${tmp:?}"' EXIT
+# Motif ids must match IC.txt, which is upper-cased.
+awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$tmp/motifs.meme"
 
-python3 scripts/indexing/interval_lengths.py "$fasta" "$index/promoter_lengths.txt"
+python3 scripts/indexing/interval_lengths.py "$fasta" "$tmp/intervals.fa" "$index/promoter_lengths.txt"
 cut -f1 "$index/promoter_lengths.txt" > "$index/universe.txt"
 
 # Keeping every interval for every motif leaves nothing to enrich: the pairing
@@ -73,15 +74,16 @@ if (( topn > most )); then
     topn=$most
 fi
 
-fasta-get-markov "$fasta" > "$index/genome.bg"
+fasta-get-markov "$tmp/intervals.fa" > "$index/genome.bg"
 python3 scripts/indexing/calculate_ic_from_meme.py "$meme" "$index/IC.txt"
 
 monitor=$(start_fimo_monitor "$index/fimohits" "$(count_motifs "$meme")" indexing 1 3 "$label")
 OMP_NUM_THREADS=$threads build/pmet_index \
     --no-qvalue --text --verbosity 1 --thresh "$fimo" --topn "$topn" --topk "$maxk" \
     --bgfile "$index/genome.bg" --oc "$index" \
-    "$motifs" "$fasta" "$index/promoter_lengths.txt"
+    "$tmp/motifs.meme" "$tmp/intervals.fa" "$index/promoter_lengths.txt"
 stop_fimo_monitor "$monitor"
+[[ -n $(ls "$index/fimohits") ]] || die "no motif has a hit at -f $fimo"
 rm -rf "${index:?}/memefiles"
 python3 scripts/indexing/check_homotypic_contract.py "$index" || die "index failed validation"
 

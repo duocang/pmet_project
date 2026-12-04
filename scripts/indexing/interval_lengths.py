@@ -1,48 +1,63 @@
 #!/usr/bin/env python3
-"""Write "<id>\\t<length>" for every sequence in a FASTA file.
+"""Copy the usable sequences of a FASTA file and list their lengths.
 
-    interval_lengths.py <input.fasta> <lengths.tsv>
+    interval_lengths.py <input.fasta> <usable.fasta> <lengths.tsv>
 
 The id is the header up to the first whitespace. Repeated ids keep the first
-record.
+record. Sequences with fewer than 20 known bases are left out: hardly any motif
+fits, so they would only pad the background.
 """
 
 from __future__ import annotations
 
 import sys
 from pathlib import Path
+from typing import Iterator
+
+MIN_KNOWN = 20
 
 
-def lengths(source: Path) -> dict[str, int]:
-    found: dict[str, int] = {}
-    current = None
-    with source.open() as handle:
+def records(source: Path) -> Iterator[tuple[str, str]]:
+    seen: set[str] = set()
+    name, parts = None, []
+    with source.open(encoding="utf-8", errors="replace") as handle:
         for line in handle:
             if line.startswith(">"):
+                if name is not None:
+                    yield name, "".join(parts)
                 words = line[1:].split()
-                name = words[0] if words else ""
-                current = None if name in found else name
-                if current is not None:
-                    found[current] = 0
-            elif current is not None:
-                found[current] += len("".join(line.split()))
-    return found
+                name, parts = words[0] if words else "", []
+                if name in seen:
+                    name = None
+                else:
+                    seen.add(name)
+            elif name is not None:
+                parts.extend(line.split())
+    if name is not None:
+        yield name, "".join(parts)
 
 
 def main() -> int:
-    if len(sys.argv) != 3:
+    if len(sys.argv) != 4:
         print(__doc__, file=sys.stderr)
         return 2
-    table = lengths(Path(sys.argv[1]))
-    if not table:
-        print(f"error: no FASTA records in {sys.argv[1]}", file=sys.stderr)
+    kept, dropped = 0, []
+    with open(sys.argv[2], "w") as fasta, open(sys.argv[3], "w") as lengths:
+        for name, sequence in records(Path(sys.argv[1])):
+            if len(sequence) - sequence.upper().count("N") < MIN_KNOWN:
+                dropped.append(name)
+                continue
+            fasta.write(f">{name}\n{sequence}\n")
+            lengths.write(f"{name}\t{len(sequence)}\n")
+            kept += 1
+    if not kept:
+        reason = f"no interval has {MIN_KNOWN} known bases" if dropped else f"no FASTA records in {sys.argv[1]}"
+        print(f"error: {reason}", file=sys.stderr)
         return 1
-    empty = [name for name, size in table.items() if not size]
-    if empty:
-        print(f"error: no sequence for: {', '.join(empty[:5])}", file=sys.stderr)
-        return 1
-    with open(sys.argv[2], "w") as out:
-        out.writelines(f"{name}\t{size}\n" for name, size in table.items())
+    if dropped:
+        more = " ..." if len(dropped) > 5 else ""
+        print(f"{len(dropped)} interval(s) with fewer than {MIN_KNOWN} known bases left out: "
+              f"{', '.join(dropped[:5])}{more}")
     return 0
 
 

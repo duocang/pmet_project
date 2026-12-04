@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import random
 import shutil
@@ -59,15 +60,31 @@ class IntervalTests(unittest.TestCase):
         self.assertEqual(kept, "40")
         self.assertIn("-n 5000 lowered to 40", self.run_.stdout)
 
-    def test_an_empty_sequence_stops_the_run_before_the_scan(self):
-        fasta = self.tmp / "empty.fa"
-        fasta.write_text(self.fasta.read_text() + ">blank\n")
-        index = self.tmp / "unscanned"
-        done = workflow("intervals.sh", "-s", fasta, "-m", MOTIFS, "-g", self.list,
-                        "-o", index, "-x", self.tmp / "unpaired")
-        self.assertNotEqual(done.returncode, 0)
-        self.assertIn("no sequence for: blank", done.stderr)
-        self.assertFalse((index / "binomial_thresholds.txt").exists())
+    def intervals(self, name, fasta, *args):
+        return workflow("intervals.sh", "-s", fasta, "-m", MOTIFS, "-g", self.list,
+                        "-o", self.tmp / name, "-x", self.tmp / f"{name}_pairs", *args)
+
+    def test_intervals_without_20_known_bases_are_left_out(self):
+        fasta = self.tmp / "short.fa"
+        fasta.write_text(f">blank\n>gap\n{'N' * 300}\n>short\n{'ACGT' * 4}\n" + self.fasta.read_text())
+        done = self.intervals("short", fasta)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertIn("left out: blank, gap, short", done.stdout)
+        self.assertEqual((self.tmp / "short" / "universe.txt").read_text().splitlines(), NAMES)
+
+    def test_unusable_input_is_named(self):
+        packed = self.tmp / "peaks.fa.gz"
+        packed.write_bytes(gzip.compress(self.fasta.read_bytes()))
+        short = self.tmp / "all_short.fa"
+        short.write_text(">a\nACGT\n")
+        for name, fasta, args, message in (
+                ("packed", packed, (), "is compressed"),
+                ("all_short", short, (), "no interval has 20 known bases"),
+                ("hitless", self.fasta, ("-f", "1e-12"), "no motif has a hit")):
+            with self.subTest(name):
+                done = self.intervals(name, fasta, *args)
+                self.assertNotEqual(done.returncode, 0)
+                self.assertIn(message, done.stderr)
 
 
 if __name__ == "__main__":
