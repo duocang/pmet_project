@@ -45,9 +45,10 @@ ADMIN_COOKIE = "pmet_admin"
 # endpoint deserves a tighter, login-specific rule that lives next to
 # the code it protects so a future operator can audit the policy
 # without crawling the nginx config.
-_LOGIN_FAILURE_WINDOW_SEC = 300   # 5 min sliding window
+_LOGIN_FAILURE_WINDOW_SEC = 15 * 60   # 15 min sliding window
 _LOGIN_MAX_FAILURES = 5
-_LOGIN_LOCKOUT_SEC = 60
+# Long enough that guessing by hand is pointless, short enough for an admin who mistyped.
+_LOGIN_LOCKOUT_SEC = 15 * 60
 _login_failures: dict[str, list[float]] = defaultdict(list)
 _login_lockouts: dict[str, float] = {}
 _login_lock = Lock()
