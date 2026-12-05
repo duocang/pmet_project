@@ -41,7 +41,7 @@ export default function TaskResult({ rows, onShowAll }: { rows: MotifResult[]; o
 
   return (
     <div className="grid items-start gap-x-12 gap-y-10 lg:grid-cols-12">
-      <section className="relative lg:col-span-7">
+      <section className="relative min-w-0 lg:col-span-7">
         <h2 className="mb-4 flex flex-wrap gap-x-5 gap-y-1.5 text-xs font-normal text-slate-600">
           {heatmap.clusters.map((cluster) => (
             <span key={cluster}>
@@ -77,7 +77,7 @@ export default function TaskResult({ rows, onShowAll }: { rows: MotifResult[]; o
         />
       </section>
 
-      <section className="lg:col-span-5">
+      <section className="min-w-0 lg:col-span-5">
         <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
           <h2 className="text-lg font-bold">{t('task.result.top')}</h2>
           {onShowAll ? (

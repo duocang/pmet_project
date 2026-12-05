@@ -98,7 +98,7 @@ export default function DataPage() {
                 <tbody>
                   {shown.map((entry) => (
                     <tr key={entry.name}>
-                      <td className="min-w-[220px] max-w-sm">
+                      <td className="min-w-[10rem] max-w-sm sm:min-w-[220px]">
                         {entry.description ? (
                           <details>
                             <summary className="cursor-pointer font-medium italic text-slate-900">{entry.humanized}</summary>
@@ -108,8 +108,8 @@ export default function DataPage() {
                           <span className="font-medium italic text-slate-900">{entry.humanized}</span>
                         )}
                       </td>
-                      <td className="mono break-all text-xs"><FileLink name={entry.genome_name} href={entry.genome_link} /></td>
-                      <td className="mono break-all text-xs"><FileLink name={entry.annotation_name} href={entry.annotation_link} /></td>
+                      <td className="mono min-w-[11rem] break-all text-xs"><FileLink name={entry.genome_name} href={entry.genome_link} /></td>
+                      <td className="mono min-w-[11rem] break-all text-xs"><FileLink name={entry.annotation_name} href={entry.annotation_link} /></td>
                     </tr>
                   ))}
                   {shown.length === 0 && (
@@ -137,7 +137,7 @@ export default function DataPage() {
                   {databases.map((db) => (
                     <tr key={db.name}>
                       <td className="font-medium text-slate-900">{db.humanized}</td>
-                      <td className="mono break-all text-xs">
+                      <td className="mono min-w-[11rem] break-all text-xs">
                         {db.local_file ? (
                           <a href={apiUrl.motifDatabaseFile(db.name)} download={db.local_file.filename} className="text-primary-700 hover:underline">
                             {db.local_file.filename}

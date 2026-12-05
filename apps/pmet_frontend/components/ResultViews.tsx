@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import type { MotifResult } from '@/lib/pmetFile';
 import { PairDetail } from './PairSide';
+import { useShowOnPhone } from '@/lib/useShowOnPhone';
 
 const logP = (p: number) => -Math.log10(Math.max(p, 1e-300));
 const pairName = (r: MotifResult) => [r.motif1, r.motif2].sort().join(' × ');
@@ -16,8 +17,13 @@ interface ViewProps {
 }
 
 /** A box beside a view: what was clicked, or a hint. */
-function Side({ children }: { children: React.ReactNode }) {
-  return <aside className="min-w-0 rounded-lg border border-hairline bg-surface p-4 text-sm lg:sticky lg:top-20">{children}</aside>;
+function Side({ children, focus }: { children: React.ReactNode; focus?: unknown }) {
+  const box = useShowOnPhone<HTMLElement>(focus);
+  return (
+    <aside ref={box} className="min-w-0 scroll-mt-20 rounded-lg border border-hairline bg-surface p-4 text-sm lg:sticky lg:top-20">
+      {children}
+    </aside>
+  );
 }
 
 function PairList({ rows, colourOf, label, onOpen }: { rows: MotifResult[]; colourOf: (c: string) => string; label: (r: MotifResult) => string; onOpen: (r: MotifResult) => void }) {
@@ -98,24 +104,45 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
   const radius = (share: number) => 3.5 + 7.5 * (most > least ? (share - least) / (most - least) : 1);
   const strength = (p: number) => 0.25 + (0.75 * (logP(p) - low)) / (high - low || 1);
 
+  // The columns narrow to fit the screen, down to a dot's width; names then slant.
+  const frame = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState(900);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setRoom(element.clientWidth));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
   const ROW = 22;
-  const COL = 124;
-  const LEFT = 190;
-  const TOP = 34;
-  const width = LEFT + clusters.length * COL;
+  const LEFT = Math.min(190, Math.round(Math.max(4, ...pairs.map((p) => p.name.length)) * 6.7 + 20));
+  const longestCluster = Math.max(...clusters.map((c) => Math.min(c.length, 22)));
+  const fit = (spare: number) => Math.max(38, Math.min(124, Math.floor((room - LEFT - 8 - spare) / Math.max(1, clusters.length))));
+  const tilt = longestCluster * 7.2 > fit(0) - 8;
+  // A slanted name reaches past its column: keep room for the last one.
+  const TAIL = tilt ? Math.max(0, Math.round(longestCluster * 4.2 - fit(0) / 2)) : 0;
+  const COL = fit(TAIL);
+  const TOP = tilt ? Math.round(26 + longestCluster * 6) : 34;
+  const width = LEFT + clusters.length * COL + TAIL;
   const sizes = most > least ? [least, (least + most) / 2, most] : [most];
   const pct = (share: number) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0">
-        <div className="overflow-x-auto">
+        <div ref={frame} className="overflow-x-auto">
           <svg width={width + 8} height={TOP + pairs.length * ROW + 8} className="font-mono text-[11px]" onPointerLeave={() => setHover(null)}>
             {clusters.map((c, j) => (
               <g key={c}>
                 <rect x={LEFT + j * COL + 4} y={TOP - 6} width={COL - 8} height={pairs.length * ROW + 10} rx="6" className={j % 2 ? 'fill-transparent' : 'fill-slate-100'} opacity="0.6" />
-                <text x={LEFT + j * COL + COL / 2} y={TOP - 14} textAnchor="middle" className="fill-slate-900 font-sans text-[12px] font-semibold">
-                  {c.length > 17 ? `${c.slice(0, 16)}…` : c}
+                <text
+                  x={LEFT + j * COL + COL / 2}
+                  y={TOP - 14}
+                  textAnchor={tilt ? 'start' : 'middle'}
+                  transform={tilt ? `rotate(-55 ${LEFT + j * COL + COL / 2} ${TOP - 14})` : undefined}
+                  className="fill-slate-900 font-sans text-[12px] font-semibold"
+                >
+                  {c.length > (tilt ? 22 : 17) ? `${c.slice(0, tilt ? 21 : 16)}…` : c}
                   <title>{c}</title>
                 </text>
               </g>
@@ -154,7 +181,7 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
           </svg>
         </div>
       </div>
-      <Side>
+      <Side focus={open}>
         {open ? (
           <PairDetail pair={open} rows={rows} colourOf={colourOf} onOpen={setOpen} onBack={() => setOpen(null)} backLabel={t('viz.side.close')} />
         ) : (
@@ -347,7 +374,7 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
     const element = frame.current;
     if (!element) return;
     const measure = () =>
-      setSize({ width: Math.max(480, Math.round(element.clientWidth)), height: Math.max(480, Math.min(960, window.innerHeight - 200)) });
+      setSize({ width: Math.max(400, Math.round(element.clientWidth)), height: Math.max(440, Math.min(960, window.innerHeight - 200)) });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
@@ -366,7 +393,8 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
     return set;
   }, [rows, focus]);
   const lit = (id: string) => !focus || id === focus || partners.has(id);
-  const labelled = new Set(nodes.slice(0, LABELLED).map((n) => n.id));
+  // A phone has room for fewer names; the rest show on a tap.
+  const labelled = new Set(nodes.slice(0, size.width < 600 ? 10 : LABELLED).map((n) => n.id));
   const mine = open ? rows.filter((r) => r.motif1 === open || r.motif2 === open).sort((a, b) => a.p_adj_bonf - b.p_adj_bonf) : [];
   const select = (id: string | null) => {
     setPair(null);
@@ -497,7 +525,7 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
           ))}
         </p>
       </div>
-      <Side>
+      <Side focus={pair ?? open}>
         {pair ? (
           <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open ?? t('viz.side.close')} />
         ) : open ? (
@@ -1132,7 +1160,7 @@ export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
       </div>
         )}
       </div>
-      <Side>
+      <Side focus={pair ?? open}>
         {pair ? (
           <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open?.gene ?? t('viz.side.close')} />
         ) : open ? (
@@ -1437,7 +1465,7 @@ export function MotifTable({ rows, clusters, colourOf }: ViewProps) {
           </table>
         </div>
       </div>
-      <Side>
+      <Side focus={pair ?? open}>
         {pair ? (
           <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open ?? t('viz.side.close')} />
         ) : picked ? (

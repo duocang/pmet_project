@@ -49,7 +49,14 @@ export default function ResultWorkspace({ rows, failed, received, onRetry, name,
   useLayoutEffect(() => {
     const place = () => {
       const tab = bar.current?.querySelector<HTMLElement>('[aria-selected="true"]');
-      if (tab) setLine({ left: tab.offsetLeft, width: tab.offsetWidth });
+      if (tab) {
+        setLine({ left: tab.offsetLeft, width: tab.offsetWidth });
+        // Bring the tab into view when the row scrolls sideways; the page itself stays put.
+        const row = bar.current!;
+        if (tab.offsetLeft < row.scrollLeft) row.scrollTo({ left: tab.offsetLeft - 16, behavior: 'smooth' });
+        else if (tab.offsetLeft + tab.offsetWidth > row.scrollLeft + row.clientWidth)
+          row.scrollTo({ left: tab.offsetLeft + tab.offsetWidth - row.clientWidth + 16, behavior: 'smooth' });
+      }
     };
     place();
     window.addEventListener('resize', place);
@@ -96,7 +103,12 @@ export default function ResultWorkspace({ rows, failed, received, onRetry, name,
 
   return (
     <div>
-      <div ref={bar} role="tablist" className="relative flex flex-wrap gap-x-8 border-b border-hairline text-sm">
+      {/* One row: on a phone it scrolls sideways instead of wrapping, so the underline stays under its tab. */}
+      <div
+        ref={bar}
+        role="tablist"
+        className="relative flex gap-x-6 overflow-x-auto overflow-y-hidden border-b border-hairline text-sm [scrollbar-width:none] sm:gap-x-8 [&::-webkit-scrollbar]:hidden"
+      >
         {VIEWS.map((v) => (
           <button
             key={v}
@@ -104,7 +116,7 @@ export default function ResultWorkspace({ rows, failed, received, onRetry, name,
             role="tab"
             aria-selected={view === v}
             onClick={() => show(v)}
-            className={`py-3 transition-colors duration-300 ${view === v ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
+            className={`shrink-0 whitespace-nowrap py-3 transition-colors duration-300 ${view === v ? 'text-slate-900' : 'text-slate-600 hover:text-slate-900'}`}
           >
             {/* Bold without a jump: the bold width is always reserved. */}
             <span className="grid">
@@ -116,7 +128,7 @@ export default function ResultWorkspace({ rows, failed, received, onRetry, name,
         {line && (
           <span
             aria-hidden="true"
-            className="tab-line absolute -bottom-px h-0.5 rounded-full bg-primary-700"
+            className="tab-line absolute bottom-0 h-0.5 rounded-full bg-primary-700"
             style={{ transform: `translateX(${line.left}px)`, width: line.width }}
           />
         )}
