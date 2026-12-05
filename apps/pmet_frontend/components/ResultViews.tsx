@@ -1325,7 +1325,21 @@ export function MotifTable({ rows, clusters, colourOf }: ViewProps) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [pair, setPair] = useState<MotifResult | null>(null);
+  // A motif pointed at in the panel, marked in the table.
+  const [glow, setGlow] = useState<string | null>(null);
+  const [copied, setCopied] = useState<string | null>(null);
+  const copy = (key: string, list: string[]) => navigator.clipboard?.writeText(list.join('\n')).then(() => setCopied(key));
   const table = useMemo(() => motifTable(rows), [rows]);
+  const clusterSize = useMemo(() => new Map(rows.map((r) => [r.cluster, r.cluster_genes])), [rows]);
+  const shared = useMemo(() => table.filter((m) => m.byCluster.size > 1).sort((a, b) => b.byCluster.size - a.byCluster.size || b.total - a.total), [table]);
+  const select = (motif: string | null) => {
+    setPair(null);
+    setCopied(null);
+    setGlow(null);
+    setOpen(motif);
+  };
+  // A motif's row: the panel points at it, the table marks it.
+  const point = (motif: string) => ({ onPointerEnter: () => setGlow(motif), onPointerLeave: () => setGlow(null) });
   const most = Math.max(1, ...table.flatMap((m) => [...m.byCluster.values()]));
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -1340,6 +1354,7 @@ export function MotifTable({ rows, clusters, colourOf }: ViewProps) {
   }, [table, query, sort]);
   const picked = table.find((m) => m.motif === open);
   const mine = open ? rows.filter((r) => r.motif1 === open || r.motif2 === open).sort((a, b) => a.p_adj_bonf - b.p_adj_bonf) : [];
+  const kin = picked ? table.filter((m) => m.family === picked.family && m.motif !== picked.motif).sort((a, b) => b.total - a.total) : [];
   const head = (key: MotifSort, label: string, className = '') => (
     <th className={`!px-2 ${className}`}>
       <button type="button" onClick={() => setSort(key)} className={`hover:text-slate-900 ${sort === key ? 'font-semibold text-slate-900' : ''}`}>
@@ -1386,11 +1401,8 @@ export function MotifTable({ rows, clusters, colourOf }: ViewProps) {
                 return (
                   <tr
                     key={m.motif}
-                    onClick={() => {
-                      setPair(null);
-                      setOpen(on ? null : m.motif);
-                    }}
-                    className={`cursor-pointer ${on ? 'bg-primary-50' : 'hover:bg-slate-50'}`}
+                    onClick={() => select(on ? null : m.motif)}
+                    className={`cursor-pointer transition-colors ${on ? 'bg-primary-50' : glow === m.motif ? 'bg-slate-100' : 'hover:bg-slate-50'}`}
                   >
                     <td className="mono !py-2 !pl-4 font-medium text-slate-900">{m.motif}</td>
                     <td className="!px-2 !py-2 text-slate-600">{m.family}</td>
@@ -1430,53 +1442,156 @@ export function MotifTable({ rows, clusters, colourOf }: ViewProps) {
           <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open ?? t('viz.side.close')} />
         ) : picked ? (
           <>
-            <button type="button" onClick={() => setOpen(null)} className="text-sm text-slate-600 hover:text-slate-900">
-              ← {t('viz.side.close')}
+            <button type="button" onClick={() => select(null)} className="text-sm text-slate-600 hover:text-slate-900">
+              ← {t('viz.motif.all')}
             </button>
             <h3 className="mono mt-3 text-xl font-semibold text-slate-900">{picked.motif}</h3>
             <p className="mt-1 text-xs text-slate-600">{t('viz.motif.family_of').replace('{f}', picked.family)}</p>
-            <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5">
-              <div>
-                <dd className="mono text-lg font-semibold text-slate-900">{picked.total}</dd>
-                <dt className="text-[11px] text-slate-600">{t('viz.gene.pairs')}</dt>
-              </div>
-              <div>
-                <dd className="mono text-lg font-semibold text-slate-900">{picked.byCluster.size}</dd>
-                <dt className="text-[11px] text-slate-600">{t('viz.motif.clusters')}</dt>
-              </div>
+            <dl className={STATS}>
+              <Stat value={picked.total} label={t('viz.net.stat.pairs')} />
+              <Stat value={new Set(mine.map((r) => (r.motif1 === open ? r.motif2 : r.motif1))).size} label={t('viz.net.stat.partners')} />
+              <Stat value={picked.best.p_adj_bonf.toExponential(1)} label={t('viz.net.stat.best')} />
             </dl>
             <ClusterBar counts={picked.byCluster} clusters={clusters} colourOf={colourOf} />
+
+            <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.motif.genes')}</h4>
+            <ul className="mt-2 space-y-2 text-xs">
+              {clusters
+                .filter((c) => picked.byCluster.has(c))
+                .map((c) => {
+                  const genes = [...new Set(mine.filter((r) => r.cluster === c).flatMap((r) => r.genes).filter(Boolean))].sort();
+                  const size = clusterSize.get(c) ?? 0;
+                  return (
+                    <li key={c}>
+                      <p className="flex items-center gap-2">
+                        <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: colourOf(c) }} />
+                        <span className="min-w-0 flex-1 truncate text-slate-700" title={c}>{c}</span>
+                        <span className="mono text-slate-900">
+                          {genes.length}
+                          <span className="text-slate-500"> / {size}</span>
+                        </span>
+                        <button type="button" onClick={() => copy(`g${c}`, genes)} className="font-medium text-primary-700 hover:underline">
+                          {copied === `g${c}` ? t('viz.panel.copied') : t('viz.motif.copy')}
+                        </button>
+                      </p>
+                      <span className="mt-1 ml-4 block h-1.5 rounded-full bg-slate-100">
+                        <i className="block h-1.5 rounded-full" style={{ width: `${size ? (100 * genes.length) / size : 0}%`, background: colourOf(c) }} />
+                      </span>
+                    </li>
+                  );
+                })}
+            </ul>
+            <p className="mt-1.5 text-[11px] text-slate-500">{t('viz.motif.genes.note')}</p>
+
             <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.net.partners')}</h4>
-            <PairList rows={mine} colourOf={colourOf} label={(r) => (r.motif1 === open ? r.motif2 : r.motif1)} onOpen={setPair} />
+            {clusters
+              .filter((c) => picked.byCluster.has(c))
+              .map((c) => (
+                <section key={c} className="mt-2">
+                  <p className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                    <i className="h-2 w-2 rounded-sm" style={{ background: colourOf(c) }} />
+                    <span className="truncate">{c}</span>
+                    <span className="ml-auto font-normal text-slate-500">{picked.byCluster.get(c)}</span>
+                  </p>
+                  <ul className="mt-1 divide-y divide-hairline">
+                    {mine
+                      .filter((r) => r.cluster === c)
+                      .map((r) => {
+                        const other = r.motif1 === open ? r.motif2 : r.motif1;
+                        return (
+                          <li key={`${r.cluster}${r.motif_pair}`}>
+                            <button type="button" onClick={() => setPair(r)} {...point(other)} className="group flex w-full items-center gap-2 py-1.5 pl-4 text-left text-xs">
+                              <span className="mono min-w-0 flex-1 truncate text-slate-900 group-hover:text-primary-700">{other}</span>
+                              <span className="mono shrink-0 whitespace-nowrap text-slate-600">{r.p_adj_bonf.toExponential(1)} ›</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                  </ul>
+                </section>
+              ))}
+
+            {picked.family !== 'other' && kin.length > 0 && (
+              <>
+                <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.motif.kin').replace('{f}', picked.family)}</h4>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {kin.map((m) => (
+                    <button
+                      key={m.motif}
+                      type="button"
+                      onClick={() => select(m.motif)}
+                      {...point(m.motif)}
+                      className="mono rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] text-slate-700 hover:border-primary-700"
+                    >
+                      {m.motif} <span className="text-slate-400">{m.total}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </>
         ) : (
           <>
-            <h3 className="font-semibold text-slate-900">{t('viz.motif.side.title')}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('viz.motif.side.body')}</p>
-            <ul className="mt-4 space-y-2 text-xs">
+            <dl className={`${STATS} !mt-0`}>
+              <Stat value={table.length} label={t('viz.net.stat.motifs')} />
+              <Stat value={table.length - shared.length} label={t('viz.motif.stat.one')} />
+              <Stat value={shared.length} label={t('viz.motif.stat.shared')} />
+            </dl>
+
+            <h3 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.motif.side.title')}</h3>
+            <ul className="mt-2 space-y-3 text-xs">
               {clusters.map((c) => {
-                const only = table.filter((m) => m.byCluster.size === 1 && m.byCluster.has(c));
+                const only = table.filter((m) => m.byCluster.size === 1 && m.byCluster.has(c)).sort((a, b) => b.total - a.total);
                 return (
                   <li key={c}>
                     <p className="flex items-center gap-2 text-slate-700">
-                      <i className="h-2 w-2 rounded-sm" style={{ background: colourOf(c) }} />
-                      <span className="truncate font-medium">{c}</span>
-                      <span className="ml-auto text-slate-500">{t('viz.motif.only').replace('{n}', String(only.length))}</span>
+                      <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: colourOf(c) }} />
+                      <span className="min-w-0 flex-1 truncate font-medium">{c}</span>
+                      <span className="text-slate-500">{t('viz.motif.only').replace('{n}', String(only.length))}</span>
+                      {only.length > 0 && (
+                        <button type="button" onClick={() => copy(`o${c}`, only.map((m) => m.motif))} className="font-medium text-primary-700 hover:underline">
+                          {copied === `o${c}` ? t('viz.panel.copied') : t('viz.motif.copy')}
+                        </button>
+                      )}
                     </p>
-                    <p className="mono mt-1 flex flex-wrap gap-1 pl-4">
-                      {only
-                        .sort((a, b) => b.total - a.total)
-                        .slice(0, 8)
-                        .map((m) => (
-                          <button key={m.motif} type="button" onClick={() => setOpen(m.motif)} className="rounded border border-hairline px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-primary-700">
-                            {m.motif}
-                          </button>
-                        ))}
+                    <p className="mono mt-1.5 flex flex-wrap gap-1 pl-4">
+                      {only.slice(0, 10).map((m) => (
+                        <button
+                          key={m.motif}
+                          type="button"
+                          onClick={() => select(m.motif)}
+                          {...point(m.motif)}
+                          className="rounded border border-hairline px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-primary-700"
+                        >
+                          {m.motif} <span className="text-slate-400">{m.total}</span>
+                        </button>
+                      ))}
+                      {only.length > 10 && <span className="self-center px-1 text-[11px] text-slate-500">+{only.length - 10}</span>}
                     </p>
                   </li>
                 );
               })}
             </ul>
+
+            {shared.length > 0 && (
+              <>
+                <h3 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.motif.shared')}</h3>
+                <ul className="mt-1 divide-y divide-hairline">
+                  {shared.slice(0, 10).map((m) => (
+                    <li key={m.motif}>
+                      <button type="button" onClick={() => select(m.motif)} {...point(m.motif)} className="group flex w-full items-center gap-2 py-1.5 text-left text-xs">
+                        <span className="mono min-w-0 flex-1 truncate text-slate-900 group-hover:text-primary-700">{m.motif}</span>
+                        <span className="flex shrink-0 gap-0.5">
+                          {clusters.map((c) => (m.byCluster.has(c) ? <i key={c} className="h-2 w-2 rounded-full" style={{ background: colourOf(c) }} title={c} /> : null))}
+                        </span>
+                        <span className="mono w-6 shrink-0 text-right text-slate-600">{m.total}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+            <p className="mt-5 border-t border-hairline pt-3 text-[11px] leading-relaxed text-slate-500">{t('viz.motif.side.body')}</p>
           </>
         )}
       </Side>
