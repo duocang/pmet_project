@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { taskApi } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
-import { formatBytes, summarizeError } from '@/lib/runtime';
+import { formatBytes, parseTime, summarizeError } from '@/lib/runtime';
 import type { TaskResponse } from '@/lib/types';
 import TaskStatusBadge from './TaskStatusBadge';
 
@@ -31,7 +31,7 @@ export default function TaskRow({ task, showEmail, onCancel }: { task: TaskRespo
         <p className="italic">{task.indexing_species?.replace(/_/g, ' ') ?? fileName(task.fasta_file)}</p>
         <p className="mono mt-1 text-xs text-slate-600">{motifs}</p>
       </td>
-      <td className="mono whitespace-nowrap text-xs">{new Date(task.created_at).toLocaleString()}</td>
+      <td className="mono whitespace-nowrap text-xs">{parseTime(task.created_at).toLocaleString()}</td>
       <td><TaskStatusBadge status={task.effective_status ?? task.status} /></td>
       <td>
         <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs">

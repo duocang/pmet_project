@@ -1,6 +1,8 @@
 import hmac
+import os
 import re
 import secrets
+import sys
 import time
 from threading import Lock
 from typing import Optional
@@ -13,8 +15,11 @@ from typing import Optional
 # submit.
 UPLOAD_SESSION_RE = re.compile(r"^[A-Za-z0-9_\-]{1,64}$")
 SESSION_TTL_SECONDS = 60 * 60
-SESSION_UPLOAD_MAX_BYTES = 5 * 1024 * 1024 * 1024
-SESSION_UPLOAD_MAX_FILES = 8
+# The limits protect a public server. ./pmet web turns them off: there, the
+# files come from the same disk they are stored on.
+LIMITS_OFF = os.environ.get("PMET_UPLOAD_LIMITS") == "off"
+SESSION_UPLOAD_MAX_BYTES = sys.maxsize if LIMITS_OFF else 5 * 1024 * 1024 * 1024
+SESSION_UPLOAD_MAX_FILES = sys.maxsize if LIMITS_OFF else 8
 
 _SESSIONS: dict[str, dict] = {}
 _SESSIONS_LOCK = Lock()

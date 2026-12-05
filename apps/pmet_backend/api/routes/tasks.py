@@ -357,7 +357,7 @@ def _compute_task_view(task_data: dict, task_id: str) -> dict:
     completed_at = task_data.get("completed_at")
     if result_zip.exists() and persisted_status not in ("cancelled", "failed"):
         persisted_status = TaskStatus.COMPLETED.value
-        completed_at = datetime.fromtimestamp(result_zip.stat().st_mtime).isoformat()
+        completed_at = datetime.utcfromtimestamp(result_zip.stat().st_mtime).isoformat()
 
     # Result link + size. The link points at the frontend task-detail page
     # (which exposes a Download button backed by /api/tasks/<id>/download),

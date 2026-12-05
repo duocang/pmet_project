@@ -8,6 +8,7 @@ import TaskRow from '@/components/TaskRow';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useTranslation } from '@/lib/i18n';
+import { parseTime } from '@/lib/runtime';
 import { useAdminStore } from '@/lib/adminStore';
 
 // Search ?q= survives navigating away and back so results don't vanish on
@@ -128,7 +129,7 @@ function TasksPageInner() {
     if (!isAdmin) return tasks;
     return tasks.filter((task) => {
       if (modeFilter !== 'all' && task.mode !== modeFilter) return false;
-      const created = new Date(task.created_at).getTime();
+      const created = parseTime(task.created_at).getTime();
       // Both days are included.
       if (dateFrom && created < new Date(dateFrom).getTime()) return false;
       return !(dateTo && created > new Date(`${dateTo}T23:59:59`).getTime());

@@ -33,7 +33,7 @@ const CONTRIBUTORS: Contributor[] = [
       'contributors.role.researcher',
       'contributors.role.maintainer',
     ],
-    email: 'wang23@uni-muesnter.de',
+    email: 'wang23@uni-muenster.de',
     homepage: 'https://www.uni-giessen.de/de/fbz/fb09/institute/phyto/mitarbeiter/phd/wang',
   },
   {

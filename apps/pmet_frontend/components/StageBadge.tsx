@@ -14,7 +14,7 @@ export const STAGE_STYLES: Record<
 > = {
   pending:     { icon: '○', cls: 'bg-slate-50 text-slate-500 border-hairline' },
   running:     { icon: '◔', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  completed:   { icon: '✓', cls: 'bg-primary-50 text-primary-800 border-primary-100' },
+  completed:   { icon: '✓', cls: 'bg-emerald-50 text-emerald-800 border-emerald-200' },
   failed:      { icon: '✕', cls: 'bg-red-50 text-red-700 border-red-200' },
   skipped:     { icon: '⊘', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   precomputed: { icon: '↻', cls: 'bg-slate-50 text-slate-600 border-hairline' },

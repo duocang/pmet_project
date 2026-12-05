@@ -14,6 +14,7 @@ Usage: ./pmet <command> [options]
   pair        a new gene list against an existing index
   sweep       promoter runs over a grid of parameters
   fetch       download TAIR10 and the pre-computed indexes
+  web         start the web application on this machine, without Docker
 
 ./pmet <command> -h lists the options.
 USAGE
@@ -23,6 +24,7 @@ command=${1:-}
 case $command in
     promoter|intervals|elements|pair|sweep) script=scripts/workflows/$command.sh ;;
     fetch) script=scripts/fetch_data.sh ;;
+    web) script=scripts/web.sh ;;
     ''|-h|--help|help) usage; exit 0 ;;
     *) usage >&2; printf '\nerror: unknown command: %s\n' "$command" >&2; exit 2 ;;
 esac

@@ -9,7 +9,7 @@ import ParameterPanel from '@/components/ParameterPanel';
 import { EXAMPLE_FASTA, EXAMPLE_GFF3, EXAMPLE_MEME, EXAMPLE_GENE_LIST, EXAMPLE_PEAK_LIST } from '@/lib/fileExamples';
 import type { ModeParams } from '@/lib/store';
 import { AnalysisMode, EstimateResponse } from '@/lib/types';
-import { apiUrl, errorDetail, taskApi, fileApi, indexingApi, IndexingEntry, IndexingSpeciesDetail, IndexingMotifDbDetail, MotifDbCatalogEntry } from '@/lib/api';
+import { apiUrl, UPLOAD_LIMITS, errorDetail, taskApi, fileApi, indexingApi, IndexingEntry, IndexingSpeciesDetail, IndexingMotifDbDetail, MotifDbCatalogEntry } from '@/lib/api';
 import { useSettingsStore, useTaskStore } from '@/lib/store';
 import { useAdminStore } from '@/lib/adminStore';
 import { useTranslation } from '@/lib/i18n';
@@ -801,7 +801,7 @@ function SubmitPageContent() {
           </div>
         </div>
         <div className="mt-4 text-xs text-slate-500">
-          <p>{t('submit.upload.size_hint')}</p>
+          {UPLOAD_LIMITS && <p>{t('submit.upload.size_hint')}</p>}
           <details className="mt-1 group">
             <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">
               <span className="group-open:hidden">{t('submit.upload.cli_show')}</span>
