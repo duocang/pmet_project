@@ -7,7 +7,7 @@ import ResultWorkbench, { WorkbenchTab } from './ResultWorkbench';
 import TaskResult from './TaskResult';
 
 export type View = 'overview' | WorkbenchTab;
-const VIEWS: View[] = ['overview', 'heatmap', 'data', 'motifs'];
+const VIEWS: View[] = ['overview', 'heatmap', 'dots', 'network', 'genes', 'data', 'motifs'];
 
 interface Props {
   /** Null while it loads. */
@@ -31,6 +31,9 @@ export default function ResultWorkspace({ rows, failed, name, children }: Props)
   const labels: Record<View, string> = {
     overview: t('task.tab.overview'),
     heatmap: t('viz.tabs.heatmap'),
+    dots: t('viz.tabs.dots'),
+    network: t('viz.tabs.network'),
+    genes: t('viz.tabs.genes'),
     data: t('viz.tabs.data'),
     motifs: 'Motif',
   };

@@ -7,11 +7,12 @@ import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
 import PairPanel from '@/components/PairPanel';
 import PairSide from '@/components/PairSide';
 import ClusterCards from '@/components/ClusterCards';
+import { DotPlot, GeneRanking, MotifNetwork, geneRanking } from '@/components/ResultViews';
 import { useTranslation } from '@/lib/i18n';
 import { buildHeatmap, clusterColours, Entry, fills, logP, overlapColour, savePng } from '@/lib/pairHeatmap';
 import { useDark } from '@/lib/theme';
 
-export type WorkbenchTab = 'heatmap' | 'data' | 'motifs';
+export type WorkbenchTab = 'heatmap' | 'dots' | 'network' | 'genes' | 'data' | 'motifs';
 
 interface OpenPair {
   motif1: string;
@@ -113,6 +114,9 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
 
   const visible = useMemo(() => clusters.filter((c) => !hidden.includes(c)), [clusters, hidden]);
   const allVisible = visible.length === clusters.length;
+  // What the dot plot, network and gene ranking draw: the significant pairs of the clusters on show.
+  const viewRows = useMemo(() => (processed ? visible.flatMap((c) => processed.filtered[c] ?? []) : []), [processed, visible]);
+
   // The pairs each card counts and sketches: those the heatmaps draw, among their motifs.
   const cardRows = useMemo(() => {
     if (!processed) return {};
@@ -263,8 +267,29 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
     hovered ?? cellOfRow(sideHover) ?? cellOfRow(sideOpen) ?? (openAt && { row: Math.max(...openAt), col: Math.min(...openAt) });
   const hoveredEntries = hovered ? heatmap?.panels.flatMap((panel) => panel.cells[cellIndex(hovered.row, hovered.col)] ?? []) : [];
 
+  const saveTsv = (suffix: string, lines: (string | number)[][]) => {
+    const url = URL.createObjectURL(new Blob([lines.map((l) => l.join('\t')).join('\n') + '\n'], { type: 'text/tab-separated-values' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${fileName.replace(/\.(txt|tsv)$/i, '') || 'pmet'}_${suffix}.tsv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
   const downloads = {
     heatmap: { run: downloadHeatmap, label: t('viz.heat.download.button') },
+    dots: { run: downloadTsv, label: t('viz.data.download') },
+    network: {
+      run: () => saveTsv('network', [['cluster', 'motif1', 'motif2', 'p_adj_bonf'], ...viewRows.map((r) => [r.cluster, r.motif1, r.motif2, r.p_adj_bonf])]),
+      label: t('viz.net.download'),
+    },
+    genes: {
+      run: () =>
+        saveTsv('top_genes', [
+          ['cluster', 'gene', 'significant_pairs', 'pairs'],
+          ...visible.flatMap((c) => geneRanking(viewRows, c).slice(0, 100).map(([g, rs]) => [c, g, rs.length, rs.map((r) => `${r.motif1}x${r.motif2}`).join(';')])),
+        ]),
+      label: t('viz.gene.download'),
+    },
     data: { run: downloadTsv, label: t('viz.data.download') },
     motifs: { run: downloadMotifsTsv, label: t('viz.motifs.download') },
   };
@@ -511,6 +536,12 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
               </div>
             )}
           </div>
+        ) : tab === 'dots' ? (
+          <DotPlot rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
+        ) : tab === 'network' ? (
+          <MotifNetwork rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
+        ) : tab === 'genes' ? (
+          <GeneRanking rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'data' ? (
           <div>
             <div className="overflow-x-auto rounded-lg border border-hairline bg-surface">
