@@ -28,7 +28,7 @@ There is no separate build step: the first `./pmet` run compiles the engines.
 The repository contains a small example, so this works right away:
 
 ```bash
-./pmet pair -d data/examples/pair -g data/examples/pair/gene.txt
+./pmet pair -d data/examples/index -g data/examples/genes.txt
 ```
 
 It ends with a summary line, and the table is in `results/cli/pair/motif_output.txt`:
@@ -276,7 +276,7 @@ cd pmet_project
 仓库自带一份小示例，可以直接运行：
 
 ```bash
-./pmet pair -d data/examples/pair -g data/examples/pair/gene.txt
+./pmet pair -d data/examples/index -g data/examples/genes.txt
 ```
 
 最后一行是结果摘要，表格在 `results/cli/pair/motif_output.txt`：

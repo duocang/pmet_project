@@ -37,34 +37,57 @@ You need Rust 1.88, Python 3.11, Node 20 and Redis, or newer. On a Mac: `brew in
 
 ## Use the command line only
 
-No website and no Docker: this needs just Rust and Python 3. The example is part of the repository.
+No website and no Docker: this needs just Rust and Python 3. An analysis has two steps: **indexing** finds every motif in the promoters, **pairing** tests your genes against that index.
+
+### Both steps
 
 ```bash
-./pmet pair \
-  -d data/examples/pair \
-  -g data/examples/pair/gene.txt \
-  -o results/cli/pair \
-  -c 4 \
-  -t 4
+./pmet fetch --reference    # once: the Arabidopsis genome, about 220 MB
+
+./pmet promoter \
+  --genome data/reference/TAIR10.fasta \
+  --annotation data/reference/TAIR10.gff3 \
+  --motifs data/motifs/Franco-Zorrilla_et_al_2014.meme \
+  --genes data/genes/genes_cell_type_treatment.txt \
+  --output results/cli/promoter \
+  --length 1000 \
+  --threads 4
 ```
 
 | Option | Meaning |
 | --- | --- |
-| `-d` | the index: a folder that records where each motif occurs in the promoters. Required |
-| `-g` | your gene list, one `cluster gene` per line. Required |
-| `-o` | folder for the results |
-| `-c` | how much two motif sites may overlap, in bits of information: sites that share more than this are not counted as a pair. Higher allows more overlap |
-| `-t` | number of threads |
+| `--genome` | genome, FASTA |
+| `--annotation` | where the genes are, GFF3 or GTF, for the same genome |
+| `--motifs` | motif library, MEME format |
+| `--genes` | your gene list, one `cluster gene` per line |
+| `--output` | folder for the results |
+| `--length` | how many bases before each gene count as its promoter |
+| `--threads` | number of threads |
 
-The last three can be left out; the values above are the defaults.
+The values above are the defaults: for Arabidopsis, `./pmet promoter --genes my_genes.txt` is enough. The index is in `results/cli/promoter/indexing`, the result in `results/cli/promoter/pairing/motif_output.txt`.
 
-The result is in `results/cli/pair/motif_output.txt`. For your own genes:
+### Pairing only
 
-| You have | Command |
+Once there is an index, another gene list takes seconds. This example is part of the repository and runs right away:
+
+```bash
+./pmet pair \
+  --index data/examples/index \
+  --genes data/examples/genes.txt \
+  --output results/cli/pair \
+  --ic 4 \
+  --threads 4
+```
+
+| Option | Meaning |
 | --- | --- |
-| Arabidopsis genes | `./pmet promoter -g my_genes.txt` |
-| genes of another species | `./pmet promoter -s genome.fa -a genes.gff3 -g my_genes.txt` |
-| ATAC-seq or ChIP-seq peaks | `./pmet intervals -s peaks.fa -m motifs.meme -g my_peaks.txt` |
+| `--index` | the index, for example `results/cli/promoter/indexing` from above. Required |
+| `--genes` | your gene list. Required |
+| `--output` | folder for the results |
+| `--ic` | how much two motif sites may overlap, in bits of information: sites that share more than this are not counted as a pair. Higher allows more overlap |
+| `--threads` | number of threads |
+
+For ATAC-seq or ChIP-seq peaks use `./pmet intervals`, which also does both steps.
 
 ## More
 
@@ -114,34 +137,57 @@ make up
 
 ## 只用命令行
 
-不需要网站，也不需要 Docker，只要有 Rust 和 Python 3。示例数据在仓库里，可以直接运行：
+不需要网站，也不需要 Docker，只要有 Rust 和 Python 3。分析分两步：**建索引**，找出启动子里的每个 motif；**配对**，用索引检验你的基因。
+
+### 两步一起跑
 
 ```bash
-./pmet pair \
-  -d data/examples/pair \
-  -g data/examples/pair/gene.txt \
-  -o results/cli/pair \
-  -c 4 \
-  -t 4
+./pmet fetch --reference    # 只需一次：下载拟南芥基因组，约 220 MB
+
+./pmet promoter \
+  --genome data/reference/TAIR10.fasta \
+  --annotation data/reference/TAIR10.gff3 \
+  --motifs data/motifs/Franco-Zorrilla_et_al_2014.meme \
+  --genes data/genes/genes_cell_type_treatment.txt \
+  --output results/cli/promoter \
+  --length 1000 \
+  --threads 4
 ```
 
 | 参数 | 含义 |
 | --- | --- |
-| `-d` | 索引目录，记录每个 motif 出现在哪些启动子的什么位置。必填 |
-| `-g` | 你的基因列表，每行写 `cluster 基因`。必填 |
-| `-o` | 结果放在哪个目录 |
-| `-c` | 两个 motif 的位点最多能重叠多少，用信息量（bit）衡量：重叠部分超过这个值，就不算一对。数值越大，允许的重叠越多 |
-| `-t` | 线程数 |
+| `--genome` | 基因组，FASTA 格式 |
+| `--annotation` | 基因注释，GFF3 或 GTF，要和基因组同一版本 |
+| `--motifs` | motif 库，MEME 格式 |
+| `--genes` | 你的基因列表，每行写 `cluster 基因` |
+| `--output` | 结果放在哪个目录 |
+| `--length` | 基因上游多少个碱基算作启动子 |
+| `--threads` | 线程数 |
 
-后三个可以不写，上面的值就是默认值。
+上面的值就是默认值，所以分析拟南芥时只写 `./pmet promoter --genes my_genes.txt` 就够了。索引在 `results/cli/promoter/indexing`，结果在 `results/cli/promoter/pairing/motif_output.txt`。
 
-结果在 `results/cli/pair/motif_output.txt`。分析自己的基因：
+### 只跑配对
 
-| 你手上有 | 命令 |
+有了索引以后，换一份基因列表只要几秒。下面的示例数据在仓库里，可以直接运行：
+
+```bash
+./pmet pair \
+  --index data/examples/index \
+  --genes data/examples/genes.txt \
+  --output results/cli/pair \
+  --ic 4 \
+  --threads 4
+```
+
+| 参数 | 含义 |
 | --- | --- |
-| 拟南芥基因 | `./pmet promoter -g my_genes.txt` |
-| 其它物种的基因 | `./pmet promoter -s genome.fa -a genes.gff3 -g my_genes.txt` |
-| ATAC-seq 或 ChIP-seq 的 peak | `./pmet intervals -s peaks.fa -m motifs.meme -g my_peaks.txt` |
+| `--index` | 索引目录，比如上一步生成的 `results/cli/promoter/indexing`。必填 |
+| `--genes` | 你的基因列表。必填 |
+| `--output` | 结果放在哪个目录 |
+| `--ic` | 两个 motif 的位点最多能重叠多少，用信息量（bit）衡量：重叠部分超过这个值，就不算一对。数值越大，允许的重叠越多 |
+| `--threads` | 线程数 |
+
+ATAC-seq 或 ChIP-seq 的 peak 用 `./pmet intervals`，它也是两步一起跑。
 
 ## 更多
 

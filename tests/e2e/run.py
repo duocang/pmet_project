@@ -21,11 +21,11 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 GOLDEN = Path(__file__).with_name("expected.json")
 OUT = Path("results/tests/e2e")
-DEMO = "data/examples/pair"
+DEMO = "data/examples/index"
 TAIR10 = REPO / "data/reference/TAIR10.fasta"
 
 CASES = {
-    "pair": (False, ["pair", "-d", DEMO, "-g", f"{DEMO}/gene.txt", "-o", f"{OUT}/pair"],
+    "pair": (False, ["pair", "-d", DEMO, "-g", "data/examples/genes.txt", "-o", f"{OUT}/pair"],
              ["pair/motif_output.txt"]),
     "intervals": (False, ["intervals", "-o", f"{OUT}/intervals"],
                   ["intervals/indexing/IC.txt", "intervals/pairing/motif_output.txt"]),

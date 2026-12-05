@@ -56,7 +56,7 @@ class EntryPointTests(unittest.TestCase):
     def test_paths_are_relative_to_the_callers_folder(self):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "my genes.txt").write_text("c\tAT1G05680\nc\tAT2G20120\n")
-        subprocess.run([REPO / "pmet", "pair", "-d", "data/examples/pair",
+        subprocess.run([REPO / "pmet", "pair", "-d", "data/examples/index",
                         "-g", "my genes.txt", "-o", "out"], cwd=tmp, check=True, capture_output=True)
         self.assertTrue((tmp / "out" / "motif_output.txt").exists())
 
@@ -295,7 +295,7 @@ class OutputSafetyTests(unittest.TestCase):
     def test_pairing_does_not_overwrite_its_gene_list(self):
         genes = Path(tempfile.mkdtemp()) / "genes_used_PMET.txt"
         genes.write_text("c\tAT1\n")
-        done = subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", "data/examples/pair", "-g", str(genes),
+        done = subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", "data/examples/index", "-g", str(genes),
                                "-o", str(genes.parent)], cwd=REPO, capture_output=True, text=True)
         self.assertNotEqual(done.returncode, 0)
         self.assertEqual(genes.read_text(), "c\tAT1\n")
@@ -337,20 +337,20 @@ class OutputSafetyTests(unittest.TestCase):
 @unittest.skipUnless((REPO / "build" / "pmet_pair").exists(), "run 'make build' first")
 class ThreadCountTests(unittest.TestCase):
     def test_more_threads_than_comparisons_changes_nothing(self):
-        demo = "data/examples/pair"
+        demo = "data/examples/index"
         tables = []
         for threads in ("1", "64"):
             out = Path(tempfile.mkdtemp()) / "run"
-            subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", f"{demo}/gene.txt",
+            subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", "data/examples/genes.txt",
                             "-o", str(out), "-t", threads], cwd=REPO, check=True, capture_output=True)
             tables.append((out / "motif_output.txt").read_text().splitlines())
         self.assertEqual(len(set(tables[0])), len(tables[0]))
         self.assertEqual(tables[0], tables[1])
 
     def test_bonferroni_columns_count_the_tests(self):
-        demo = "data/examples/pair"
+        demo = "data/examples/index"
         out = Path(tempfile.mkdtemp()) / "run"
-        subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", f"{demo}/gene.txt", "-o", str(out)],
+        subprocess.run(["bash", "scripts/workflows/pair.sh", "-d", demo, "-g", "data/examples/genes.txt", "-o", str(out)],
                        cwd=REPO, check=True, capture_output=True)
         rows = [line.split("\t") for line in (out / "motif_output.txt").read_text().splitlines()[1:]]
         pairs = len({(r[1], r[2]) for r in rows})
