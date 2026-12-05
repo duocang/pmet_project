@@ -294,6 +294,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/demo/example-task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Example Task */
+        get: operations["get_example_task_api_demo_example_task_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/demo/example-task/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Example Task Sites */
+        get: operations["get_example_task_sites_api_demo_example_task_sites_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/demo/{mode}/{kind}": {
         parameters: {
             query?: never;
@@ -689,6 +723,27 @@ export interface paths {
          *     feeds — single source of truth, no truncation, no parser drift.
          */
         get: operations["get_task_raw_output_api_results__task_id__raw_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/results/{task_id}/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Task Sites
+         * @description Where motifs a and b sit in the promoters of the cluster's genes that have both,
+         *     and how far apart, against the genome.
+         */
+        get: operations["get_task_sites_api_results__task_id__sites_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -1125,6 +1180,17 @@ export interface components {
             /** Truncated */
             truncated: boolean;
         };
+        /** GeneSites */
+        GeneSites: {
+            /** A */
+            a: components["schemas"]["Site"][];
+            /** B */
+            b: components["schemas"]["Site"][];
+            /** Gene */
+            gene: string;
+            /** Length */
+            length: number;
+        };
         /** GenesUsedResponse */
         GenesUsedResponse: {
             /** Genes Not Found */
@@ -1342,6 +1408,47 @@ export interface components {
             p95: number | null;
             /** Samples */
             samples: number[];
+        };
+        /** Site */
+        Site: {
+            /** P */
+            p: number;
+            /** Start */
+            start: number;
+            /** Stop */
+            stop: number;
+            /** Strand */
+            strand: string;
+        };
+        /** SitesResponse */
+        SitesResponse: {
+            /** A */
+            a: string;
+            /** B */
+            b: string;
+            /** Genes */
+            genes: components["schemas"]["GeneSites"][];
+            spacing: components["schemas"]["Spacing"];
+        };
+        /**
+         * Spacing
+         * @description Shares of hit pairs by how far b sits from a, in bins of `bin` bp from -span to +span.
+         */
+        Spacing: {
+            /** Background */
+            background: number[];
+            /** Background Genes */
+            background_genes: number;
+            /** Background Pairs */
+            background_pairs: number;
+            /** Bin */
+            bin: number;
+            /** Genes */
+            genes: number[];
+            /** Pairs */
+            pairs: number;
+            /** Span */
+            span: number;
         };
         /** SpeciesDetail */
         SpeciesDetail: {
@@ -2236,6 +2343,86 @@ export interface operations {
             };
         };
     };
+    get_example_task_api_demo_example_task_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_example_task_sites_api_demo_example_task_sites_get: {
+        parameters: {
+            query: {
+                cluster: string;
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitesResponse"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     get_demo_file_api_demo__mode___kind__get: {
         parameters: {
             query?: never;
@@ -2873,6 +3060,50 @@ export interface operations {
                 };
                 content: {
                     "text/tab-separated-values": unknown;
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description Client Error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    get_task_sites_api_results__task_id__sites_get: {
+        parameters: {
+            query: {
+                cluster: string;
+                a: string;
+                b: string;
+            };
+            header?: never;
+            path: {
+                task_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SitesResponse"];
                 };
             };
             /** @description Unprocessable Entity */

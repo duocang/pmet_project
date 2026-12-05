@@ -16,6 +16,12 @@ export const resultsApi = {
 
   // The whole motif_output.txt, unfiltered, so /visualize?task=<id> parses
   // the same bytes as an uploaded file.
+  /** Where two motifs sit in the promoters of a cluster's genes. The example task has its own route. */
+  sites: (taskId: string, query: { cluster: string; a: string; b: string }) =>
+    taskId === 'example'
+      ? unwrap(client.GET('/api/demo/example-task/sites', { params: { query } }))
+      : unwrap(client.GET('/api/results/{task_id}/sites', { params: { path: { task_id: taskId }, query } })),
+
   raw: async (taskId: string): Promise<string> =>
     (await unwrap(client.GET('/api/results/{task_id}/raw', {
       params: { path: { task_id: taskId } },

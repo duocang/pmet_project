@@ -2,6 +2,8 @@ from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse, PlainTextResponse
 
 from ...config import config
+from ..models.results import SitesResponse
+from .results import sites_response
 
 router = APIRouter(prefix="/demo", tags=["demo"])
 
@@ -26,6 +28,26 @@ DEMO_FILES: dict[tuple[str, str], tuple[str, str]] = {
     ("intervals", "fasta"):     ("examples/intervals/intervals.fa",    "intervals.fa"),
     ("intervals", "meme"):      ("examples/intervals/motif.meme",      "motif.meme"),
 }
+
+
+# The example task: a real run of the default gene list on the built-in Arabidopsis
+# Franco-Zorrilla index (see apps/pmet_frontend/lib/exampleTask.ts).
+EXAMPLE_TASK = "examples/example_task/motif_output.txt"
+EXAMPLE_INDEX = ("Arabidopsis_thaliana", "Franco-Zorrilla_et_al_2014")
+
+
+@router.get("/example-task", response_class=FileResponse, responses={200: {"content": {"text/plain": {}}}})
+async def get_example_task():
+    path = config.PROJECT_ROOT / "data" / EXAMPLE_TASK
+    if not path.exists():
+        raise HTTPException(status_code=404, detail="Example task missing on server")
+    return FileResponse(path=str(path), filename="motif_output.txt", media_type="text/plain")
+
+
+@router.get("/example-task/sites", response_model=SitesResponse)
+def get_example_task_sites(cluster: str, a: str, b: str):
+    index_dir = config.PRECOMPUTED_INDEXING_DIR.joinpath(*EXAMPLE_INDEX)
+    return sites_response(index_dir, config.PROJECT_ROOT / "data" / EXAMPLE_TASK, cluster, a, b)
 
 
 @router.get("/example-result", response_class=FileResponse, responses={200: {"content": {"text/plain": {}}}})

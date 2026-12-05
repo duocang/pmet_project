@@ -1,3 +1,4 @@
+import { apiUrl } from './api';
 import type { TaskResponse } from './types';
 
 /** /tasks/example: a finished task to look at before submitting one. */
@@ -11,7 +12,7 @@ export const EXAMPLE_TASK_ID = 'example';
  *     -g data/genes/immune_response.txt -o <dir>
  * and kept to the rows whose column 9 is ≤ 0.05. Run it again when that gene list changes.
  */
-export const EXAMPLE_RESULT_URL = '/examples/example_task_motif_output.txt';
+export const EXAMPLE_RESULT_URL = apiUrl.exampleTask(); // data/examples/example_task/motif_output.txt
 
 export const EXAMPLE_TASK: TaskResponse = {
   task_id: EXAMPLE_TASK_ID,

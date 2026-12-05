@@ -14,5 +14,6 @@ export const apiUrl = {
   demoPreview: (mode: string, kind: string, lines = 80) =>
     url('/api/demo/{mode}/{kind}/preview', { mode, kind }, `?lines=${lines}`),
   exampleResult: () => url('/api/demo/example-result'),
+  exampleTask: () => url('/api/demo/example-task'),
   motifDatabaseFile: (name: string) => url('/api/indexing/motif-databases/{name}/file', { name }),
 };
