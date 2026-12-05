@@ -25,7 +25,7 @@ from check import BACKGROUND, sample
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 MANIFEST = HERE / "golden" / "pairing.json"
-PAIR_DEMO = ROOT / "data" / "examples" / "pair"
+PAIR_DEMO = ROOT / "data" / "examples" / "index"
 MEME = ROOT / "data" / "motifs" / "Franco-Zorrilla_et_al_2014.meme"
 
 OPTIONS = {"default": [], "ic2": ["-i", "2"]}
@@ -69,7 +69,7 @@ def cases(work, indexer):
     # like the workflow, keep only listed genes that the index knows
     known = {ln.split()[0] for ln in (PAIR_DEMO / "promoter_lengths.txt").read_text().splitlines() if ln.split()}
     demo_genes = work / "demo_genes.txt"
-    demo_genes.write_text("".join(ln + "\n" for ln in (PAIR_DEMO / "gene.txt").read_text().splitlines()
+    demo_genes.write_text("".join(ln + "\n" for ln in (PAIR_DEMO.parent / "genes.txt").read_text().splitlines()
                                   if ln.split() and ln.split()[1] in known))
     out = {f"demo_{k}": (PAIR_DEMO, demo_genes, v) for k, v in OPTIONS.items()}
     out.update({f"subset_{k}": (index, genes, v) for k, v in OPTIONS.items()})

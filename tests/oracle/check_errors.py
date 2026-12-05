@@ -14,7 +14,7 @@ from pathlib import Path
 
 EDGE = Path(__file__).resolve().parent / "golden" / "edge"
 ROOT = Path(__file__).resolve().parents[2]
-PAIR_DEMO = ROOT / "data" / "examples" / "pair"
+PAIR_DEMO = ROOT / "data" / "examples" / "index"
 
 failures = 0
 
@@ -66,7 +66,7 @@ def pairing(binary):
         index = work / "index"
         shutil.copytree(PAIR_DEMO, index)
         known = {ln.split()[0] for ln in (index / "promoter_lengths.txt").read_text().splitlines() if ln.split()}
-        rows = [ln.split() for ln in (index / "gene.txt").read_text().splitlines() if ln.split()]
+        rows = [ln.split() for ln in (PAIR_DEMO.parent / "genes.txt").read_text().splitlines() if ln.split()]
         genes = [g for _, g in rows if g in known]
         (work / "genes.txt").write_text("".join(f"A {g}\n" for g in genes[:40]) + "".join(f"a {g}\n" for g in genes[40:80])
                                         + "".join(f"{'x' * 250} {g}\n" for g in genes[:20]))
