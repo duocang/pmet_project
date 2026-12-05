@@ -471,70 +471,198 @@ export function geneRanking(rows: MotifResult[], cluster: string) {
   return [...count.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
 }
 
+/** An Arabidopsis locus, which TAIR can show. */
+const TAIR = /^AT[1-5CM]G\d{5}$/i;
+
 export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<{ gene: string; cluster: string } | null>(null);
   const [pair, setPair] = useState<MotifResult | null>(null);
+  const [copied, setCopied] = useState(false);
   const ranked = useMemo(() => clusters.map((c) => ({ cluster: c, genes: geneRanking(rows, c) })), [rows, clusters]);
+  // Genes near the top in more than one cluster are worth a mark.
+  const inTops = useMemo(() => {
+    const seen = new Map<string, string[]>();
+    for (const { cluster, genes } of ranked) for (const [g] of genes.slice(0, GENES_PER_CLUSTER)) seen.set(g, [...(seen.get(g) ?? []), cluster]);
+    return seen;
+  }, [ranked]);
+  const shared = [...inTops.entries()].filter(([, cs]) => cs.length > 1);
+  const pick = (gene: string, cluster: string) => {
+    setPair(null);
+    setCopied(false);
+    setOpen(open?.gene === gene && open.cluster === cluster ? null : { gene, cluster });
+  };
+
   const mine = open ? ranked.find((x) => x.cluster === open.cluster)?.genes.find(([g]) => g === open.gene)?.[1] ?? [] : [];
+  const motifs = useMemo(() => {
+    const count = new Map<string, number>();
+    for (const r of mine) for (const m of [r.motif1, r.motif2]) count.set(m, (count.get(m) ?? 0) + 1);
+    return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+  }, [mine]);
+  const top = Math.max(1, ...mine.map((r) => logP(r.p_adj_bonf)));
+  const elsewhere = open ? ranked.filter((x) => x.cluster !== open.cluster && x.genes.some(([g]) => g === open.gene)) : [];
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0">
-        <p className="mb-4 text-xs text-slate-600">{t('viz.gene.note').replace('{n}', String(GENES_PER_CLUSTER))}</p>
-        <div className="grid gap-x-10 gap-y-8 md:grid-cols-2">
-          {ranked.map(({ cluster, genes }) => {
-            const most = genes[0]?.[1].length ?? 1;
-            return (
-              <section key={cluster} className="min-w-0">
-                <h3 className="mb-2 flex items-center gap-2 text-sm font-semibold text-slate-900">
-                  <i className="h-2.5 w-2.5 rounded-sm" style={{ background: colourOf(cluster) }} />
-                  <span className="truncate" title={cluster}>{cluster}</span>
-                  <span className="text-xs font-normal text-slate-500">{t('viz.gene.count').replace('{n}', String(genes.length))}</span>
-                </h3>
-                {genes.length === 0 ? (
-                  <p className="text-xs text-slate-500">{t('viz.gene.none')}</p>
-                ) : (
-                  <ol className="space-y-1">
-                    {genes.slice(0, GENES_PER_CLUSTER).map(([gene, pairs]) => {
-                      const on = open?.gene === gene && open.cluster === cluster;
-                      return (
-                        <li key={gene}>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setPair(null);
-                              setOpen(on ? null : { gene, cluster });
-                            }}
-                            className={`group grid w-full grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-left text-xs ${on ? 'font-semibold' : ''}`}
-                          >
-                            <span className={`mono truncate ${on ? 'text-primary-700' : 'text-slate-900 group-hover:text-primary-700'}`}>{gene}</span>
-                            <span className="h-3 rounded-sm" style={{ width: `${(100 * pairs.length) / most}%`, background: colourOf(cluster), opacity: open && !on ? 0.35 : 0.85 }} />
-                            <span className="mono text-right text-slate-600">{pairs.length}</span>
-                          </button>
-                        </li>
-                      );
-                    })}
-                  </ol>
-                )}
-              </section>
-            );
-          })}
-        </div>
+      <div className="grid min-w-0 gap-x-10 gap-y-8 md:grid-cols-2">
+        {ranked.map(({ cluster, genes }) => {
+          const most = genes[0]?.[1].length ?? 1;
+          return (
+            <section key={cluster} className="min-w-0">
+              <h3 className="mb-3 flex items-baseline gap-2 border-b border-hairline pb-2 text-sm font-semibold text-slate-900">
+                <i className="h-2.5 w-2.5 shrink-0 self-center rounded-sm" style={{ background: colourOf(cluster) }} />
+                <span className="truncate" title={cluster}>{cluster}</span>
+                <span className="ml-auto shrink-0 text-xs font-normal text-slate-500">{t('viz.gene.count').replace('{n}', String(genes.length))}</span>
+              </h3>
+              {genes.length === 0 ? (
+                <p className="text-xs text-slate-500">{t('viz.gene.none')}</p>
+              ) : (
+                <ol className="space-y-0.5">
+                  {genes.slice(0, GENES_PER_CLUSTER).map(([gene, pairs], i) => {
+                    const on = open?.gene === gene && open.cluster === cluster;
+                    const multi = (inTops.get(gene)?.length ?? 0) > 1;
+                    return (
+                      <li key={gene}>
+                        <button
+                          type="button"
+                          onClick={() => pick(gene, cluster)}
+                          className={`group grid w-full grid-cols-[1.25rem_6.75rem_minmax(0,1fr)_1.75rem] items-center gap-2 rounded px-1 py-0.5 text-left text-xs ${
+                            on ? 'bg-primary-50' : 'hover:bg-slate-100'
+                          }`}
+                        >
+                          <span className="mono text-right text-slate-400">{i + 1}</span>
+                          <span className={`mono flex items-center gap-1 truncate ${on ? 'font-semibold text-primary-700' : 'text-slate-900'}`}>
+                            {gene}
+                            {multi && <span className="text-[10px] text-primary-700" title={t('viz.gene.multi')}>◆</span>}
+                          </span>
+                          <span className="h-2.5 rounded-sm" style={{ width: `${(100 * pairs.length) / most}%`, background: colourOf(cluster), opacity: open && !on ? 0.3 : 0.85 }} />
+                          <span className="mono text-right text-slate-600">{pairs.length}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ol>
+              )}
+            </section>
+          );
+        })}
       </div>
       <Side>
         {pair ? (
           <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open?.gene ?? t('viz.side.close')} />
         ) : open ? (
           <>
-            <h3 className="mono text-base font-semibold text-slate-900">{open.gene}</h3>
-            <p className="mt-1 text-xs text-slate-600">{t('viz.gene.in').replace('{c}', open.cluster).replace('{n}', String(mine.length))}</p>
-            <PairList rows={[...mine].sort((a, b) => a.p_adj_bonf - b.p_adj_bonf)} colourOf={colourOf} label={(r) => `${r.motif1} × ${r.motif2}`} onOpen={setPair} />
+            <button type="button" onClick={() => setOpen(null)} className="text-sm text-slate-600 hover:text-slate-900">
+              ← {t('viz.gene.all')}
+            </button>
+            <div className="mt-3 flex items-center gap-2">
+              <h3 className="mono text-xl font-semibold text-slate-900">{open.gene}</h3>
+              <button
+                type="button"
+                onClick={() => navigator.clipboard?.writeText(open.gene).then(() => setCopied(true))}
+                className="rounded px-1.5 py-0.5 text-xs text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+              >
+                {t(copied ? 'viz.panel.copied' : 'viz.gene.copy')}
+              </button>
+            </div>
+            {TAIR.test(open.gene) && (
+              <a
+                href={`https://www.arabidopsis.org/locus?name=${encodeURIComponent(open.gene)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="mt-1 inline-block text-xs text-primary-700 hover:underline"
+              >
+                {t('viz.gene.tair')} ↗
+              </a>
+            )}
+            <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline text-sm [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5">
+              <div>
+                <dd className="mono text-lg font-semibold text-slate-900">{mine.length}</dd>
+                <dt className="text-[11px] text-slate-600">{t('viz.gene.pairs')}</dt>
+              </div>
+              <div>
+                <dd className="mono text-lg font-semibold text-slate-900">{motifs.length}</dd>
+                <dt className="text-[11px] text-slate-600">{t('viz.gene.motifs')}</dt>
+              </div>
+            </dl>
+            <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-600">
+              <span>
+                <i className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(open.cluster) }} />
+                {open.cluster}
+              </span>
+              {elsewhere.map(({ cluster, genes }) => (
+                <button key={cluster} type="button" onClick={() => pick(open.gene, cluster)} className="hover:text-slate-900">
+                  · {t('viz.gene.also').replace('{c}', cluster).replace('{n}', String(genes.find(([g]) => g === open.gene)?.[1].length ?? 0))}
+                </button>
+              ))}
+            </p>
+            <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.gene.motif_list')}</h4>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {motifs.map(([m, n]) => (
+                <span key={m} className="mono rounded-full border border-hairline bg-surface px-2 py-0.5 text-[11px] text-slate-700">
+                  {m} <span className="text-slate-400">{n}</span>
+                </span>
+              ))}
+            </div>
+            <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.gene.pair_list')}</h4>
+            <ul className="mt-2 divide-y divide-hairline">
+              {[...mine]
+                .sort((a, b) => a.p_adj_bonf - b.p_adj_bonf)
+                .map((r) => (
+                  <li key={r.motif_pair}>
+                    <button
+                      type="button"
+                      onClick={() => setPair(r)}
+                      className="group grid w-full grid-cols-[minmax(0,1fr)_4rem_3.25rem] items-center gap-2 py-1.5 text-left text-xs"
+                    >
+                      <span className="mono truncate text-slate-900 group-hover:text-primary-700">{r.motif1} × {r.motif2}</span>
+                      <i className="h-1.5 rounded-full" style={{ width: `${(100 * logP(r.p_adj_bonf)) / top}%`, background: colourOf(r.cluster) }} />
+                      <span className="mono text-right text-slate-600">{r.p_adj_bonf.toExponential(1)}</span>
+                    </button>
+                  </li>
+                ))}
+            </ul>
           </>
         ) : (
           <>
             <h3 className="font-semibold text-slate-900">{t('viz.gene.side.title')}</h3>
             <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('viz.gene.side.body')}</p>
+            <ul className="mt-4 space-y-2 text-xs">
+              {ranked.map(({ cluster, genes }) => {
+                const best = genes[0];
+                return (
+                  <li key={cluster} className="flex items-center gap-2">
+                    <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: colourOf(cluster) }} />
+                    <span className="min-w-0 flex-1 truncate text-slate-700" title={cluster}>{cluster}</span>
+                    {best && (
+                      <button type="button" onClick={() => pick(best[0], cluster)} className="mono text-slate-900 hover:text-primary-700">
+                        {best[0]} <span className="text-slate-500">{best[1].length}</span>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+            {shared.length > 0 && (
+              <>
+                <h4 className="mt-5 text-sm font-semibold text-slate-900">
+                  <span className="mr-1 text-primary-700">◆</span>
+                  {t('viz.gene.shared')}
+                </h4>
+                <ul className="mt-2 space-y-1.5 text-xs">
+                  {shared.map(([g, cs]) => (
+                    <li key={g} className="flex items-center gap-2">
+                      <button type="button" onClick={() => pick(g, cs[0])} className="mono text-slate-900 hover:text-primary-700">{g}</button>
+                      <span className="flex gap-1">
+                        {cs.map((c) => (
+                          <i key={c} className="h-2 w-2 rounded-sm" style={{ background: colourOf(c) }} title={c} />
+                        ))}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
           </>
         )}
       </Side>
