@@ -25,7 +25,7 @@ An earlier test with the C++ engine agreed: saving 15% of the time cost about 20
 
 **What it did.** While indexing, PMET asks how surprising the hits of a motif in one promoter are, and answers with the binomial distribution. `promoter -P` used the Poisson distribution instead, an approximation that is good when there are many possible sites and each rarely matches ([Le Cam's bound](https://arxiv.org/pdf/1306.4158)).
 
-**Why it is gone.** The exact binomial value is just as easy to compute, so the approximation had no advantage. Arabidopsis promoters, Franco-Zorrilla motifs, `genes_cell_type_treatment.txt`:
+**Why it is gone.** The exact binomial value is just as easy to compute, so the approximation had no advantage. Arabidopsis promoters, Franco-Zorrilla motifs, the earlier 6-cluster version of `pep1_response.txt`:
 
 | | Binomial | Poisson |
 | --- | ---: | ---: |
@@ -62,7 +62,7 @@ The code is in the git history before this page was added.
 
 **作用。** 建索引时，PMET 要判断一个启动子里某个 motif 的命中有多意外，用的是二项分布。`promoter -P` 改用泊松分布，这是一种近似，在可能的位点很多、每个位点很少命中时比较准（[Le Cam 误差界](https://arxiv.org/pdf/1306.4158)）。
 
-**删除原因。** 精确的二项值同样容易计算，近似没有优势。拟南芥启动子、Franco-Zorrilla motif、`genes_cell_type_treatment.txt`：
+**删除原因。** 精确的二项值同样容易计算，近似没有优势。拟南芥启动子、Franco-Zorrilla motif、`pep1_response.txt` 早先的 6 cluster 版本：
 
 | | 二项 | 泊松 |
 | --- | ---: | ---: |

@@ -105,37 +105,23 @@ URL https://pubmed.ncbi.nlm.nih.gov/24477691/
 …
 `;
 
-// Sample drawn from data/genes/genes_cell_type_treatment.txt — the
+// Sample drawn from data/genes/pep1_response.txt — the
 // same file the "Use example" button actually downloads. Matching the
 // real fixture (rather than a synthetic one) keeps the preview honest:
 // users see the same cluster naming, the same delimiter, and the same
 // shape they're going to load.
-export const EXAMPLE_GENE_LIST = `Epidermis_flg22_up AT1G53080
-Epidermis_flg22_up AT5G24550
-Epidermis_flg22_up AT4G23550
-Epidermis_flg22_up AT3G16530
-Epidermis_flg22_up AT1G57630
-Epidermis_flg22_up AT4G33020
-Epidermis_flg22_up AT1G78460
-Epidermis_flg22_up AT5G22910
-Cortex_flg22_up AT1G02450
-Cortex_flg22_up AT1G05660
-Cortex_flg22_up AT2G14610
-Cortex_flg22_up AT3G46280
-Cortex_flg22_up AT5G24530
-Cortex_flg22_up AT4G11890
-Epidermis_pep1_up AT1G01180
-Epidermis_pep1_up AT1G02340
-Epidermis_pep1_up AT1G07135
-Epidermis_pep1_up AT2G44490
-Cortex_pep1_up AT2G41280
-Cortex_pep1_up AT4G02100
-Cortex_pep1_up AT3G15530
-Cortex_pep1_up AT5G55180
-Epidermis_pep1_do AT1G01780
-Epidermis_pep1_do AT2G37950
-Cortex_pep1_do AT4G34680
-Cortex_pep1_do AT3G17600
+export const EXAMPLE_GENE_LIST = `Epidermis_pep1_induced AT1G01180
+Epidermis_pep1_induced AT1G02340
+Epidermis_pep1_induced AT1G07135
+Epidermis_pep1_induced AT2G44490
+Cortex_pep1_induced AT2G41280
+Cortex_pep1_induced AT4G02100
+Cortex_pep1_induced AT3G15530
+Cortex_pep1_induced AT5G55180
+Epidermis_pep1_repressed AT1G01780
+Epidermis_pep1_repressed AT2G37950
+Cortex_pep1_repressed AT4G34680
+Cortex_pep1_repressed AT3G17600
 …
 `;
 

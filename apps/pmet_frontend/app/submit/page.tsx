@@ -784,7 +784,7 @@ function SubmitPageContent() {
               helpText={t('submit.upload.help.gene_list')}
               required
               demoUrl={apiUrl.demoFile(mode, 'genes')}
-              demoFilename={mode === 'intervals' ? 'peaks.txt' : 'genes_cell_type_treatment.txt'}
+              demoFilename={mode === 'intervals' ? 'peaks.txt' : 'pep1_response.txt'}
               previewTitle={t(mode === 'intervals' ? 'submit.preview.peaks_title' : 'submit.preview.gene_list_title')}
               previewNote={t(mode === 'intervals' ? 'submit.preview.peaks_note' : 'submit.preview.gene_list_note')}
               previewContent={mode === 'intervals' ? EXAMPLE_PEAK_LIST : EXAMPLE_GENE_LIST}
