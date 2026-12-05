@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" role="img" aria-labelledby="paircn-title paircn-desc" lang="zh-CN" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif">
   <title id="paircn-title">PMET：启动子中的 motif pair 富集示意</title>
-  <desc id="paircn-desc">左面板为「目标基因集」：5 个基因的 promoter 区域中，4 个含 A+B pair（80%）。右面板为「全基因组 promoter 背景」：6 个基因里仅 1 个含 A+B（17%）。下方为统计检验面板：A+B 的 2×2 列联表（目标 4/1，背景 1/5）→ 超几何检验 P(X≥k | K, m, N) + BH/Bonferroni 校正得 adj.p → 按 adj.p 排序的 motif pair 结果表（A+B 显著富集）。注脚：A+B 表示两个 motif 在同一 promoter 内共现，不要求紧邻；重叠过多的 FIMO hit 会被过滤。</desc>
+  <desc id="paircn-desc">左面板为「目标基因集」：5 个基因的 promoter 区域中，4 个含 A+B pair（80%）。右面板为「全基因组 promoter 背景」：6 个基因里仅 1 个含 A+B（17%）。下方为统计检验面板：A+B 的 2×2 列联表（目标 4/1，背景 1/5）→ 超几何检验 P(X≥k | K, m, N) + BH/Bonferroni 校正得 adj.p → 按 adj.p 排序的 motif pair 结果表（A+B 显著富集）。注脚：A+B 表示两个 motif 在同一 promoter 内共现，不要求紧邻；重叠过多的 motif 命中 会被过滤。</desc>
   <defs>
     <marker id="arrPrimary" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
       <polygon points="0 0, 9 3.5, 0 7" fill="#0f766e"/>
@@ -283,5 +283,5 @@
   <path d="M470 612 L488 612" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrSlate)"/>
   <path d="M648 612 L666 612" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrSlate)"/>
 
-  <text x="550" y="710" text-anchor="middle" font-size="10.5" fill="#94a3b8">注：A+B 表示两个 motif 在同一 promoter 内共现，PMET 不要求紧邻；重叠过多的 FIMO hit 会被过滤。</text>
+  <text x="550" y="710" text-anchor="middle" font-size="10.5" fill="#94a3b8">注：A+B 表示两个 motif 在同一 promoter 内共现，PMET 不要求紧邻；重叠过多的 motif 命中 会被过滤。</text>
 </svg>

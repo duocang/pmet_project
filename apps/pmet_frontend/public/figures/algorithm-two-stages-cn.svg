@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 555" role="img" aria-labelledby="alg2-title alg2-desc" lang="zh-CN" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif">
   <title id="alg2-title">PMET 算法两步走：indexing 与 pairing</title>
-  <desc id="alg2-desc">左侧 Step 1 — INDEXING（同型）：基因组 + GFF3 + MEME motif 经 FIMO 全基因组扫描，每 motif 保留 top n、每基因保留 top k，产出可复用的 homotypic index/。右侧 Step 2 — PAIRING（异型）：输入用户基因列表，在 cluster 内对每对 motif 做超几何检验并 BH/Bonferroni 校正，输出 motif_output.txt。两步之间以"同型索引复用"虚线箭头连接。底部说明 Step 1 昂贵但与基因列表无关，Step 2 廉价可反复跑（pair.sh）。</desc>
+  <desc id="alg2-desc">左侧 Step 1 — INDEXING（同型）：基因组 + GFF3 + MEME motif 经全基因组扫描，每 motif 保留 top n、每基因保留 top k，产出可复用的 homotypic index/。右侧 Step 2 — PAIRING（异型）：输入用户基因列表，在 cluster 内对每对 motif 做超几何检验并 BH/Bonferroni 校正，输出 motif_output.txt。两步之间以"同型索引复用"虚线箭头连接。底部说明 Step 1 昂贵但与基因列表无关，Step 2 廉价可反复跑（pmet pair）。</desc>
   <defs>
     <marker id="arrAccent" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
       <polygon points="0 0, 8 3, 0 6" fill="#b7791f"/>
@@ -36,7 +36,7 @@
   <rect x="60" y="195" width="415" height="135" rx="6" fill="#ffffff" stroke="#dbe5e8" stroke-width="1"/>
   <text x="267" y="215" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">提取目标区域序列</text>
   <text x="267" y="231" text-anchor="middle" font-size="10" font-style="italic" fill="#64748b">（promoter / UTR / CDS / intervals / …）</text>
-  <text x="267" y="255" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">FIMO 扫描所有 motif</text>
+  <text x="267" y="255" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">扫描所有 motif</text>
   <text x="267" y="277" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">每 motif 全基因组保留 top n</text>
   <text x="267" y="295" text-anchor="middle" font-size="10" font-style="italic" fill="#64748b">（per-motif binomial 阈值筛选）</text>
   <text x="267" y="317" text-anchor="middle" font-size="12" font-weight="700" fill="#0f172a">每基因保留 top k hit</text>
@@ -94,10 +94,10 @@
   <g id="footnote" aria-label="脚注：为什么分两步">
   <rect x="20" y="500" width="1060" height="42" rx="6" fill="#f7faf9" stroke="#dbe5e8" stroke-width="1"/>
   <text x="40" y="520" font-size="10" fill="#475569">
-    <tspan font-weight="700" fill="#0f172a">为什么分两步：</tspan>Step 1 昂贵（在整个 universe 上跑 FIMO，TAIR10 ~分钟级），但它的产物与基因列表无关。
+    <tspan font-weight="700" fill="#0f172a">为什么分两步：</tspan>Step 1 昂贵（要扫描全部启动子），但它的产物与基因列表无关。
   </text>
   <text x="40" y="535" font-size="10" fill="#475569">
-    Step 2 廉价，对同一索引可以反复换基因列表跑 — 见 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pair.sh</tspan>。
+    Step 2 廉价，对同一索引可以反复换基因列表跑 — 见 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pmet pair</tspan>。
   </text>
   </g>
 </svg>

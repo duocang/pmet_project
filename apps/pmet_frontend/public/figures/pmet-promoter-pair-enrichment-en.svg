@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 720" role="img" aria-labelledby="pairen-title pairen-desc" lang="en" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif">
   <title id="pairen-title">PMET: Motif pair enrichment in promoters (schematic)</title>
-  <desc id="pairen-desc">Left panel "Target gene set": 4 of 5 target promoters contain the A+B motif pair (80%). Right panel "Genome-wide promoter background": only 1 of 6 background genes contains A+B (17%). Bottom statistical panel: the 2×2 contingency table for A+B (Target 4/1, Background 1/5) → hypergeometric test P(X ≥ k | K, m, N) + BH/Bonferroni multiple-testing correction → motif pairs ranked by adj.p, with A+B significantly enriched. Note: A+B means both motifs co-occur within the same promoter; proximity is not required. FIMO hits with excessive overlap are filtered.</desc>
+  <desc id="pairen-desc">Left panel "Target gene set": 4 of 5 target promoters contain the A+B motif pair (80%). Right panel "Genome-wide promoter background": only 1 of 6 background genes contains A+B (17%). Bottom statistical panel: the 2×2 contingency table for A+B (Target 4/1, Background 1/5) → hypergeometric test P(X ≥ k | K, m, N) + BH/Bonferroni multiple-testing correction → motif pairs ranked by adj.p, with A+B significantly enriched. Note: A+B means both motifs co-occur within the same promoter; proximity is not required. Motif hits with excessive overlap are filtered.</desc>
   <defs>
     <marker id="arrPrimary" markerWidth="9" markerHeight="7" refX="8" refY="3.5" orient="auto">
       <polygon points="0 0, 9 3.5, 0 7" fill="#0f766e"/>
@@ -299,5 +299,5 @@
   <path d="M470 612 L488 612" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrSlate)"/>
   <path d="M648 612 L666 612" fill="none" stroke="#475569" stroke-width="1.5" marker-end="url(#arrSlate)"/>
 
-  <text x="550" y="710" text-anchor="middle" font-size="10.5" fill="#94a3b8">Note: A+B means both motifs co-occur within the same promoter; PMET does not require proximity. FIMO hits with excessive overlap are filtered out.</text>
+  <text x="550" y="710" text-anchor="middle" font-size="10.5" fill="#94a3b8">Note: A+B means both motifs co-occur within the same promoter; PMET does not require proximity. Motif hits with excessive overlap are filtered out.</text>
 </svg>
