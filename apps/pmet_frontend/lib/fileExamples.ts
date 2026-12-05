@@ -105,23 +105,23 @@ URL https://pubmed.ncbi.nlm.nih.gov/24477691/
 …
 `;
 
-// Sample drawn from data/genes/pep1_response.txt — the
+// Sample drawn from data/genes/immune_response.txt — the
 // same file the "Use example" button actually downloads. Matching the
 // real fixture (rather than a synthetic one) keeps the preview honest:
 // users see the same cluster naming, the same delimiter, and the same
 // shape they're going to load.
-export const EXAMPLE_GENE_LIST = `Epidermis_pep1_induced AT1G01180
-Epidermis_pep1_induced AT1G02340
-Epidermis_pep1_induced AT1G07135
-Epidermis_pep1_induced AT2G44490
-Cortex_pep1_induced AT2G41280
-Cortex_pep1_induced AT4G02100
-Cortex_pep1_induced AT3G15530
-Cortex_pep1_induced AT5G55180
-Epidermis_pep1_repressed AT1G01780
-Epidermis_pep1_repressed AT2G37950
-Cortex_pep1_repressed AT4G34680
-Cortex_pep1_repressed AT3G17600
+export const EXAMPLE_GENE_LIST = `outer_induced AT1G01180
+outer_induced AT1G02340
+outer_induced AT1G07135
+outer_induced AT2G44490
+inner_induced AT2G41280
+inner_induced AT4G02100
+inner_induced AT3G15530
+inner_induced AT5G55180
+outer_repressed AT1G01780
+outer_repressed AT2G37950
+inner_repressed AT4G34680
+inner_repressed AT3G17600
 …
 `;
 

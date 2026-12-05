@@ -102,7 +102,7 @@ Cuts the promoters out of a genome, scans them for motifs, then tests your gene 
 | `-s`, `--genome` | genome | `data/reference/TAIR10.fasta` |
 | `-a`, `--annotation` | annotation | `data/reference/TAIR10.gff3` |
 | `-m`, `--motifs` | motifs | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
-| `-g`, `--genes` | gene list | `data/genes/pep1_response.txt` |
+| `-g`, `--genes` | gene list | `data/genes/immune_response.txt` |
 | `-o`, `--output` | folder for the results | `results/cli/promoter` |
 | `-i`, `--gene-id` | annotation attribute that holds the gene name | `gene_id=` |
 | `-F`, `--gene-features` | genes to index: `all`, or `strict` for rows of type `gene` only | `all` |
@@ -350,7 +350,7 @@ heat_up AT5G12020
 | `-s`, `--genome` | 基因组 | `data/reference/TAIR10.fasta` |
 | `-a`, `--annotation` | 注释 | `data/reference/TAIR10.gff3` |
 | `-m`, `--motifs` | motif | `data/motifs/Franco-Zorrilla_et_al_2014.meme` |
-| `-g`, `--genes` | 基因列表 | `data/genes/pep1_response.txt` |
+| `-g`, `--genes` | 基因列表 | `data/genes/immune_response.txt` |
 | `-o`, `--output` | 结果目录 | `results/cli/promoter` |
 | `-i`, `--gene-id` | 注释中保存基因名的属性 | `gene_id=` |
 | `-F`, `--gene-features` | 索引哪些基因：`all` 为全部，`strict` 只要类型为 `gene` 的行 | `all` |
