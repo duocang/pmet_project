@@ -27,6 +27,20 @@ export default function PairSide({ rows, open, colourOf, onOpen, onHover }: Prop
 
   return (
     <aside className="min-w-0">
+      <dl className="mb-5 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline text-sm [&>div]:min-w-0 [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5">
+        <div>
+          <dd className="mono text-lg font-semibold text-slate-900">{rows.length}</dd>
+          <dt className="text-[11px] leading-snug text-slate-600">{t('viz.side.stat.pairs')}</dt>
+        </div>
+        <div>
+          <dd className="mono text-lg font-semibold text-slate-900">{new Set(rows.flatMap((r) => [r.motif1, r.motif2])).size}</dd>
+          <dt className="text-[11px] leading-snug text-slate-600">{t('viz.side.stat.motifs')}</dt>
+        </div>
+        <div>
+          <dd className="mono whitespace-nowrap text-lg font-semibold text-slate-900">{rows.length ? Math.max(...rows.map((r) => (100 * r.gene_num) / r.cluster_genes)).toFixed(1) : '–'}%</dd>
+          <dt className="text-[11px] leading-snug text-slate-600">{t('viz.side.stat.share')}</dt>
+        </div>
+      </dl>
       <h3 className="text-sm font-semibold text-slate-900">
         {t('viz.side.title')} <span className="font-normal text-slate-500">{t('viz.side.sorted')}</span>
       </h3>
@@ -67,6 +81,7 @@ export default function PairSide({ rows, open, colourOf, onOpen, onHover }: Prop
           ))}
         </tbody>
       </table>
+      <p className="mt-3 text-[11px] text-slate-500">{t('viz.side.hint')}</p>
     </aside>
   );
 }
