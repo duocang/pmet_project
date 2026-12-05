@@ -43,6 +43,14 @@ const Cells = memo(function Cells({ fills, size, left }: { fills: string[]; size
   return <>{cells}</>;
 });
 
+/** The outline of the lower triangle: one step per row. */
+function staircase(size: number, left: number) {
+  if (size < 2) return '';
+  let d = `M${left} 0`;
+  for (let row = 1; row < size; row++) d += `H${left + row * CELL}V${row * CELL}`;
+  return `${d}H${left}Z`;
+}
+
 const cellOf = (event: PointerEvent | MouseEvent): Cell | null => {
   const { row, col } = (event.target as SVGElement).dataset;
   return row && col ? { row: Number(row), col: Number(col) } : null;
@@ -142,6 +150,8 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
         if (cell) onSelect(cell);
       }}
     >
+      {/* The triangle as one shape under its cells, so its outline shows even when most cells are empty. */}
+      <path d={staircase(size, left)} fill="var(--heat-bed)" stroke="var(--heat-edge)" strokeWidth="1" strokeLinejoin="round" />
       <g ref={cells} className="cursor-pointer">
         <Cells fills={fills} size={size} left={left} />
       </g>
