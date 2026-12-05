@@ -38,86 +38,90 @@ function PairList({ rows, colourOf, label, onOpen }: { rows: MotifResult[]; colo
   );
 }
 
-const DOT_ROWS = 25;
+const DOT_ROWS = 30;
+const DOT_PER_CLUSTER = 8;
 
-/** Motif pairs by cluster, as in a single-cell dot plot: size is the share of the cluster's genes, colour the significance. */
+/**
+ * Motif pairs by cluster, as in a single-cell dot plot. Each cluster brings its strongest pairs,
+ * and the rows are grouped by the cluster where a pair is strongest, so the dots fall in steps.
+ */
 export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<MotifResult | null>(null);
-  const { pairs, top, most } = useMemo(() => {
+  const [hover, setHover] = useState<string | null>(null);
+  const { pairs, shares, low, high } = useMemo(() => {
     const byPair = new Map<string, MotifResult[]>();
     for (const r of rows) (byPair.get(pairName(r)) ?? byPair.set(pairName(r), []).get(pairName(r))!).push(r);
-    const best = (rs: MotifResult[]) => Math.min(...rs.map((r) => r.p_adj_bonf));
-    const pairs = [...byPair.entries()].sort((a, b) => best(a[1]) - best(b[1])).slice(0, DOT_ROWS);
+    const best = (rs: MotifResult[]) => rs.reduce((a, b) => (a.p_adj_bonf <= b.p_adj_bonf ? a : b));
+    const all = [...byPair.entries()].map(([name, rs]) => ({ name, rs, home: best(rs) }));
+    // The strongest pairs of each cluster, so that a cluster with few pairs still shows.
+    const picked = clusters.flatMap((c) =>
+      all
+        .filter((x) => x.home.cluster === c)
+        .sort((a, b) => a.home.p_adj_bonf - b.home.p_adj_bonf)
+        .slice(0, Math.max(DOT_PER_CLUSTER, Math.floor(DOT_ROWS / Math.max(1, clusters.length)))),
+    );
+    const shares = rows.map((r) => r.gene_num / r.cluster_genes);
     return {
-      pairs,
-      top: Math.max(1, ...rows.map((r) => logP(r.p_adj_bonf))),
-      most: Math.max(0.01, ...rows.map((r) => r.gene_num / r.cluster_genes)),
+      pairs: picked.slice(0, DOT_ROWS * 2),
+      shares,
+      low: Math.min(...rows.map((r) => logP(r.p_adj_bonf))),
+      high: Math.max(...rows.map((r) => logP(r.p_adj_bonf))),
     };
-  }, [rows]);
-  const bottom = Math.min(...rows.map((r) => logP(r.p_adj_bonf)), top);
-  const ROW = 26;
-  const COL = 120;
-  const LEFT = 200;
-  const TOP = 44;
-  const radius = (share: number) => 3 + 9 * Math.sqrt(share / most);
-  const strength = (p: number) => 0.3 + (0.7 * (logP(p) - bottom)) / (top - bottom || 1);
+  }, [rows, clusters]);
+  const least = Math.min(...shares);
+  const most = Math.max(...shares);
+  // Sized between the smallest and largest share on show, so that differences can be seen.
+  const radius = (share: number) => 3.5 + 7.5 * (most > least ? (share - least) / (most - least) : 1);
+  const strength = (p: number) => 0.25 + (0.75 * (logP(p) - low)) / (high - low || 1);
+
+  const ROW = 22;
+  const COL = 124;
+  const LEFT = 190;
+  const TOP = 34;
+  const width = LEFT + clusters.length * COL;
+  const sizes = most > least ? [least, (least + most) / 2, most] : [most];
+  const pct = (share: number) => `${(share * 100).toFixed(share < 0.1 ? 1 : 0)}%`;
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
       <div className="min-w-0">
-        <p className="mb-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-600">
-          <span>{t('viz.dot.note')}</span>
-          <span className="inline-flex items-center gap-2">
-            {t('viz.dot.size')}
-            {[most / 2, most].map((share) => (
-              <span key={share} className="inline-flex items-center gap-1">
-                <svg width={radius(share) * 2 + 2} height={radius(share) * 2 + 2} aria-hidden="true">
-                  <circle cx={radius(share) + 1} cy={radius(share) + 1} r={radius(share)} fill="none" className="stroke-slate-500" />
-                </svg>
-                <span className="mono">{(share * 100).toFixed(0)}%</span>
-              </span>
-            ))}
-          </span>
-          <span className="inline-flex items-center gap-2">
-            <span className="mono">-log10(p.adj) {bottom.toFixed(1)}</span>
-            <i className="h-2 w-24 rounded-full bg-gradient-to-r from-primary-700/30 to-primary-700" />
-            <span className="mono">{top.toFixed(1)}</span>
-          </span>
-        </p>
         <div className="overflow-x-auto">
-          <svg width={LEFT + clusters.length * COL + 10} height={TOP + pairs.length * ROW + 8} className="font-mono text-[11px]">
+          <svg width={width + 8} height={TOP + pairs.length * ROW + 8} className="font-mono text-[11px]" onPointerLeave={() => setHover(null)}>
             {clusters.map((c, j) => (
               <g key={c}>
-                <text x={LEFT + j * COL + COL / 2} y={TOP - 18} textAnchor="middle" className="fill-slate-900 font-sans font-semibold">{c.length > 16 ? `${c.slice(0, 15)}…` : c}</text>
-                <rect x={LEFT + j * COL + COL / 2 - 18} y={TOP - 12} width="36" height="3" rx="1.5" fill={colourOf(c)} />
+                <rect x={LEFT + j * COL + 4} y={TOP - 6} width={COL - 8} height={pairs.length * ROW + 10} rx="6" className={j % 2 ? 'fill-transparent' : 'fill-slate-100'} opacity="0.6" />
+                <text x={LEFT + j * COL + COL / 2} y={TOP - 14} textAnchor="middle" className="fill-slate-900 font-sans text-[12px] font-semibold">
+                  {c.length > 17 ? `${c.slice(0, 16)}…` : c}
+                  <title>{c}</title>
+                </text>
               </g>
             ))}
-            {pairs.map(([name, rs], i) => {
+            {pairs.map(({ name, rs }, i) => {
               const y = TOP + i * ROW + ROW / 2;
+              const on = hover === name || (open && pairName(open) === name);
               return (
-                <g key={name}>
-                  <line x1={LEFT} x2={LEFT + clusters.length * COL} y1={y} y2={y} className="stroke-hairline" />
-                  <text x={LEFT - 12} y={y + 4} textAnchor="end" className="fill-slate-900">{name}</text>
+                <g key={name} onPointerEnter={() => setHover(name)}>
+                  {on && <rect x="0" y={y - ROW / 2} width={width} height={ROW} rx="4" className="fill-primary-50" />}
+                  <text x={LEFT - 14} y={y + 4} textAnchor="end" className={on ? 'fill-primary-700 font-semibold' : 'fill-slate-700'}>{name}</text>
                   {clusters.map((c, j) => {
                     const r = rs.find((x) => x.cluster === c);
-                    const x = LEFT + j * COL + COL / 2;
-                    if (!r) return <circle key={c} cx={x} cy={y} r="1.5" className="fill-slate-300" />;
-                    const on = open === r;
+                    if (!r) return null;
+                    const picked = open === r;
                     return (
                       <circle
                         key={c}
-                        cx={x}
+                        cx={LEFT + j * COL + COL / 2}
                         cy={y}
                         r={radius(r.gene_num / r.cluster_genes)}
-                        fill="rgb(var(--primary-700))"
+                        fill={colourOf(c)}
                         fillOpacity={strength(r.p_adj_bonf)}
-                        stroke={on ? 'rgb(var(--slate-900))' : 'none'}
-                        strokeWidth="2"
+                        stroke={picked ? 'rgb(var(--slate-900))' : colourOf(c)}
+                        strokeWidth={picked ? 2 : 1}
                         className="cursor-pointer"
-                        onClick={() => setOpen(on ? null : r)}
+                        onClick={() => setOpen(picked ? null : r)}
                       >
-                        <title>{`${name} · ${c} · ${r.gene_num}/${r.cluster_genes} · p.adj ${r.p_adj_bonf.toExponential(1)}`}</title>
+                        <title>{`${name} · ${c}\n${r.gene_num} / ${r.cluster_genes} ${t('viz.dot.genes')} · p.adj ${r.p_adj_bonf.toExponential(1)}`}</title>
                       </circle>
                     );
                   })}
@@ -133,7 +137,33 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
         ) : (
           <>
             <h3 className="font-semibold text-slate-900">{t('viz.dot.side.title')}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('viz.dot.side.body')}</p>
+            <dl className="mt-4 space-y-5 text-xs text-slate-600">
+              <div>
+                <dt className="mb-2 font-medium text-slate-900">{t('viz.dot.size.title')}</dt>
+                <dd className="flex items-end gap-5">
+                  {sizes.map((share) => (
+                    <span key={share} className="flex flex-col items-center gap-1.5">
+                      <svg width={radius(share) * 2 + 2} height={radius(share) * 2 + 2} aria-hidden="true">
+                        <circle cx={radius(share) + 1} cy={radius(share) + 1} r={radius(share)} className="fill-slate-400" />
+                      </svg>
+                      <span className="mono">{pct(share)}</span>
+                    </span>
+                  ))}
+                </dd>
+                <dd className="mt-2 leading-relaxed">{t('viz.dot.size.body')}</dd>
+              </div>
+              <div>
+                <dt className="mb-2 font-medium text-slate-900">{t('viz.dot.colour.title')}</dt>
+                <dd className="flex items-center gap-2">
+                  <span className="mono">{low.toFixed(1)}</span>
+                  <i className="h-2 w-28 rounded-full bg-gradient-to-r from-slate-500/25 to-slate-500" />
+                  <span className="mono">{high.toFixed(1)}</span>
+                  <span>-log10(p.adj)</span>
+                </dd>
+                <dd className="mt-2 leading-relaxed">{t('viz.dot.colour.body')}</dd>
+              </div>
+              <p className="leading-relaxed">{t('viz.dot.click')}</p>
+            </dl>
           </>
         )}
       </Side>

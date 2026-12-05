@@ -117,6 +117,12 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   // What the dot plot, network and gene ranking draw: the significant pairs of the clusters on show.
   const viewRows = useMemo(() => (processed ? visible.flatMap((c) => processed.filtered[c] ?? []) : []), [processed, visible]);
 
+  // The dot plot compares clusters, so it keeps the pairs that several clusters share.
+  const dotRows = useMemo(
+    () => allResults.filter((r) => r.p_adj_bonf <= pAdj && visible.includes(r.cluster) && r.motif1 !== r.motif2),
+    [allResults, pAdj, visible],
+  );
+
   // The pairs each card counts and sketches: those the heatmaps draw, among their motifs.
   const cardRows = useMemo(() => {
     if (!processed) return {};
@@ -317,7 +323,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600">
-        {tab !== 'heatmap' && (
+        {/* The heatmap has its cards; the dot plot shows every cluster as a column. */}
+        {tab !== 'heatmap' && tab !== 'dots' && (
           <div className="flex flex-wrap gap-1" role="group" aria-label={t('viz.filter.cluster')}>
             {['', ...clusters].map((c) => {
               const on = c ? visible.length === 1 && visible[0] === c : allVisible;
@@ -537,7 +544,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
             )}
           </div>
         ) : tab === 'dots' ? (
-          <DotPlot rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
+          <DotPlot rows={dotRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'network' ? (
           <MotifNetwork rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'genes' ? (
