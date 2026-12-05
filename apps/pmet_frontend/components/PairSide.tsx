@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import type { MotifResult } from '@/lib/pmetFile';
+import { useShowOnPhone } from '@/lib/useShowOnPhone';
 
 interface Props {
   /** The significant pairs beside the heatmap, strongest first. */
@@ -22,8 +23,14 @@ const sameMotif = (a: MotifResult, b: MotifResult) =>
 export default function PairSide({ rows, open, colourOf, onOpen, onHover }: Props) {
   const { t } = useTranslation();
   const strongest = Math.max(...rows.map((r) => logP(r.p_adj_bonf)), 1);
+  const box = useShowOnPhone<HTMLDivElement>(open);
 
-  if (open) return <PairDetail pair={open} rows={rows} colourOf={colourOf} onOpen={onOpen} onHover={onHover} onBack={() => onOpen(null)} />;
+  if (open)
+    return (
+      <div ref={box} className="min-w-0 scroll-mt-20">
+        <PairDetail pair={open} rows={rows} colourOf={colourOf} onOpen={onOpen} onHover={onHover} onBack={() => onOpen(null)} />
+      </div>
+    );
 
   return (
     <aside className="min-w-0">

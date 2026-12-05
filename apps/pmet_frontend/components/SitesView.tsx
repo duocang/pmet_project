@@ -1,9 +1,10 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ApiError, resultsApi } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import type { MotifResult } from '@/lib/pmetFile';
+import { useShowOnPhone } from '@/lib/useShowOnPhone';
 
 type Sites = Awaited<ReturnType<typeof resultsApi.sites>>;
 type GeneSites = Sites['genes'][number];
@@ -186,7 +187,8 @@ function SitesSide({
       </p>
     </>
   );
-  const box = 'min-w-0 rounded-lg border border-hairline bg-surface p-4 text-sm lg:sticky lg:top-20';
+  const box = 'min-w-0 scroll-mt-20 rounded-lg border border-hairline bg-surface p-4 text-sm lg:sticky lg:top-20';
+  const shown = useShowOnPhone<HTMLElement>(gene);
   const grid = 'mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5';
 
   if (gene) {
@@ -200,7 +202,7 @@ function SitesSide({
       </li>
     );
     return (
-      <aside className={box}>
+      <aside ref={shown} className={box}>
         <button type="button" onClick={() => onGene(null)} className="text-sm text-slate-600 hover:text-slate-900">
           ← {data.a} × {data.b}
         </button>
@@ -232,7 +234,7 @@ function SitesSide({
   }
 
   return (
-    <aside className={box}>
+    <aside ref={shown} className={box}>
       {head}
       <dl className={grid}>
         <Stat value={data.genes.length} label={t('viz.sites.genes')} />
@@ -293,6 +295,23 @@ const ROW = 16;
 const LABEL = 92;
 const WIDTH = 820;
 
+/**
+ * The width to draw at: the design width on a wide screen, scaled to fit as before;
+ * on a phone the real width, so the text keeps its size and the drawing narrows instead.
+ */
+function useDrawWidth() {
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(WIDTH);
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const observer = new ResizeObserver(() => setWidth(element.clientWidth < 600 ? Math.max(280, element.clientWidth) : WIDTH));
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+  return [frame, width] as const;
+}
+
 function PromoterRows({
   data,
   hover,
@@ -307,11 +326,12 @@ function PromoterRows({
   onPick: (gene: string) => void;
 }) {
   const { t } = useTranslation();
+  const [frame, WIDTH] = useDrawWidth();
   const genes = useMemo(() => [...data.genes].sort((a, b) => nearest(a) - nearest(b)), [data]);
   const longest = Math.max(1, ...genes.map((g) => g.length));
   // Promoters are drawn flush right: their 3' end, next to the gene, lines up.
   const x = (pos: number, length: number) => LABEL + (WIDTH - LABEL - 24) * ((pos + longest - length) / longest);
-  const ticks = [0, 250, 500, 750, 1000, 1500, 2000].filter((d) => d <= longest);
+  const ticks = (WIDTH < 600 ? [0, 500, 1000, 1500, 2000] : [0, 250, 500, 750, 1000, 1500, 2000]).filter((d) => d <= longest);
   const strength = (p: number) => 0.4 + 0.6 * Math.min(1, -Math.log10(p) / 5);
   const mark = (s: Site, length: number, y: number, fill: string) => {
     const a = x(s.start, length);
@@ -325,7 +345,7 @@ function PromoterRows({
       <h3 className="mb-1 px-1 text-sm font-semibold text-slate-900">{t('viz.sites.map')}</h3>
       <p className="mb-2 px-1 text-xs text-slate-600">{t('viz.sites.map.note')}</p>
       {/* Every gene, no scrolling: the drawing scales to the width and grows in height. */}
-      <div>
+      <div ref={frame}>
         <svg viewBox={`0 0 ${WIDTH} ${genes.length * ROW + 34}`} className="h-auto w-full font-mono text-[10.5px]" onPointerLeave={() => onHover(null)}>
           {ticks.map((d) => {
             const tx = LABEL + (WIDTH - LABEL - 24) * (1 - d / longest);
@@ -360,7 +380,7 @@ function PromoterRows({
 function SpacingChart({ data, colour }: { data: Sites; colour: string }) {
   const { t } = useTranslation();
   const { bin, span, genes, background } = data.spacing;
-  const W = 820;
+  const [frame, W] = useDrawWidth();
   const H = 260;
   const left = 46;
   const bottom = 40;
@@ -374,7 +394,8 @@ function SpacingChart({ data, colour }: { data: Sites; colour: string }) {
     .map((r, i) => [r, i] as const)
     .filter(([, i]) => genes[i] * data.spacing.pairs >= 5)
     .sort((a, b) => b[0] - a[0])[0];
-  const ticks = Array.from({ length: (2 * span) / 250 + 1 }, (_, i) => -span + i * 250);
+  const step = W < 600 ? 500 : 250;
+  const ticks = Array.from({ length: (2 * span) / step + 1 }, (_, i) => -span + i * step);
 
   return (
     <section className="rounded-lg border border-hairline bg-surface p-3">
@@ -382,26 +403,28 @@ function SpacingChart({ data, colour }: { data: Sites; colour: string }) {
       <p className="mb-2 px-1 text-xs text-slate-600">
         {t('viz.sites.spacing.note').replace('{g}', String(data.genes.length)).replace('{n}', String(data.spacing.background_genes))}
       </p>
-      <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full font-mono text-[10.5px]">
-        {[0, 0.5, 1].map((f) => (
-          <g key={f}>
-            <line x1={left} x2={W - 16} y1={y(most * f)} y2={y(most * f)} className="stroke-hairline" />
-            <text x={left - 6} y={y(most * f) + 3.5} textAnchor="end" className="fill-slate-500">{(most * f * 100).toFixed(1)}%</text>
-          </g>
-        ))}
-        {genes.map((v, i) => (
-          <rect key={i} x={left + i * bw + 1} y={y(v)} width={Math.max(1, bw - 2)} height={H - bottom - y(v)} rx="1.5" fill={colour} opacity={ratio[i] >= 1.5 ? 1 : 0.5}>
-            <title>{`${-span + i * bin} ~ ${-span + (i + 1) * bin} bp · ${(v * 100).toFixed(1)}% / ${(background[i] * 100).toFixed(1)}%`}</title>
-          </rect>
-        ))}
-        <path d={background.map((v, i) => `${i ? 'L' : 'M'}${left + i * bw + bw / 2} ${y(v)}`).join('')} fill="none" className="stroke-slate-900" strokeWidth="1.6" strokeDasharray="5 4" />
-        <line x1={left + n * bw / 2} x2={left + n * bw / 2} y1={top} y2={H - bottom} className="stroke-slate-400" />
-        {ticks.map((d) => (
-          <text key={d} x={left + ((d + span) / bin) * bw} y={H - bottom + 15} textAnchor="middle" className="fill-slate-500">{d > 0 ? `+${d}` : d}</text>
-        ))}
-        <text x={left} y={H - 6} className="fill-slate-600">← {t('viz.sites.upstream').replace('{b}', data.b).replace('{a}', data.a)}</text>
-        <text x={W - 16} y={H - 6} textAnchor="end" className="fill-slate-600">{t('viz.sites.downstream').replace('{b}', data.b).replace('{a}', data.a)} →</text>
-      </svg>
+      <div ref={frame}>
+        <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full font-mono text-[10.5px]">
+          {[0, 0.5, 1].map((f) => (
+            <g key={f}>
+              <line x1={left} x2={W - 16} y1={y(most * f)} y2={y(most * f)} className="stroke-hairline" />
+              <text x={left - 6} y={y(most * f) + 3.5} textAnchor="end" className="fill-slate-500">{(most * f * 100).toFixed(1)}%</text>
+            </g>
+          ))}
+          {genes.map((v, i) => (
+            <rect key={i} x={left + i * bw + 1} y={y(v)} width={Math.max(1, bw - 2)} height={H - bottom - y(v)} rx="1.5" fill={colour} opacity={ratio[i] >= 1.5 ? 1 : 0.5}>
+              <title>{`${-span + i * bin} ~ ${-span + (i + 1) * bin} bp · ${(v * 100).toFixed(1)}% / ${(background[i] * 100).toFixed(1)}%`}</title>
+            </rect>
+          ))}
+          <path d={background.map((v, i) => `${i ? 'L' : 'M'}${left + i * bw + bw / 2} ${y(v)}`).join('')} fill="none" className="stroke-slate-900" strokeWidth="1.6" strokeDasharray="5 4" />
+          <line x1={left + n * bw / 2} x2={left + n * bw / 2} y1={top} y2={H - bottom} className="stroke-slate-400" />
+          {ticks.map((d) => (
+            <text key={d} x={left + ((d + span) / bin) * bw} y={H - bottom + 15} textAnchor="middle" className="fill-slate-500">{d > 0 ? `+${d}` : d}</text>
+          ))}
+          <text x={left} y={H - 6} className="fill-slate-600">← {t(W < 600 ? 'viz.sites.upstream.short' : 'viz.sites.upstream').replace('{b}', data.b).replace('{a}', data.a)}</text>
+          <text x={W - 16} y={H - 6} textAnchor="end" className="fill-slate-600">{t(W < 600 ? 'viz.sites.downstream.short' : 'viz.sites.downstream').replace('{b}', data.b).replace('{a}', data.a)} →</text>
+        </svg>
+      </div>
       {best && best[0] >= 1.5 && (
         <p className="px-1 text-xs text-slate-600">
           {t('viz.sites.peak')
