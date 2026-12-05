@@ -38,6 +38,26 @@ function PairList({ rows, colourOf, label, onOpen }: { rows: MotifResult[]; colo
   );
 }
 
+const STATS = 'mt-4 grid grid-cols-3 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5';
+
+function Stat({ value, label }: { value: React.ReactNode; label: string }) {
+  return (
+    <div className="min-w-0">
+      <dd className="mono truncate text-base font-semibold text-slate-900">{value}</dd>
+      <dt className="text-[11px] leading-snug text-slate-600">{label}</dt>
+    </div>
+  );
+}
+
+/** One bar split by cluster, its length a share of the longest. */
+function StackBar({ counts, clusters, colourOf, width }: { counts: Map<string, number>; clusters: string[]; colourOf: (c: string) => string; width: number }) {
+  return (
+    <span className="flex h-2.5 overflow-hidden rounded-sm" style={{ width: `${width}%` }}>
+      {clusters.map((c) => (counts.get(c) ? <i key={c} style={{ flex: counts.get(c), background: colourOf(c) }} /> : null))}
+    </span>
+  );
+}
+
 const DOT_ROWS = 30;
 const DOT_PER_CLUSTER = 8;
 
@@ -295,6 +315,21 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
     setOpen(id);
   };
   const most = Math.max(1, ...nodes.map((n) => n.d));
+  // Over all motifs, not only those drawn.
+  const byMotif = useMemo(() => motifTable(rows), [rows]);
+  const motifCount = byMotif.length;
+  const openCounts = byMotif.find((m) => m.motif === open)?.byCluster;
+  // Families by the pairs their motifs take part in: [family, by cluster, total, motifs].
+  const families = useMemo(() => {
+    const by = new Map<string, { counts: Map<string, number>; total: number; members: string[] }>();
+    for (const m of byMotif) {
+      const f = by.get(m.family) ?? by.set(m.family, { counts: new Map(), total: 0, members: [] }).get(m.family)!;
+      for (const [c, n] of m.byCluster) f.counts.set(c, (f.counts.get(c) ?? 0) + n);
+      f.total += m.total;
+      f.members.push(m.motif);
+    }
+    return [...by.entries()].map(([f, v]) => [f, v.counts, v.total, v.members] as const).sort((a, b) => b[2] - a[2] || a[0].localeCompare(b[0]));
+  }, [byMotif]);
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
@@ -413,38 +448,61 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
               ← {t('viz.net.all')}
             </button>
             <h3 className="mono mt-3 text-xl font-semibold text-slate-900">{open}</h3>
-            <p className="mt-1 text-xs text-slate-600">{t('viz.net.in').replace('{n}', String(mine.length))}</p>
-            <ClusterBar counts={nodes.find((n) => n.id === open)?.byCluster} clusters={clusters} colourOf={colourOf} />
+            <p className="mt-1 text-xs text-slate-600">{t('viz.motif.family_of').replace('{f}', family(open))}</p>
+            <dl className={STATS}>
+              <Stat value={mine.length} label={t('viz.net.stat.pairs')} />
+              <Stat value={new Set(mine.map((r) => (r.motif1 === open ? r.motif2 : r.motif1))).size} label={t('viz.net.stat.partners')} />
+              <Stat value={mine[0]?.p_adj_bonf.toExponential(1) ?? '–'} label={t('viz.net.stat.best')} />
+            </dl>
+            <ClusterBar counts={openCounts} clusters={clusters} colourOf={colourOf} />
             <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.net.partners')}</h4>
-            <ul className="mt-2 divide-y divide-hairline">
-              {mine.map((r) => {
-                const other = r.motif1 === open ? r.motif2 : r.motif1;
+            {clusters
+              .filter((c) => mine.some((r) => r.cluster === c))
+              .map((c) => {
+                const own = mine.filter((r) => r.cluster === c);
                 return (
-                  <li key={`${r.cluster}${r.motif_pair}`}>
-                    <button
-                      type="button"
-                      onClick={() => setPair(r)}
-                      onPointerEnter={() => setHover(other)}
-                      onPointerLeave={() => setHover(null)}
-                      className="group grid w-full grid-cols-[minmax(0,1fr)_4.5rem_3.5rem] items-center gap-2 py-1.5 text-left text-xs"
-                    >
-                      <span className="mono truncate text-slate-900 group-hover:text-primary-700">
-                        <i className="mr-2 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(r.cluster) }} />
-                        {other}
-                      </span>
-                      <i className="h-1.5 rounded-full" style={{ width: `${(100 * logP(r.p_adj_bonf)) / top}%`, background: colourOf(r.cluster) }} />
-                      <span className="mono text-right text-slate-600">{r.p_adj_bonf.toExponential(1)}</span>
-                    </button>
-                  </li>
+                  <section key={c} className="mt-3">
+                    <p className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                      <i className="h-2 w-2 rounded-sm" style={{ background: colourOf(c) }} />
+                      <span className="truncate">{c}</span>
+                      <span className="ml-auto font-normal text-slate-500">{own.length}</span>
+                    </p>
+                    <ul className="mt-1 divide-y divide-hairline">
+                      {own.map((r) => {
+                        const other = r.motif1 === open ? r.motif2 : r.motif1;
+                        return (
+                          <li key={`${r.cluster}${r.motif_pair}`}>
+                            <button
+                              type="button"
+                              onClick={() => setPair(r)}
+                              onPointerEnter={() => setHover(other)}
+                              onPointerLeave={() => setHover(null)}
+                              className="group grid w-full grid-cols-[minmax(0,1fr)_4rem_4.25rem] items-center gap-2 py-1.5 pl-4 text-left text-xs"
+                            >
+                              <span className="mono truncate text-slate-900 group-hover:text-primary-700">{other}</span>
+                              <i className="h-1.5 rounded-full" style={{ width: `${(100 * logP(r.p_adj_bonf)) / top}%`, background: colourOf(r.cluster) }} />
+                              <span className="mono text-right text-slate-600">{r.p_adj_bonf.toExponential(1)} ›</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </section>
                 );
               })}
-            </ul>
           </>
         ) : (
           <>
-            <h3 className="font-semibold text-slate-900">{t('viz.net.side.title')}</h3>
-            <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('viz.net.side.body')}</p>
-            <ul className="mt-4 space-y-2">
+            <dl className={`${STATS} !mt-0`}>
+              <Stat value={motifCount} label={t('viz.net.stat.motifs')} />
+              <Stat value={rows.length} label={t('viz.net.stat.all_pairs')} />
+              <Stat value={families.length} label={t('viz.net.stat.families')} />
+            </dl>
+            {motifCount > nodes.length && mode === 'graph' && (
+              <p className="mt-2 text-[11px] text-slate-500">{t('viz.net.shown').replace('{n}', String(nodes.length))}</p>
+            )}
+            <h3 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.net.side.title')}</h3>
+            <ul className="mt-2 space-y-1.5">
               {nodes.slice(0, 10).map((n) => (
                 <li key={n.id}>
                   <button
@@ -455,16 +513,25 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
                     className="group grid w-full grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-left text-xs"
                   >
                     <span className="mono truncate text-slate-900 group-hover:text-primary-700">{n.id}</span>
-                    <span className="flex h-2.5 overflow-hidden rounded-sm" style={{ width: `${(100 * n.d) / most}%` }}>
-                      {clusters.map((c) =>
-                        n.byCluster.get(c) ? <i key={c} style={{ flex: n.byCluster.get(c), background: colourOf(c) }} /> : null,
-                      )}
-                    </span>
+                    <StackBar counts={n.byCluster} clusters={clusters} colourOf={colourOf} width={(100 * n.d) / most} />
                     <span className="mono text-right text-slate-600">{n.d}</span>
                   </button>
                 </li>
               ))}
             </ul>
+            <h3 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.net.families')}</h3>
+            <ul className="mt-2 space-y-1.5">
+              {families.slice(0, 6).map(([f, counts, total, members]) => (
+                <li key={f} className="grid grid-cols-[6.5rem_minmax(0,1fr)_2rem] items-center gap-2 text-xs" title={members.join(', ')}>
+                  <span className="truncate text-slate-900">
+                    {f} <span className="text-slate-500">· {members.length}</span>
+                  </span>
+                  <StackBar counts={counts} clusters={clusters} colourOf={colourOf} width={(100 * total) / families[0][2]} />
+                  <span className="mono text-right text-slate-600">{total}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-5 border-t border-hairline pt-3 text-[11px] leading-relaxed text-slate-500">{t('viz.net.side.body')}</p>
           </>
         )}
       </Side>
