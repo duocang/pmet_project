@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import type { MotifResult } from '@/lib/pmetFile';
 import { PairDetail } from './PairSide';
@@ -172,8 +172,6 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
 }
 
 const NET_NODES = 60;
-const NET_W = 800;
-const NET_H = 600;
 const LABELLED = 18; // names always shown; the rest appear on hover
 
 interface NetNode {
@@ -187,7 +185,7 @@ interface NetNode {
 }
 
 /** Motifs as nodes and significant pairs as edges, laid out by a small force simulation and fitted to the frame. */
-function layout(rows: MotifResult[]) {
+function layout(rows: MotifResult[], width: number, height: number) {
   const by = new Map<string, Map<string, number>>();
   for (const r of rows) {
     for (const m of [r.motif1, r.motif2]) {
@@ -247,10 +245,10 @@ function layout(rows: MotifResult[]) {
   const xs = nodes.map((n) => n.x);
   const ys = nodes.map((n) => n.y);
   const [minX, maxX, minY, maxY] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-  const scale = Math.min((NET_W - 120) / (maxX - minX || 1), (NET_H - 90) / (maxY - minY || 1), 2.2);
+  // Stretched to fill the frame both ways: a network has no shape to keep.
   nodes.forEach((n) => {
-    n.x = NET_W / 2 + (n.x - (minX + maxX) / 2) * scale;
-    n.y = NET_H / 2 + 10 + (n.y - (minY + maxY) / 2) * scale;
+    n.x = 70 + ((n.x - minX) / (maxX - minX || 1)) * (width - 140);
+    n.y = 44 + ((n.y - minY) / (maxY - minY || 1)) * (height - 74);
   });
   return { nodes, edges };
 }
@@ -263,7 +261,25 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
   const [open, setOpen] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
   const [pair, setPair] = useState<MotifResult | null>(null);
-  const { nodes, edges } = useMemo(() => layout(rows), [rows]);
+  const [mode, setMode] = useState<'graph' | 'chord' | 'sankey'>('graph');
+  // The frame takes the column's width and most of the window's height.
+  const frame = useRef<HTMLDivElement>(null);
+  const [size, setSize] = useState({ width: 800, height: 600 });
+  useEffect(() => {
+    const element = frame.current;
+    if (!element) return;
+    const measure = () =>
+      setSize({ width: Math.max(480, Math.round(element.clientWidth)), height: Math.max(480, Math.min(960, window.innerHeight - 200)) });
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+  }, []);
+  const { nodes, edges } = useMemo(() => layout(rows, size.width, size.height), [rows, size.width, size.height]);
   const top = Math.max(1, ...rows.map((r) => logP(r.p_adj_bonf)));
   const focus = hover ?? open;
   const partners = useMemo(() => {
@@ -282,70 +298,89 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
-      <div className="min-w-0">
-        <svg
-          viewBox={`0 0 ${NET_W} ${NET_H}`}
-          className="h-auto w-full max-w-[60rem] rounded-xl border border-hairline bg-surface font-mono"
-          role="img"
-          aria-label={t('viz.tabs.network')}
-          onPointerLeave={() => setHover(null)}
-          onClick={(e) => e.target === e.currentTarget && select(null)}
-        >
-          {edges.map(({ a, b, r }) => {
-            const on = focus && (r.motif1 === focus || r.motif2 === focus);
-            return (
-              <line
-                key={`${r.cluster}${r.motif_pair}`}
-                x1={nodes[a].x}
-                y1={nodes[a].y}
-                x2={nodes[b].x}
-                y2={nodes[b].y}
-                stroke={colourOf(r.cluster)}
-                strokeWidth={0.6 + (logP(r.p_adj_bonf) / top) * (on ? 4.5 : 3)}
-                strokeOpacity={!focus ? 0.4 : on ? 0.9 : 0.05}
-                strokeLinecap="round"
-              />
-            );
-          })}
-          {nodes.map((n) => {
-            const on = lit(n.id);
-            const centre = n.id === focus;
-            const showName = labelled.has(n.id) || (focus && on);
-            return (
-              <g
-                key={n.id}
-                className="cursor-pointer"
-                opacity={on ? 1 : 0.18}
-                onPointerEnter={() => setHover(n.id)}
-                onClick={() => select(open === n.id ? null : n.id)}
-              >
-                <circle
-                  cx={n.x}
-                  cy={n.y}
-                  r={n.r}
-                  fill={centre ? colourOf(mainCluster(n)) : 'var(--surface)'}
-                  stroke={colourOf(mainCluster(n))}
-                  strokeWidth={centre ? 2.5 : 1.6}
+      <div ref={frame} className="min-w-0">
+        <div className="mb-3 inline-flex rounded-lg bg-slate-100 p-0.5 text-sm" role="group" aria-label={t('viz.net.mode')}>
+          {(['graph', 'chord', 'sankey'] as const).map((m) => (
+            <button
+              key={m}
+              type="button"
+              aria-pressed={mode === m}
+              onClick={() => setMode(m)}
+              className={`rounded-md px-3 py-1 ${mode === m ? 'bg-surface font-semibold text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {t(m === 'graph' ? 'viz.net.graph' : m === 'chord' ? 'viz.net.chord' : 'viz.net.sankey')}
+            </button>
+          ))}
+        </div>
+        {mode === 'sankey' ? (
+          <Sankey rows={rows} focus={focus} colourOf={colourOf} onHover={setHover} onSelect={(id) => select(open === id ? null : id)} />
+        ) : mode === 'chord' ? (
+          <Chord rows={rows} focus={focus} partners={partners} colourOf={colourOf} onHover={setHover} onSelect={(id) => select(open === id ? null : id)} />
+        ) : (
+          <svg
+            viewBox={`0 0 ${size.width} ${size.height}`}
+            className="block h-auto w-full rounded-xl border border-hairline bg-surface font-mono"
+            role="img"
+            aria-label={t('viz.tabs.network')}
+            onPointerLeave={() => setHover(null)}
+            onClick={(e) => e.target === e.currentTarget && select(null)}
+          >
+            {edges.map(({ a, b, r }) => {
+              const on = focus && (r.motif1 === focus || r.motif2 === focus);
+              return (
+                <line
+                  key={`${r.cluster}${r.motif_pair}`}
+                  x1={nodes[a].x}
+                  y1={nodes[a].y}
+                  x2={nodes[b].x}
+                  y2={nodes[b].y}
+                  stroke={colourOf(r.cluster)}
+                  strokeWidth={0.6 + (logP(r.p_adj_bonf) / top) * (on ? 4.5 : 3)}
+                  strokeOpacity={!focus ? 0.4 : on ? 0.9 : 0.05}
+                  strokeLinecap="round"
                 />
-                {showName && (
-                  <text
-                    x={n.x}
-                    y={n.y - n.r - 5}
-                    textAnchor="middle"
-                    fontSize={n.d >= most / 3 ? 12.5 : 10.5}
-                    fontWeight={n.d >= most / 3 || centre ? 700 : 500}
-                    className="fill-slate-900"
-                    // A halo in the page colour keeps names readable over lines.
-                    style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 4, strokeLinejoin: 'round' }}
-                  >
-                    {n.id}
-                  </text>
-                )}
-                <title>{`${n.id} · ${t('viz.heat.pairs').replace('{n}', String(n.d))}`}</title>
-              </g>
-            );
-          })}
-        </svg>
+              );
+            })}
+            {nodes.map((n) => {
+              const on = lit(n.id);
+              const centre = n.id === focus;
+              const showName = labelled.has(n.id) || (focus && on);
+              return (
+                <g
+                  key={n.id}
+                  className="cursor-pointer"
+                  opacity={on ? 1 : 0.18}
+                  onPointerEnter={() => setHover(n.id)}
+                  onClick={() => select(open === n.id ? null : n.id)}
+                >
+                  <circle
+                    cx={n.x}
+                    cy={n.y}
+                    r={n.r}
+                    fill={centre ? colourOf(mainCluster(n)) : 'var(--surface)'}
+                    stroke={colourOf(mainCluster(n))}
+                    strokeWidth={centre ? 2.5 : 1.6}
+                  />
+                  {showName && (
+                    <text
+                      x={n.x}
+                      y={n.y - n.r - 5}
+                      textAnchor="middle"
+                      fontSize={n.d >= most / 3 ? 12.5 : 10.5}
+                      fontWeight={n.d >= most / 3 || centre ? 700 : 500}
+                      className="fill-slate-900"
+                      // A halo in the page colour keeps names readable over lines.
+                      style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 4, strokeLinejoin: 'round' }}
+                    >
+                      {n.id}
+                    </text>
+                  )}
+                  <title>{`${n.id} · ${t('viz.heat.pairs').replace('{n}', String(n.d))}`}</title>
+                </g>
+              );
+            })}
+          </svg>
+        )}
         <p className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-xs text-slate-600">
           <span className="inline-flex items-center gap-2">
             <svg width="34" height="16" aria-hidden="true">
@@ -437,6 +472,320 @@ export function MotifNetwork({ rows, clusters, colourOf }: ViewProps) {
   );
 }
 
+/** A rough transcription factor family, from the motif name: WRKY45 → WRKY, AHL20_2 → AHL. */
+const family = (motif: string) => (/^AT[1-5CM]G\d/i.test(motif) ? 'other' : motif.replace(/[_(].*$/, '').replace(/\d+[A-Z]?$/i, '') || motif);
+
+const CHORD = 800;
+const CHORD_FONT = 13; // in drawing units; the drawing is scaled up to the width of the page
+const CHORD_CHAR = CHORD_FONT * 0.62; // width of a monospace character
+
+/** Every motif on a ring, grouped by family, and each significant pair as a chord through the middle. */
+function Chord({
+  rows,
+  focus,
+  partners,
+  colourOf,
+  onHover,
+  onSelect,
+}: {
+  rows: MotifResult[];
+  focus: string | null;
+  partners: Set<string>;
+  colourOf: (c: string) => string;
+  onHover: (id: string | null) => void;
+  onSelect: (id: string) => void;
+}) {
+  const { order, groups, degree } = useMemo(() => {
+    const degree = new Map<string, number>();
+    for (const r of rows) for (const m of [r.motif1, r.motif2]) degree.set(m, (degree.get(m) ?? 0) + 1);
+    const byFamily = new Map<string, string[]>();
+    for (const m of degree.keys()) (byFamily.get(family(m)) ?? byFamily.set(family(m), []).get(family(m))!).push(m);
+    const groups = [...byFamily.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+    const order = groups.flatMap(([, ms]) => ms.sort((a, b) => degree.get(b)! - degree.get(a)! || a.localeCompare(b)));
+    return { order, groups, degree };
+  }, [rows]);
+  const n = Math.max(order.length, 1);
+  const c = CHORD / 2;
+  // The ring is as large as the longest motif name allows: every name fits inside the frame.
+  const CHORD_R = c - 26 - Math.max(...order.map((m) => m.length), 4) * CHORD_CHAR;
+  const angle = new Map(order.map((m, i) => [m, (i / n) * Math.PI * 2 - Math.PI / 2]));
+  const at = (a: number, r: number) => [c + Math.cos(a) * r, c + Math.sin(a) * r] as const;
+  const top = Math.max(1, ...rows.map((r) => logP(r.p_adj_bonf)));
+  const lit = (m: string) => !focus || m === focus || partners.has(m);
+  let index = 0;
+
+  return (
+    <svg
+      viewBox={`0 0 ${CHORD} ${CHORD}`}
+      // As wide as the column, but never taller than the window.
+      className="mx-auto block aspect-square h-auto w-full max-h-[calc(100svh-8rem)] rounded-xl border border-hairline bg-surface font-mono"
+      onPointerLeave={() => onHover(null)}
+    >
+      {groups.map(([name, ms], k) => {
+        const half = Math.PI / n;
+        const a0 = (index / n) * Math.PI * 2 - Math.PI / 2 - half + 0.01;
+        const a1 = ((index + ms.length) / n) * Math.PI * 2 - Math.PI / 2 - half - 0.01;
+        index += ms.length;
+        const [x0, y0] = at(a0, CHORD_R + 8);
+        const [x1, y1] = at(a1, CHORD_R + 8);
+        const big = a1 - a0 > Math.PI ? 1 : 0;
+        // Family names sit just inside the ring, the motif names outside it.
+        const [tx, ty] = at((a0 + a1) / 2, CHORD_R - 22);
+        return (
+          <g key={name}>
+            <path d={`M${x0} ${y0}A${CHORD_R + 8} ${CHORD_R + 8} 0 ${big} 1 ${x1} ${y1}`} fill="none" className={k % 2 ? 'stroke-slate-300' : 'stroke-slate-500'} strokeWidth="5" />
+            {ms.length > 1 && (
+              <text
+                x={tx}
+                y={ty}
+                textAnchor="middle"
+                dy="4"
+                fontSize={CHORD_FONT}
+                className="fill-slate-900 font-sans font-bold"
+                style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 4, strokeLinejoin: 'round' }}
+              >
+                {name}
+              </text>
+            )}
+          </g>
+        );
+      })}
+      {rows.map((r) => {
+        const [x1, y1] = at(angle.get(r.motif1)!, CHORD_R);
+        const [x2, y2] = at(angle.get(r.motif2)!, CHORD_R);
+        const on = focus && (r.motif1 === focus || r.motif2 === focus);
+        return (
+          <path
+            key={`${r.cluster}${r.motif_pair}`}
+            d={`M${x1} ${y1}Q${c} ${c} ${x2} ${y2}`}
+            fill="none"
+            stroke={colourOf(r.cluster)}
+            strokeWidth={0.8 + (logP(r.p_adj_bonf) / top) * 3.5}
+            strokeOpacity={!focus ? 0.45 : on ? 0.9 : 0.04}
+          />
+        );
+      })}
+      {order.map((m) => {
+        const a = angle.get(m)!;
+        const [x, y] = at(a, CHORD_R);
+        const [tx, ty] = at(a, CHORD_R + 16);
+        const left = Math.cos(a) < 0;
+        const turn = (a * 180) / Math.PI + (left ? 180 : 0);
+        return (
+          <g key={m} className="cursor-pointer" opacity={lit(m) ? 1 : 0.25} onPointerEnter={() => onHover(m)} onClick={() => onSelect(m)}>
+            <circle cx={x} cy={y} r={2.5 + Math.sqrt(degree.get(m)!)} className="fill-slate-900" />
+            <text
+              transform={`translate(${tx} ${ty}) rotate(${turn})`}
+              textAnchor={left ? 'end' : 'start'}
+              dy="3.5"
+              fontSize={degree.get(m)! >= 5 ? CHORD_FONT : CHORD_FONT - 1.5}
+              fontWeight={degree.get(m)! >= 5 ? 600 : 400}
+              className={m === focus ? 'fill-slate-900 font-bold' : 'fill-slate-600'}
+            >
+              {m}
+            </text>
+          </g>
+        );
+      })}
+    </svg>
+  );
+}
+
+const SANKEY_W = 820;
+const SANKEY_H = 760;
+const SANKEY_MOTIFS = 24; // the rest of the motifs share one node
+const NODE_W = 12;
+const COLUMNS = [150, 420, 690];
+
+interface Flow {
+  cluster: string;
+  family: string;
+  motif: string;
+  value: number;
+}
+
+/**
+ * Clusters, transcription factor families and motifs in three columns. A ribbon's width is the
+ * number of significant pairs a motif takes part in, in its colour's cluster.
+ */
+function Sankey({
+  rows,
+  focus,
+  colourOf,
+  onHover,
+  onSelect,
+}: {
+  rows: MotifResult[];
+  focus: string | null;
+  colourOf: (c: string) => string;
+  onHover: (id: string | null) => void;
+  onSelect: (id: string) => void;
+}) {
+  const { t } = useTranslation();
+  const [over, setOver] = useState<{ kind: 'cluster' | 'family' | 'motif'; id: string } | null>(null);
+  const other = t('viz.sankey.other');
+  const layout = useMemo(() => {
+    // A pair counts once for each of its two motifs.
+    const raw = new Map<string, number>();
+    for (const r of rows) for (const m of [r.motif1, r.motif2]) raw.set(`${r.cluster}\t${m}`, (raw.get(`${r.cluster}\t${m}`) ?? 0) + 1);
+    const motifTotal = new Map<string, number>();
+    for (const [k, v] of raw) motifTotal.set(k.split('\t')[1], (motifTotal.get(k.split('\t')[1]) ?? 0) + v);
+    const kept = new Set([...motifTotal.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, SANKEY_MOTIFS).map(([m]) => m));
+    // A motif shown on its own always has its own family; the rest fall into "other" together.
+    const keptFamilies = new Set([...kept].map(family));
+
+    const flows: Flow[] = [];
+    const add = (cluster: string, fam: string, motif: string, value: number) => {
+      const f = flows.find((x) => x.cluster === cluster && x.family === fam && x.motif === motif);
+      if (f) f.value += value;
+      else flows.push({ cluster, family: fam, motif, value });
+    };
+    for (const [k, v] of raw) {
+      const [cluster, m] = k.split('\t');
+      add(cluster, kept.has(m) && keptFamilies.has(family(m)) ? family(m) : other, kept.has(m) ? m : other, v);
+    }
+    const sum = (pick: (f: Flow) => boolean) => flows.filter(pick).reduce((s, f) => s + f.value, 0);
+    const clusters = [...new Set(flows.map((f) => f.cluster))].sort();
+    const families = [...new Set(flows.map((f) => f.family))].sort((a, b) => (a === other ? 1 : b === other ? -1 : sum((f) => f.family === b) - sum((f) => f.family === a)));
+    // Motifs under their family's order; the shared "other" node comes last.
+    const named = families.flatMap((fam) =>
+      [...new Set(flows.filter((f) => f.family === fam && f.motif !== other).map((f) => f.motif))].sort(
+        (a, b) => sum((f) => f.motif === b) - sum((f) => f.motif === a),
+      ),
+    );
+    const motifs = flows.some((f) => f.motif === other) ? [...named, other] : named;
+    const total = sum(() => true) || 1;
+
+    // One scale for all three columns, so that a ribbon is as wide at both ends: the column
+    // with the most nodes sets it, the others spread their nodes out and are centred.
+    const MIN_GAP = 6;
+    const room = SANKEY_H - 40;
+    const scale = Math.min(...[clusters, families, motifs].map((ids) => (room - MIN_GAP * (ids.length - 1)) / total));
+    const place = (ids: string[], value: (id: string) => number) => {
+      const used = total * scale;
+      const gap = ids.length > 1 ? Math.min(28, (room - used) / (ids.length - 1)) : 0;
+      let y = 20 + (room - used - gap * (ids.length - 1)) / 2;
+      return {
+        scale,
+        nodes: new Map(
+          ids.map((id) => {
+            const h = value(id) * scale;
+            const node = { y, h };
+            y += h + gap;
+            return [id, node];
+          }),
+        ),
+      };
+    };
+    const c = place(clusters, (id) => sum((f) => f.cluster === id));
+    const fam = place(families, (id) => sum((f) => f.family === id));
+    const mot = place(motifs, (id) => sum((f) => f.motif === id));
+    return { flows, clusters, families, motifs, c, fam, mot };
+  }, [rows, other]);
+
+  const { flows, clusters, families, motifs, c, fam, mot } = layout;
+  const lit = (f: Flow) =>
+    over
+      ? (over.kind === 'cluster' && f.cluster === over.id) || (over.kind === 'family' && f.family === over.id) || (over.kind === 'motif' && f.motif === over.id)
+      : focus
+        ? f.motif === focus
+        : true;
+  const ribbon = (x0: number, y0: number, x1: number, y1: number, h: number) => {
+    const mid = (x0 + x1) / 2;
+    return `M${x0} ${y0}C${mid} ${y0} ${mid} ${y1} ${x1} ${y1}L${x1} ${y1 + h}C${mid} ${y1 + h} ${mid} ${y0 + h} ${x0} ${y0 + h}Z`;
+  };
+
+  // Stack the ribbons on each node, in the order of the column they come from or go to.
+  const out = new Map<string, number>();
+  const into = new Map<string, number>();
+  const take = (store: Map<string, number>, key: string, start: number, h: number) => {
+    const y = store.get(key) ?? start;
+    store.set(key, y + h);
+    return y;
+  };
+  const left: JSX.Element[] = [];
+  for (const cl of clusters) {
+    for (const f of families) {
+      const value = flows.filter((x) => x.cluster === cl && x.family === f).reduce((s, x) => s + x.value, 0);
+      if (!value) continue;
+      const h = value * c.scale;
+      const y0 = take(out, `c${cl}`, c.nodes.get(cl)!.y, h);
+      const y1 = take(into, `f${f}`, fam.nodes.get(f)!.y, h);
+      const on = flows.some((x) => x.cluster === cl && x.family === f && lit(x));
+      left.push(
+        <path key={`${cl}${f}`} d={ribbon(COLUMNS[0] + NODE_W, y0, COLUMNS[1], y1, h)} fill={colourOf(cl)} fillOpacity={on ? 0.55 : 0.08} className="transition-[fill-opacity] duration-300" />,
+      );
+    }
+  }
+  const right: JSX.Element[] = [];
+  for (const f of families) {
+    for (const m of motifs) {
+      for (const cl of clusters) {
+        const flow = flows.find((x) => x.cluster === cl && x.family === f && x.motif === m);
+        if (!flow) continue;
+        const h = flow.value * fam.scale;
+        const y0 = take(out, `f${f}`, fam.nodes.get(f)!.y, h);
+        const y1 = take(into, `m${m}`, mot.nodes.get(m)!.y, h);
+        right.push(
+          <path key={`${f}${m}${cl}`} d={ribbon(COLUMNS[1] + NODE_W, y0, COLUMNS[2], y1, h)} fill={colourOf(cl)} fillOpacity={lit(flow) ? 0.55 : 0.08} className="transition-[fill-opacity] duration-300" />,
+        );
+      }
+    }
+  }
+  const column = (kind: 'cluster' | 'family' | 'motif', ids: string[], nodes: Map<string, { y: number; h: number }>, x: number, side: 'left' | 'right') =>
+    ids.map((id) => {
+      const { y, h } = nodes.get(id)!;
+      const active = (over?.kind === kind && over.id === id) || (kind === 'motif' && focus === id);
+      return (
+        <g
+          key={`${kind}${id}`}
+          className={kind === 'motif' && id !== other ? 'cursor-pointer' : 'cursor-default'}
+          onPointerEnter={() => {
+            setOver({ kind, id });
+            if (kind === 'motif') onHover(id);
+          }}
+          onClick={() => kind === 'motif' && id !== other && onSelect(id)}
+        >
+          <rect x={x} y={y} width={NODE_W} height={Math.max(1.5, h)} rx="2" fill={kind === 'cluster' ? colourOf(id) : 'rgb(var(--slate-700))'} />
+          <text
+            x={side === 'left' ? x - 8 : x + NODE_W + 8}
+            y={y + h / 2 + 4}
+            textAnchor={side === 'left' ? 'end' : 'start'}
+            fontSize={kind === 'motif' ? 11 : 12.5}
+            fontWeight={active || kind !== 'motif' ? 700 : 500}
+            className={`${kind === 'motif' ? 'font-mono' : 'font-sans'} fill-slate-900`}
+            // A halo in the background colour keeps names readable over ribbons.
+            style={{ paintOrder: 'stroke', stroke: 'var(--surface)', strokeWidth: 4, strokeLinejoin: 'round' }}
+          >
+            {id}
+          </text>
+        </g>
+      );
+    });
+
+  return (
+    <svg
+      viewBox={`0 0 ${SANKEY_W} ${SANKEY_H}`}
+      className="h-auto w-full max-w-[60rem] rounded-xl border border-hairline bg-surface"
+      onPointerLeave={() => {
+        setOver(null);
+        onHover(null);
+      }}
+    >
+      {left}
+      {right}
+      {column('cluster', clusters, c.nodes, COLUMNS[0], 'left')}
+      {column('family', families, fam.nodes, COLUMNS[1], 'left')}
+      {column('motif', motifs, mot.nodes, COLUMNS[2], 'right')}
+      {[t('viz.sankey.clusters'), t('viz.sankey.families'), 'Motif'].map((label, i) => (
+        <text key={label} x={COLUMNS[i] + NODE_W / 2} y="12" textAnchor="middle" className="fill-slate-500 font-sans text-[11px]">
+          {label}
+        </text>
+      ))}
+    </svg>
+  );
+}
+
 /** How a motif's pairs split over the clusters. */
 function ClusterBar({ counts, clusters, colourOf }: { counts?: Map<string, number>; clusters: string[]; colourOf: (c: string) => string }) {
   if (!counts) return null;
@@ -460,6 +809,7 @@ function ClusterBar({ counts, clusters, colourOf }: { counts?: Map<string, numbe
 }
 
 export const GENES_PER_CLUSTER = 15;
+const GENES_TOGETHER = 30;
 
 /** For each cluster, the genes that carry the most significant pairs: candidates to test first. */
 export function geneRanking(rows: MotifResult[], cluster: string) {
@@ -479,7 +829,27 @@ export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
   const [open, setOpen] = useState<{ gene: string; cluster: string } | null>(null);
   const [pair, setPair] = useState<MotifResult | null>(null);
   const [copied, setCopied] = useState(false);
+  // Each cluster ranked on its own, or all clusters' genes in one ranking.
+  const [merged, setMerged] = useState(false);
   const ranked = useMemo(() => clusters.map((c) => ({ cluster: c, genes: geneRanking(rows, c) })), [rows, clusters]);
+  const together = useMemo(() => {
+    const count = new Map<string, MotifResult[]>();
+    for (const r of rows) for (const g of r.genes) if (g) (count.get(g) ?? count.set(g, []).get(g)!).push(r);
+    return [...count.entries()].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0]));
+  }, [rows]);
+  // The cluster a gene's pairs come from; the gene list puts each gene in one cluster.
+  const home = (pairs: MotifResult[]) => {
+    const n = new Map<string, number>();
+    for (const r of pairs) n.set(r.cluster, (n.get(r.cluster) ?? 0) + 1);
+    return [...n.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? '';
+  };
+  const pairsOf = useMemo(() => {
+    const n = new Map<string, number>();
+    for (const r of rows) n.set(r.cluster, (n.get(r.cluster) ?? 0) + 1);
+    return n;
+  }, [rows]);
+  const topOf = new Map<string, number>();
+  for (const [, pairs] of together.slice(0, GENES_TOGETHER)) topOf.set(home(pairs), (topOf.get(home(pairs)) ?? 0) + 1);
   // Genes near the top in more than one cluster are worth a mark.
   const inTops = useMemo(() => {
     const seen = new Map<string, string[]>();
@@ -493,17 +863,88 @@ export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
     setOpen(open?.gene === gene && open.cluster === cluster ? null : { gene, cluster });
   };
 
-  const mine = open ? ranked.find((x) => x.cluster === open.cluster)?.genes.find(([g]) => g === open.gene)?.[1] ?? [] : [];
+  // An empty cluster means the gene was picked from the ranking of all clusters together.
+  const mine = !open
+    ? []
+    : open.cluster
+      ? ranked.find((x) => x.cluster === open.cluster)?.genes.find(([g]) => g === open.gene)?.[1] ?? []
+      : together.find(([g]) => g === open.gene)?.[1] ?? [];
   const motifs = useMemo(() => {
     const count = new Map<string, number>();
     for (const r of mine) for (const m of [r.motif1, r.motif2]) count.set(m, (count.get(m) ?? 0) + 1);
     return [...count.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
   }, [mine]);
   const top = Math.max(1, ...mine.map((r) => logP(r.p_adj_bonf)));
-  const elsewhere = open ? ranked.filter((x) => x.cluster !== open.cluster && x.genes.some(([g]) => g === open.gene)) : [];
+  const elsewhere = open?.cluster ? ranked.filter((x) => x.cluster !== open.cluster && x.genes.some(([g]) => g === open.gene)) : [];
+  const split = open && !open.cluster ? clusters.map((c) => [c, mine.filter((r) => r.cluster === c).length] as const).filter(([, n]) => n > 0) : [];
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0">
+        <div className="mb-5 inline-flex rounded-lg bg-slate-100 p-0.5 text-sm" role="group" aria-label={t('viz.gene.mode')}>
+          {([false, true] as const).map((m) => (
+            <button
+              key={String(m)}
+              type="button"
+              aria-pressed={merged === m}
+              onClick={() => {
+                setMerged(m);
+                setOpen(null);
+                setPair(null);
+              }}
+              className={`rounded-md px-3 py-1 ${merged === m ? 'bg-surface font-semibold text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}
+            >
+              {t(m ? 'viz.gene.together' : 'viz.gene.apart')}
+            </button>
+          ))}
+        </div>
+        {merged ? (
+          <section>
+            <h3 className="mb-3 flex items-baseline gap-2 border-b border-hairline pb-2 text-sm font-semibold text-slate-900">
+              {t('viz.gene.all_clusters')}
+              <span className="ml-auto text-xs font-normal text-slate-500">{t('viz.gene.count').replace('{n}', String(together.length))}</span>
+            </h3>
+            <p className="mb-3 text-xs leading-relaxed text-slate-600">{t('viz.gene.together_note')}</p>
+            <p className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-700">
+              {clusters.map((c) => (
+                <span key={c} className="inline-flex items-center gap-1.5">
+                  <i className="h-2.5 w-2.5 rounded-sm" style={{ background: colourOf(c) }} />
+                  {c}
+                  <span className="mono text-slate-500">
+                    {t('viz.gene.together_pairs').replace('{n}', String(pairsOf.get(c) ?? 0))}
+                    {' · '}
+                    {t('viz.gene.together_top').replace('{n}', String(topOf.get(c) ?? 0))}
+                  </span>
+                </span>
+              ))}
+            </p>
+            <ol className="space-y-0.5">
+              {together.slice(0, GENES_TOGETHER).map(([gene, pairs], i) => {
+                const on = open?.gene === gene && !open.cluster;
+                const most = together[0][1].length;
+                return (
+                  <li key={gene}>
+                    <button
+                      type="button"
+                      onClick={() => pick(gene, '')}
+                      className={`grid w-full grid-cols-[1.5rem_6.75rem_minmax(0,1fr)_1.75rem] items-center gap-2 rounded px-1 py-0.5 text-left text-xs ${on ? 'bg-primary-50' : 'hover:bg-slate-100'}`}
+                    >
+                      <span className="mono text-right text-slate-400">{i + 1}</span>
+                      <span className={`mono truncate ${on ? 'font-semibold text-primary-700' : 'text-slate-900'}`}>{gene}</span>
+                      {/* A gene sits in one cluster of the list, so its bar takes that cluster's colour. */}
+                      <span
+                        className="h-2.5 rounded-sm"
+                        style={{ width: `${(100 * pairs.length) / most}%`, background: colourOf(home(pairs)), opacity: open && !on ? 0.3 : 0.85 }}
+                        title={home(pairs)}
+                      />
+                      <span className="mono text-right text-slate-600">{pairs.length}</span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ) : (
       <div className="grid min-w-0 gap-x-10 gap-y-8 md:grid-cols-2">
         {ranked.map(({ cluster, genes }) => {
           const most = genes[0]?.[1].length ?? 1;
@@ -547,6 +988,8 @@ export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
           );
         })}
       </div>
+        )}
+      </div>
       <Side>
         {pair ? (
           <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open?.gene ?? t('viz.side.close')} />
@@ -586,10 +1029,19 @@ export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
               </div>
             </dl>
             <p className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-slate-600">
-              <span>
-                <i className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(open.cluster) }} />
-                {open.cluster}
-              </span>
+              {open.cluster ? (
+                <span>
+                  <i className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(open.cluster) }} />
+                  {open.cluster}
+                </span>
+              ) : (
+                split.map(([c, n]) => (
+                  <span key={c}>
+                    <i className="mr-1 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(c) }} />
+                    {c} <span className="mono">{n}</span>
+                  </span>
+                ))
+              )}
               {elsewhere.map(({ cluster, genes }) => (
                 <button key={cluster} type="button" onClick={() => pick(open.gene, cluster)} className="hover:text-slate-900">
                   · {t('viz.gene.also').replace('{c}', cluster).replace('{n}', String(genes.find(([g]) => g === open.gene)?.[1].length ?? 0))}
@@ -663,6 +1115,196 @@ export function GeneRanking({ rows, clusters, colourOf }: ViewProps) {
                 </ul>
               </>
             )}
+          </>
+        )}
+      </Side>
+    </div>
+  );
+}
+
+interface MotifRow {
+  motif: string;
+  family: string;
+  /** Significant pairs it takes part in, by cluster. */
+  byCluster: Map<string, number>;
+  total: number;
+  best: MotifResult;
+}
+
+/** Every motif of the significant pairs, from their own side: where, how often, with whom. */
+export function motifTable(rows: MotifResult[]): MotifRow[] {
+  const by = new Map<string, MotifRow>();
+  for (const r of rows) {
+    for (const m of [r.motif1, r.motif2]) {
+      const row = by.get(m) ?? by.set(m, { motif: m, family: family(m), byCluster: new Map(), total: 0, best: r }).get(m)!;
+      row.byCluster.set(r.cluster, (row.byCluster.get(r.cluster) ?? 0) + 1);
+      row.total += 1;
+      if (r.p_adj_bonf < row.best.p_adj_bonf) row.best = r;
+    }
+  }
+  return [...by.values()];
+}
+
+type MotifSort = 'total' | 'p' | 'motif' | 'family';
+
+export function MotifTable({ rows, clusters, colourOf }: ViewProps) {
+  const { t } = useTranslation();
+  const [sort, setSort] = useState<MotifSort>('total');
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<string | null>(null);
+  const [pair, setPair] = useState<MotifResult | null>(null);
+  const table = useMemo(() => motifTable(rows), [rows]);
+  const most = Math.max(1, ...table.flatMap((m) => [...m.byCluster.values()]));
+  const shown = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = q ? table.filter((m) => m.motif.toLowerCase().includes(q) || m.family.toLowerCase().includes(q)) : [...table];
+    const by: Record<MotifSort, (a: MotifRow, b: MotifRow) => number> = {
+      total: (a, b) => b.total - a.total || a.best.p_adj_bonf - b.best.p_adj_bonf,
+      p: (a, b) => a.best.p_adj_bonf - b.best.p_adj_bonf,
+      motif: (a, b) => a.motif.localeCompare(b.motif),
+      family: (a, b) => a.family.localeCompare(b.family) || b.total - a.total,
+    };
+    return list.sort(by[sort]);
+  }, [table, query, sort]);
+  const picked = table.find((m) => m.motif === open);
+  const mine = open ? rows.filter((r) => r.motif1 === open || r.motif2 === open).sort((a, b) => a.p_adj_bonf - b.p_adj_bonf) : [];
+  const head = (key: MotifSort, label: string, className = '') => (
+    <th className={`!px-2 ${className}`}>
+      <button type="button" onClick={() => setSort(key)} className={`hover:text-slate-900 ${sort === key ? 'font-semibold text-slate-900' : ''}`}>
+        {label}
+        {sort === key && ' ↓'}
+      </button>
+    </th>
+  );
+
+  return (
+    <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
+      <div className="min-w-0">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-slate-600">{t('viz.motif.note').replace('{n}', String(table.length))}</p>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('viz.motif.search')}
+            aria-label={t('viz.motif.search')}
+            className="input-field w-56 py-1.5 text-sm"
+          />
+        </div>
+        <div className="overflow-x-auto rounded-lg border border-hairline bg-surface">
+          <table className="data-table text-xs">
+            <thead>
+              <tr>
+                {head('motif', 'Motif', '!pl-4')}
+                {head('family', t('viz.motif.family'))}
+                {clusters.map((c) => (
+                  <th key={c} className="!px-1 text-center" title={c}>
+                    <i className="mx-auto block h-2 w-6 rounded-sm" style={{ background: colourOf(c) }} />
+                  </th>
+                ))}
+                {head('total', t('viz.motif.pairs'), 'text-right')}
+                <th className="!px-2">{t('viz.motif.best')}</th>
+                {head('p', 'p.adj', 'text-right !pr-4')}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((m) => {
+                const on = m.motif === open;
+                const partner = m.best.motif1 === m.motif ? m.best.motif2 : m.best.motif1;
+                return (
+                  <tr
+                    key={m.motif}
+                    onClick={() => {
+                      setPair(null);
+                      setOpen(on ? null : m.motif);
+                    }}
+                    className={`cursor-pointer ${on ? 'bg-primary-50' : 'hover:bg-slate-50'}`}
+                  >
+                    <td className="mono !py-2 !pl-4 font-medium text-slate-900">{m.motif}</td>
+                    <td className="!px-2 !py-2 text-slate-600">{m.family}</td>
+                    {clusters.map((c) => {
+                      const n = m.byCluster.get(c) ?? 0;
+                      return (
+                        <td key={c} className="!px-1 !py-1.5 text-center">
+                          {n ? (
+                            <span
+                              className="mono inline-flex h-6 w-8 items-center justify-center rounded text-[11px] font-semibold"
+                              style={{ background: `${colourOf(c)}${Math.round(40 + 200 * (n / most)).toString(16).padStart(2, '0')}`, color: n / most > 0.5 ? '#fff' : undefined }}
+                              title={`${c} · ${n}`}
+                            >
+                              {n}
+                            </span>
+                          ) : (
+                            <span className="text-slate-300">·</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className="mono !px-2 !py-2 text-right font-semibold text-slate-900">{m.total}</td>
+                    <td className="mono !px-2 !py-2 text-slate-600">
+                      <i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(m.best.cluster) }} />
+                      {partner}
+                    </td>
+                    <td className="mono !py-2 !pl-2 !pr-4 text-right text-slate-600">{m.best.p_adj_bonf.toExponential(1)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <Side>
+        {pair ? (
+          <PairDetail pair={pair} rows={rows} colourOf={colourOf} onOpen={setPair} onBack={() => setPair(null)} backLabel={open ?? t('viz.side.close')} />
+        ) : picked ? (
+          <>
+            <button type="button" onClick={() => setOpen(null)} className="text-sm text-slate-600 hover:text-slate-900">
+              ← {t('viz.side.close')}
+            </button>
+            <h3 className="mono mt-3 text-xl font-semibold text-slate-900">{picked.motif}</h3>
+            <p className="mt-1 text-xs text-slate-600">{t('viz.motif.family_of').replace('{f}', picked.family)}</p>
+            <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5">
+              <div>
+                <dd className="mono text-lg font-semibold text-slate-900">{picked.total}</dd>
+                <dt className="text-[11px] text-slate-600">{t('viz.gene.pairs')}</dt>
+              </div>
+              <div>
+                <dd className="mono text-lg font-semibold text-slate-900">{picked.byCluster.size}</dd>
+                <dt className="text-[11px] text-slate-600">{t('viz.motif.clusters')}</dt>
+              </div>
+            </dl>
+            <ClusterBar counts={picked.byCluster} clusters={clusters} colourOf={colourOf} />
+            <h4 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.net.partners')}</h4>
+            <PairList rows={mine} colourOf={colourOf} label={(r) => (r.motif1 === open ? r.motif2 : r.motif1)} onOpen={setPair} />
+          </>
+        ) : (
+          <>
+            <h3 className="font-semibold text-slate-900">{t('viz.motif.side.title')}</h3>
+            <p className="mt-1 text-xs leading-relaxed text-slate-600">{t('viz.motif.side.body')}</p>
+            <ul className="mt-4 space-y-2 text-xs">
+              {clusters.map((c) => {
+                const only = table.filter((m) => m.byCluster.size === 1 && m.byCluster.has(c));
+                return (
+                  <li key={c}>
+                    <p className="flex items-center gap-2 text-slate-700">
+                      <i className="h-2 w-2 rounded-sm" style={{ background: colourOf(c) }} />
+                      <span className="truncate font-medium">{c}</span>
+                      <span className="ml-auto text-slate-500">{t('viz.motif.only').replace('{n}', String(only.length))}</span>
+                    </p>
+                    <p className="mono mt-1 flex flex-wrap gap-1 pl-4">
+                      {only
+                        .sort((a, b) => b.total - a.total)
+                        .slice(0, 8)
+                        .map((m) => (
+                          <button key={m.motif} type="button" onClick={() => setOpen(m.motif)} className="rounded border border-hairline px-1.5 py-0.5 text-[11px] text-slate-700 hover:border-primary-700">
+                            {m.motif}
+                          </button>
+                        ))}
+                    </p>
+                  </li>
+                );
+              })}
+            </ul>
           </>
         )}
       </Side>

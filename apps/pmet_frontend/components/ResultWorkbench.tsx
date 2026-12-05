@@ -7,12 +7,13 @@ import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
 import PairPanel from '@/components/PairPanel';
 import PairSide from '@/components/PairSide';
 import ClusterCards from '@/components/ClusterCards';
-import { DotPlot, GeneRanking, MotifNetwork, geneRanking } from '@/components/ResultViews';
+import SitesView from '@/components/SitesView';
+import { DotPlot, GeneRanking, MotifNetwork, MotifTable, geneRanking, motifTable } from '@/components/ResultViews';
 import { useTranslation } from '@/lib/i18n';
 import { buildHeatmap, clusterColours, Entry, fills, logP, overlapColour, savePng } from '@/lib/pairHeatmap';
 import { useDark } from '@/lib/theme';
 
-export type WorkbenchTab = 'heatmap' | 'dots' | 'network' | 'genes' | 'data' | 'motifs';
+export type WorkbenchTab = 'heatmap' | 'dots' | 'network' | 'genes' | 'sites' | 'data' | 'motifs';
 
 interface OpenPair {
   motif1: string;
@@ -22,16 +23,6 @@ interface OpenPair {
 }
 
 const PAGE_SIZE = 20;
-
-function discardSharedMotifs(motifsMap: Record<string, string[]>): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-  const clusterNames = Object.keys(motifsMap);
-  for (const clu of clusterNames) {
-    const others = new Set(clusterNames.filter((c) => c !== clu).flatMap((c) => motifsMap[c]));
-    result[clu] = motifsMap[clu].filter((m) => !others.has(m));
-  }
-  return result;
-}
 
 // The filters of the result last shown, kept while another tab or page is open.
 const kept = {
@@ -50,7 +41,7 @@ const kept = {
 const DEFAULTS = { ...kept };
 
 /** Heatmaps, table and motif lists of one PMET result, with its filters. The tabs are the caller's. */
-export default function ResultWorkbench({ rows: allResults, name: fileName, tab }: { rows: MotifResult[]; name: string; tab: WorkbenchTab }) {
+export default function ResultWorkbench({ rows: allResults, name: fileName, tab, taskId }: { rows: MotifResult[]; name: string; tab: WorkbenchTab; taskId?: string }) {
   const { t } = useTranslation();
   const theme = useDark() ? 'dark' : 'light';
   const start = kept.of === fileName ? kept : DEFAULTS;
@@ -146,46 +137,6 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
     [processed, visible, merged],
   );
   const panelFills = useMemo(() => heatmap?.panels.map((_, i) => fills(heatmap, i, theme)) ?? [], [heatmap, theme]);
-
-  // Motifs tab: per-cluster list + which motifs are exclusive to each cluster.
-  const motifsByCluster = useMemo(() => {
-    if (!processed) return null;
-    const names = Object.keys(processed.motifs).sort();
-    const exclusive = discardSharedMotifs(processed.motifs);
-    return names.map((clu) => {
-      const all = [...processed.motifs[clu]].sort();
-      const exclSet = new Set(exclusive[clu]);
-      return {
-        cluster: clu,
-        color: clusterColorMap[clu] || '#64748b',
-        all,
-        exclusiveCount: exclSet.size,
-        isExclusive: (m: string) => exclSet.has(m),
-      };
-    });
-  }, [processed, clusterColorMap]);
-
-  const copyClusterMotifs = useCallback((motifs: string[]) => {
-    navigator.clipboard?.writeText(motifs.join('\n'));
-  }, []);
-
-  const downloadMotifsTsv = useCallback(() => {
-    if (!motifsByCluster) return;
-    const rows: string[] = ['cluster\tmotif\texclusive'];
-    for (const c of motifsByCluster) {
-      for (const m of c.all) {
-        rows.push(`${c.cluster}\t${m}\t${c.isExclusive(m) ? 'yes' : 'no'}`);
-      }
-    }
-    const blob = new Blob([rows.join('\n')], { type: 'text/tab-separated-values' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    const base = fileName.replace(/\.(txt|tsv)$/i, '') || 'pmet';
-    a.download = `${base}_top_motifs.tsv`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [motifsByCluster, fileName]);
 
   // Data viewer
   const tableData = useMemo(() => {
@@ -284,6 +235,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   const downloads = {
     heatmap: { run: downloadHeatmap, label: t('viz.heat.download.button') },
     dots: { run: downloadTsv, label: t('viz.data.download') },
+    sites: { run: downloadTsv, label: t('viz.data.download') },
     network: {
       run: () => saveTsv('network', [['cluster', 'motif1', 'motif2', 'p_adj_bonf'], ...viewRows.map((r) => [r.cluster, r.motif1, r.motif2, r.p_adj_bonf])]),
       label: t('viz.net.download'),
@@ -297,7 +249,16 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
       label: t('viz.gene.download'),
     },
     data: { run: downloadTsv, label: t('viz.data.download') },
-    motifs: { run: downloadMotifsTsv, label: t('viz.motifs.download') },
+    motifs: {
+      run: () =>
+        saveTsv('motifs', [
+          ['motif', 'family', 'pairs', ...visible, 'best_partner', 'best_cluster', 'best_p_adj_bonf'],
+          ...motifTable(viewRows)
+            .sort((x, y) => y.total - x.total)
+            .map((m) => [m.motif, m.family, m.total, ...visible.map((c) => m.byCluster.get(c) ?? 0), m.best.motif1 === m.motif ? m.best.motif2 : m.best.motif1, m.best.cluster, m.best.p_adj_bonf]),
+        ]),
+      label: t('viz.motifs.download'),
+    },
   };
 
   // Small and inline: these are adjustments, not a form.
@@ -323,8 +284,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
         </div>
       )}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600">
-        {/* The heatmap has its cards; the dot plot shows every cluster as a column. */}
-        {tab !== 'heatmap' && tab !== 'dots' && (
+        {/* The heatmap has its cards, the dot plot a column per cluster, the positions view its own choice. */}
+        {tab !== 'heatmap' && tab !== 'dots' && tab !== 'sites' && (
           // Any number of clusters can be on; at least one stays on.
           <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('viz.filter.cluster')}>
             {clusters.map((c) => {
@@ -565,6 +526,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
           <DotPlot rows={dotRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'network' ? (
           <MotifNetwork rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
+        ) : tab === 'sites' && taskId ? (
+          <SitesView taskId={taskId} rows={processed ? clusters.flatMap((c) => processed.filtered[c] ?? []) : []} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'genes' ? (
           <GeneRanking rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'data' ? (
@@ -669,64 +632,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
             </div>
           </div>
         ) : (
-          <div>
-            <p className="mb-4 text-sm text-slate-600">{t('viz.motifs.subhead')}</p>
-            {motifsByCluster && motifsByCluster.length > 0 ? (
-              <div className="space-y-4">
-                {motifsByCluster.map((c) => (
-                  <div key={c.cluster} className="border border-slate-200 rounded-lg overflow-hidden">
-                    <div className="flex items-center justify-between px-4 py-2.5 border-b" style={{ backgroundColor: `${c.color}12`, borderLeft: `4px solid ${c.color}` }}>
-                      <div className="flex items-baseline gap-3 flex-wrap">
-                        <span className="font-semibold text-sm" style={{ color: c.color }}>
-                          {c.cluster}
-                        </span>
-                        <span className="text-xs text-slate-500">
-                          {c.all.length} motif{c.all.length === 1 ? '' : 's'}
-                          {c.exclusiveCount > 0 && (
-                            <span>
-                              {' '}
-                              · <span className="font-medium text-slate-700">{c.exclusiveCount}</span> {t('viz.motifs.exclusive_suffix')}
-                            </span>
-                          )}
-                        </span>
-                      </div>
-                      <button onClick={() => copyClusterMotifs(c.all)} className="text-xs text-primary-700 hover:text-primary-800 underline whitespace-nowrap">
-                        {t('viz.motifs.copy')}
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 p-3 bg-surface">
-                      {c.all.map((m) => {
-                        const excl = c.isExclusive(m);
-                        return (
-                          <span
-                            key={m}
-                            title={excl ? t('viz.motifs.tip.exclusive') : t('viz.motifs.tip.shared')}
-                            className="text-xs font-mono rounded px-2 py-0.5 border"
-                            style={
-                              excl
-                                ? {
-                                    color: c.color,
-                                    borderColor: `${c.color}55`,
-                                    backgroundColor: `${c.color}0d`,
-                                    fontWeight: 600,
-                                  }
-                                : {
-                                    borderColor: 'var(--hairline)',
-                                  }
-                            }
-                          >
-                            {m}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="text-slate-500">{t('viz.motifs.empty')}</p>
-            )}
-          </div>
+          <MotifTable rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c] || '#64748b'} />
         )}
       </div>
     </div>

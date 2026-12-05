@@ -316,7 +316,7 @@ function TaskDetail({ id }: { id: string }) {
       {/* Also shown when only a later stage failed: the result table exists then. */}
       {hasMotifOutput ? (
         <Suspense>
-          <ResultWorkspace rows={rows} failed={rowsFailed} name={name(task.genes_file) || task.task_id}>
+          <ResultWorkspace rows={rows} failed={rowsFailed} name={name(task.genes_file) || task.task_id} taskId={task.task_id}>
             {details}
           </ResultWorkspace>
         </Suspense>

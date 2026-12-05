@@ -199,6 +199,19 @@ body {
   animation: fade-in 320ms ease-out;
 }
 
+/* Result views: the new one rises in gently, the tab underline slides across. */
+@keyframes view-in {
+  from { opacity: 0; transform: translateY(10px); }
+}
+.view-in {
+  /* Backwards only: no transform stays behind to throw off fixed tooltips. */
+  animation: view-in 420ms cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+.tab-line {
+  left: 0;
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1), width 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
 @keyframes zoom-fade-in {
   from { opacity: 0; }
 }
