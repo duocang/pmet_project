@@ -170,7 +170,7 @@ export default function FilePreview({ title, content, sourceUrl, note, triggerLa
             <div ref={containerRef} className="flex-1 overflow-hidden p-5">
               <pre
                 ref={preRef}
-                className="whitespace-pre overflow-x-auto rounded bg-[#0c1a1a] px-3 py-2 font-mono text-[12px] leading-relaxed text-[#eef4f1]"
+                className="whitespace-pre overflow-x-auto rounded bg-[#0d1117] px-3 py-2 font-mono text-[12px] leading-relaxed text-[#e6edf3]"
               >
                 {display}
                 {loading && sourceUrl && fetched === null && '\n\n…'}

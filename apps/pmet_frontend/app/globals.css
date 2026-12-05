@@ -5,41 +5,42 @@
 /* The colour scales (slate, primary, status colours) are in tailwind.config.js. */
 :root {
   color-scheme: light;
-  --canvas: #f8fafc;
+  --canvas: #f6f8fb;
   --surface: #ffffff;
-  --hairline: #e2e8f0;
+  --hairline: #e2e7ef;
   --on-primary: #ffffff;
 
-  /* Heatmap, from weak to strong. */
-  --cell-0: #e2e8f0;
-  --cell-1: #93c5fd;
-  --cell-2: #f87171;
-  --cell-3: #dc2626;
-  --motif-a: #2563eb;
-  --motif-b: #d97706;
+  /* Heatmap, from weak to strong: one cobalt scale. */
+  --cell-0: #eef2f8;
+  --cell-1: #bccbff;
+  --cell-2: #5f80ff;
+  --cell-3: #1d3ab3;
+  --motif-a: #ff5a36;
+  --motif-b: #12a67a;
   --on-motif-a: #ffffff;
-  --on-motif-b: #1c1917;
-  --track: #0f766e;
-  --heat-line: #e3e9ef;
+  --on-motif-b: #ffffff;
+  --track: #2f5bff;
+  --heat-line: #e2e7ef;
 }
 
 .dark {
   color-scheme: dark;
-  --canvas: #0c1a1a;
-  --surface: #102221;
-  --hairline: #1f3d3a;
-  --on-primary: #0c1a1a;
+  --canvas: #0d1117;
+  --surface: #151b23;
+  --hairline: #262f3a;
+  --on-primary: #06231b;
 
-  --cell-0: #1b3c39;
-  --cell-1: #1f6f63;
-  --cell-2: #7fb069;
-  --cell-3: #f2b84b;
-  --motif-a: #8ab4f8;
-  --motif-b: #f28b82;
-  --on-motif-a: #0c1a1a;
-  --on-motif-b: #0c1a1a;
-  --track: #1f6f63;
-  --heat-line: #1d3936;
+  /* Heatmap, from weak to strong: one mint scale. */
+  --cell-0: #1b232d;
+  --cell-1: #1f4f45;
+  --cell-2: #3fa58b;
+  --cell-3: #7ee0c3;
+  --motif-a: #ff7b72;
+  --motif-b: #79c0ff;
+  --on-motif-a: #0d1117;
+  --on-motif-b: #0d1117;
+  --track: #3fa58b;
+  --heat-line: #222b36;
 }
 
 body {

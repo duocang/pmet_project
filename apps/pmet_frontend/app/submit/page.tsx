@@ -839,7 +839,7 @@ function SubmitPageContent() {
               {mode === 'promoters' && (
               <div>
                 <p className="font-medium">{t('submit.upload.cli_promoter_label')}</p>
-                <pre className="mt-1 overflow-x-auto rounded bg-[#0c1a1a] p-3 text-xs leading-snug text-[#eef4f1]">
+                <pre className="mt-1 overflow-x-auto rounded bg-[#0d1117] p-3 text-xs leading-snug text-[#e6edf3]">
                   <code>{`./pmet promoter \\
     -s my_genome.fa \\
     -a my_annot.gff3 \\
@@ -852,7 +852,7 @@ function SubmitPageContent() {
               {mode === 'intervals' && (
               <div>
                 <p className="font-medium">{t('submit.upload.cli_intervals_label')}</p>
-                <pre className="mt-1 overflow-x-auto rounded bg-[#0c1a1a] p-3 text-xs leading-snug text-[#eef4f1]">
+                <pre className="mt-1 overflow-x-auto rounded bg-[#0d1117] p-3 text-xs leading-snug text-[#e6edf3]">
                   <code>{`./pmet intervals \\
     -s my_intervals.fa \\
     -m my_motifs.meme \\
