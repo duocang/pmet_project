@@ -144,6 +144,9 @@ async def get_task_raw_output(task_id: str):
         # ends up with motif_output.txt; not a download trigger
         # (frontend reads it as text via fetch().text()).
         filename="motif_output.txt",
+        # nginx may gzip the body and drop Content-Length; the page shows
+        # its download against this.
+        headers={"X-Content-Size": str(output_file.stat().st_size)},
     )
 
 

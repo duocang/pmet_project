@@ -92,6 +92,12 @@ class SitesTest(unittest.TestCase):
         # Only G1 and G2 have both motifs anywhere.
         self.assertEqual(spacing["background_genes"], 2)
 
+    def test_raw_result_tells_its_size(self):
+        # The page shows the download against this, as nginx may gzip the body.
+        r = self.client.get(f"/api/results/{TASK}/raw")
+        self.assertEqual(r.status_code, 200, r.text)
+        self.assertEqual(int(r.headers["x-content-size"]), len(r.content))
+
     def test_pair_not_in_the_result(self):
         r = self.client.get(f"/api/results/{TASK}/sites", params={"cluster": "c2", "a": "A", "b": "B"})
         self.assertEqual(r.status_code, 404)

@@ -61,23 +61,35 @@ function TaskDetail({ id }: { id: string }) {
   const [previewSlot, setPreviewSlot] = useState<PreviewSlot | null>(null);
   const [rows, setRows] = useState<MotifResult[] | null>(null);
   const [rowsFailed, setRowsFailed] = useState(false);
+  const [received, setReceived] = useState<[number, number] | null>(null);
+  // Bumped by "Try again" to fetch the result once more.
+  const [attempt, setAttempt] = useState(0);
   const ready = !!task && (task.status === 'completed' || !!task.partial_result_link);
 
   // The result is read once and shared by the overview and the other views.
   useEffect(() => {
     if (!ready) return;
     let cancelled = false;
+    setRows(null);
+    setRowsFailed(false);
+    setReceived(null);
     const text = isExample
       ? fetch(EXAMPLE_RESULT_URL).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      : resultsApi.raw(id);
-    text.then(
-      (body) => !cancelled && setRows(parsePmetFile(body)),
-      () => !cancelled && setRowsFailed(true),
-    );
+      : resultsApi.raw(id, (got, total) => !cancelled && setReceived([got, total]));
+    // A parse error fails the load too, instead of leaving it loading for ever.
+    text
+      .then((body) => parsePmetFile(body))
+      .then(
+        (parsed) => !cancelled && setRows(parsed),
+        (error) => {
+          console.error('Failed to load the result:', error);
+          if (!cancelled) setRowsFailed(true);
+        },
+      );
     return () => {
       cancelled = true;
     };
-  }, [ready, id, isExample]);
+  }, [ready, id, isExample, attempt]);
 
   useEffect(() => {
     fetchTask();
@@ -316,7 +328,7 @@ function TaskDetail({ id }: { id: string }) {
       {/* Also shown when only a later stage failed: the result table exists then. */}
       {hasMotifOutput ? (
         <Suspense>
-          <ResultWorkspace rows={rows} failed={rowsFailed} name={name(task.genes_file) || task.task_id} taskId={task.task_id}>
+          <ResultWorkspace rows={rows} failed={rowsFailed} received={received} onRetry={() => setAttempt((n) => n + 1)} name={name(task.genes_file) || task.task_id} taskId={task.task_id}>
             {details}
           </ResultWorkspace>
         </Suspense>

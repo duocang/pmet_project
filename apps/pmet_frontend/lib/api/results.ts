@@ -1,4 +1,4 @@
-import { client, unwrap } from './client';
+import { API_URL, client, toApiError, unwrap } from './client';
 
 export const resultsApi = {
   get: (taskId: string, query?: {
@@ -22,9 +22,43 @@ export const resultsApi = {
       ? unwrap(client.GET('/api/demo/example-task/sites', { params: { query } }))
       : unwrap(client.GET('/api/results/{task_id}/sites', { params: { path: { task_id: taskId }, query } })),
 
-  raw: async (taskId: string): Promise<string> =>
-    (await unwrap(client.GET('/api/results/{task_id}/raw', {
-      params: { path: { task_id: taskId } },
-      parseAs: 'text',
-    }))) as string,
+  /**
+   * The whole motif_output.txt. It can be several MB on a slow link, so the
+   * bytes are counted as they come (`onProgress(received, total)`, total 0
+   * when unknown) and a stalled download is given up after `stall` ms.
+   */
+  raw: async (taskId: string, onProgress?: (received: number, total: number) => void, stall = 30000): Promise<string> => {
+    const abort = new AbortController();
+    let timer = setTimeout(() => abort.abort(), stall);
+    const alive = () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => abort.abort(), stall);
+    };
+    try {
+      const res = await fetch(`${API_URL}/api/results/${encodeURIComponent(taskId)}/raw`, { credentials: 'include', signal: abort.signal });
+      if (!res.ok) throw toApiError(res.status, await res.json().catch(() => null));
+      const total = Number(res.headers.get('x-content-size')) || 0;
+      if (!res.body) return await res.text();
+      const reader = res.body.getReader();
+      const parts: Uint8Array[] = [];
+      let received = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        alive();
+        parts.push(value);
+        received += value.length;
+        onProgress?.(received, total);
+      }
+      const all = new Uint8Array(received);
+      let at = 0;
+      for (const part of parts) {
+        all.set(part, at);
+        at += part.length;
+      }
+      return new TextDecoder().decode(all);
+    } finally {
+      clearTimeout(timer);
+    }
+  },
 };

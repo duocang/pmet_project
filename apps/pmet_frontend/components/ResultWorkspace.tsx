@@ -15,6 +15,9 @@ interface Props {
   /** Null while it loads. */
   rows: MotifResult[] | null;
   failed?: boolean;
+  /** Bytes of the result downloaded so far, and of all of it (0 when unknown). */
+  received?: [number, number] | null;
+  onRetry?: () => void;
   /** Used for the names of downloaded files. */
   name: string;
   /** The task on the server, whose index the site positions are read from; none for a local file. */
@@ -24,7 +27,7 @@ interface Props {
 }
 
 /** One result in four views. The view is in the address (?view=heatmap), so each can be linked to. */
-export default function ResultWorkspace({ rows, failed, name, taskId, children }: Props) {
+export default function ResultWorkspace({ rows, failed, received, onRetry, name, taskId, children }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
@@ -63,8 +66,33 @@ export default function ResultWorkspace({ rows, failed, name, taskId, children }
     data: t('viz.tabs.data'),
     motifs: 'Motif',
   };
-  const status = (text: string) => <p className="py-16 text-center text-slate-600">{text}</p>;
-  const body = failed ? status(t('task.result.failed')) : !rows ? status(t('task.result.loading')) : null;
+  const mb = (bytes: number) => (bytes / 1e6).toFixed(1);
+  const body = failed ? (
+    <div className="py-16 text-center text-slate-600">
+      <p>{t('task.result.failed')}</p>
+      {onRetry && (
+        <button type="button" onClick={onRetry} className="btn-secondary mt-4 px-4 py-1.5 text-sm">
+          {t('task.result.retry')}
+        </button>
+      )}
+    </div>
+  ) : !rows ? (
+    <div className="py-16 text-center text-slate-600">
+      <p>{t('task.result.loading')}</p>
+      {received && received[0] > 0 && (
+        <div className="mx-auto mt-4 w-64">
+          {received[1] > 0 && (
+            <div className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+              <i className="block h-1.5 rounded-full bg-primary-700 transition-[width] duration-300" style={{ width: `${Math.min(100, (100 * received[0]) / received[1])}%` }} />
+            </div>
+          )}
+          <p className="mono mt-2 text-xs text-slate-500">
+            {received[1] > 0 ? `${mb(Math.min(received[0], received[1]))} / ${mb(received[1])} MB` : `${mb(received[0])} MB`}
+          </p>
+        </div>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div>
