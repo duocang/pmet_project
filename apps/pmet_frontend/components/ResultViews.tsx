@@ -69,7 +69,7 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
   const { t } = useTranslation();
   const [open, setOpen] = useState<MotifResult | null>(null);
   const [hover, setHover] = useState<string | null>(null);
-  const { pairs, shares, low, high } = useMemo(() => {
+  const { all, pairs, shares, low, high } = useMemo(() => {
     const byPair = new Map<string, MotifResult[]>();
     for (const r of rows) (byPair.get(pairName(r)) ?? byPair.set(pairName(r), []).get(pairName(r))!).push(r);
     const best = (rs: MotifResult[]) => rs.reduce((a, b) => (a.p_adj_bonf <= b.p_adj_bonf ? a : b));
@@ -83,12 +83,15 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
     );
     const shares = rows.map((r) => r.gene_num / r.cluster_genes);
     return {
+      all,
       pairs: picked.slice(0, DOT_ROWS * 2),
       shares,
       low: Math.min(...rows.map((r) => logP(r.p_adj_bonf))),
       high: Math.max(...rows.map((r) => logP(r.p_adj_bonf))),
     };
   }, [rows, clusters]);
+  // Pairs significant in more than one cluster, the strongest first.
+  const shared = useMemo(() => all.filter((x) => x.rs.length > 1).sort((a, b) => b.rs.length - a.rs.length || a.home.p_adj_bonf - b.home.p_adj_bonf), [all]);
   const least = Math.min(...shares);
   const most = Math.max(...shares);
   // Sized between the smallest and largest share on show, so that differences can be seen.
@@ -156,8 +159,63 @@ export function DotPlot({ rows, clusters, colourOf }: ViewProps) {
           <PairDetail pair={open} rows={rows} colourOf={colourOf} onOpen={setOpen} onBack={() => setOpen(null)} backLabel={t('viz.side.close')} />
         ) : (
           <>
-            <h3 className="font-semibold text-slate-900">{t('viz.dot.side.title')}</h3>
-            <dl className="mt-4 space-y-5 text-xs text-slate-600">
+            <dl className={`${STATS} !mt-0`}>
+              <Stat value={all.length} label={t('viz.dot.stat.pairs')} />
+              <Stat value={pairs.length} label={t('viz.dot.stat.drawn')} />
+              <Stat value={shared.length} label={t('viz.dot.stat.shared')} />
+            </dl>
+
+            <h3 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.dot.by_cluster')}</h3>
+            <ul className="mt-2 space-y-1.5 text-xs">
+              {clusters.map((c) => {
+                const n = rows.filter((r) => r.cluster === c).length;
+                const home = all.filter((x) => x.home.cluster === c).length;
+                return (
+                  <li key={c} className="grid grid-cols-[minmax(0,7rem)_minmax(0,1fr)_4.5rem] items-center gap-2">
+                    <span className="flex min-w-0 items-center gap-1.5 text-slate-900">
+                      <i className="h-2 w-2 shrink-0 rounded-sm" style={{ background: colourOf(c) }} />
+                      <span className="truncate" title={c}>{c}</span>
+                    </span>
+                    <span className="h-2 rounded-sm bg-slate-100">
+                      <i className="block h-2 rounded-sm" style={{ width: `${(100 * n) / Math.max(1, ...clusters.map((x) => rows.filter((r) => r.cluster === x).length))}%`, background: colourOf(c) }} />
+                    </span>
+                    <span className="mono text-right text-slate-600" title={t('viz.dot.home_tip')}>
+                      {n} <span className="text-slate-400">/ {home}</span>
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+            <p className="mt-1.5 text-[11px] text-slate-500">{t('viz.dot.by_cluster.note')}</p>
+
+            {shared.length > 0 && (
+              <>
+                <h3 className="mt-5 text-sm font-semibold text-slate-900">{t('viz.dot.shared')}</h3>
+                <ul className="mt-1 divide-y divide-hairline">
+                  {shared.slice(0, 8).map(({ name, rs, home }) => (
+                    <li key={name}>
+                      <button
+                        type="button"
+                        onClick={() => setOpen(home)}
+                        onPointerEnter={() => setHover(name)}
+                        onPointerLeave={() => setHover(null)}
+                        className="group flex w-full items-center gap-2 py-1.5 text-left text-xs"
+                      >
+                        <span className="mono min-w-0 flex-1 truncate text-slate-900 group-hover:text-primary-700">{name}</span>
+                        <span className="flex shrink-0 gap-0.5">
+                          {clusters.map((c) =>
+                            rs.some((r) => r.cluster === c) ? <i key={c} className="h-2 w-2 rounded-full" style={{ background: colourOf(c) }} title={c} /> : null,
+                          )}
+                        </span>
+                        <span className="mono shrink-0 whitespace-nowrap text-right text-slate-600">{home.p_adj_bonf.toExponential(1)} ›</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            <dl className="mt-5 space-y-4 border-t border-hairline pt-4 text-xs text-slate-600">
               <div>
                 <dt className="mb-2 font-medium text-slate-900">{t('viz.dot.size.title')}</dt>
                 <dd className="flex items-end gap-5">

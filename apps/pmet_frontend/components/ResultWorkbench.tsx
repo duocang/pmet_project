@@ -30,6 +30,7 @@ const kept = {
   uniquePairs: true,
   merged: false,
   hidden: [] as string[],
+  heatOne: null as string | null,
   maxMotifs: 30,
   pAdj: 0.05,
   tablePage: 0,
@@ -49,6 +50,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
   // Each cluster in its own panel, or all in one; and the clusters turned off.
   const [merged, setMerged] = useState(start.merged);
   const [hidden, setHidden] = useState(start.hidden);
+  // The heatmap's own choice of one cluster; the toggles of the other tabs do not touch it.
+  const [heatOne, setHeatOne] = useState(start.heatOne);
   const [filterOpen, setFilterOpen] = useState(false);
   // A cap on the motifs of the heatmap, 30 as in the plots of the command line.
   const [maxMotifs, setMaxMotifs] = useState(start.maxMotifs);
@@ -79,7 +82,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
   }, [tab]);
 
   useEffect(() => {
-    Object.assign(kept, { of: fileName, uniquePairs, merged, hidden, maxMotifs, pAdj, tablePage, pageSize, searchQuery, sortCol, sortAsc });
+    Object.assign(kept, { of: fileName, uniquePairs, merged, hidden, heatOne, maxMotifs, pAdj, tablePage, pageSize, searchQuery, sortCol, sortAsc });
   });
   useEffect(() => {
     setClickedCell(null);
@@ -105,14 +108,12 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
 
   const visible = useMemo(() => clusters.filter((c) => !hidden.includes(c)), [clusters, hidden]);
   const allVisible = visible.length === clusters.length;
+  const heatShown = useMemo(() => (heatOne && clusters.includes(heatOne) ? [heatOne] : clusters), [clusters, heatOne]);
   // What the dot plot, network and gene ranking draw: the significant pairs of the clusters on show.
   const viewRows = useMemo(() => (processed ? visible.flatMap((c) => processed.filtered[c] ?? []) : []), [processed, visible]);
 
-  // The dot plot compares clusters, so it keeps the pairs that several clusters share.
-  const dotRows = useMemo(
-    () => allResults.filter((r) => r.p_adj_bonf <= pAdj && visible.includes(r.cluster) && r.motif1 !== r.motif2),
-    [allResults, pAdj, visible],
-  );
+  // The dot plot compares all clusters, so it keeps the pairs that several clusters share.
+  const dotRows = useMemo(() => allResults.filter((r) => r.p_adj_bonf <= pAdj && r.motif1 !== r.motif2), [allResults, pAdj]);
 
   // The pairs each card counts and sketches: those the heatmaps draw, among their motifs.
   const cardRows = useMemo(() => {
@@ -133,8 +134,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
   }, [allResults, processed, t]);
 
   const heatmap = useMemo(
-    () => processed && buildHeatmap(processed.filtered, processed.motifs, { shown: visible, together: merged }),
-    [processed, visible, merged],
+    () => processed && buildHeatmap(processed.filtered, processed.motifs, { shown: heatShown, together: merged }),
+    [processed, heatShown, merged],
   );
   const panelFills = useMemo(() => heatmap?.panels.map((_, i) => fills(heatmap, i, theme)) ?? [], [heatmap, theme]);
 
@@ -271,11 +272,11 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
           <ClusterCards
             clusters={clusters}
             rows={cardRows}
-            view={merged ? { kind: 'merged' } : visible.length === 1 && clusters.length > 1 ? { kind: 'one', cluster: visible[0] } : { kind: 'split' }}
+            view={merged ? { kind: 'merged' } : heatShown.length === 1 && clusters.length > 1 ? { kind: 'one', cluster: heatShown[0] } : { kind: 'split' }}
             onChange={(next) =>
               refilter(() => {
                 setMerged(next.kind === 'merged');
-                setHidden(next.kind === 'one' ? clusters.filter((c) => c !== next.cluster) : []);
+                setHeatOne(next.kind === 'one' ? next.cluster : null);
               })
             }
             colourOf={(c) => clusterColorMap[c]}
@@ -461,7 +462,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
               {heatmap?.panels.map(({ title, cells }, panel) => (
                 <section key={title ?? 'together'}>
                   <h2 className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                    {(title ? [title] : [...visible, t('viz.cluster.overlap')]).map((cluster) => (
+                    {(title ? [title] : [...heatShown, t('viz.cluster.overlap')]).map((cluster) => (
                       <span key={cluster} className="flex items-center gap-2 font-semibold text-slate-900">
                         <i className="h-2.5 w-2.5 rounded-sm" style={{ background: clusterColorMap[cluster] ?? overlapColour(theme) }} />
                         {cluster}
@@ -523,7 +524,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
             )}
           </div>
         ) : tab === 'dots' ? (
-          <DotPlot rows={dotRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
+          <DotPlot rows={dotRows} clusters={clusters} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'network' ? (
           <MotifNetwork rows={viewRows} clusters={visible} colourOf={(c) => clusterColorMap[c]} />
         ) : tab === 'sites' && taskId ? (
