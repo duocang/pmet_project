@@ -13,7 +13,19 @@ const key = (r: MotifResult) => `${r.cluster}\t${r.motif1}\t${r.motif2}`;
 const centre = (s: Site) => (s.start + s.stop) / 2;
 /** The distance between the closest hits of the two motifs in one promoter. */
 const nearest = (g: GeneSites) => Math.min(Infinity, ...g.a.flatMap((x) => g.b.map((y) => Math.abs(centre(y) - centre(x)))));
-const CLOSE = 100;
+/** The closest two hits of a promoter, one of each motif. */
+const closest = (g: GeneSites) => {
+  let best: [Site, Site] | null = null;
+  for (const x of g.a) for (const y of g.b) if (!best || Math.abs(centre(y) - centre(x)) < Math.abs(centre(best[1]) - centre(best[0]))) best = [x, y];
+  return best;
+};
+// Bins of the distance between the closest hits, in bp.
+const DISTANCES = [20, 50, 100, 250, Infinity];
+const TAIR = /^AT[1-5CM]G\d{5}$/i;
+const median = (xs: number[]) => {
+  const v = [...xs].sort((a, b) => a - b);
+  return v.length ? (v.length % 2 ? v[(v.length - 1) / 2] : (v[v.length / 2 - 1] + v[v.length / 2]) / 2) : 0;
+};
 
 interface Props {
   taskId: string;
@@ -36,12 +48,15 @@ export default function SitesView({ taskId, rows, colourOf }: Props) {
   const [data, setData] = useState<Sites | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [hover, setHover] = useState<string | null>(null);
+  const [gene, setGene] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!pair) return;
     let cancelled = false;
     setData(null);
     setError(null);
+    setGene(null);
     resultsApi.sites(taskId, { cluster: pair.cluster, a: pair.motif1, b: pair.motif2 }).then(
       (body) => !cancelled && setData(body),
       (e) => !cancelled && setError(e instanceof ApiError && e.status === 404 ? t('viz.sites.missing') : t('task.result.failed')),
@@ -99,40 +114,178 @@ export default function SitesView({ taskId, rows, colourOf }: Props) {
       ) : (
         <div className="grid items-start gap-8 lg:grid-cols-[minmax(0,1fr)_22rem]">
           <div className="min-w-0 space-y-6">
-            <PromoterRows data={data} hover={hover} onHover={setHover} />
+            <PromoterRows data={data} hover={hover} onHover={setHover} picked={gene} onPick={(g) => setGene(g === gene ? null : g)} />
             <SpacingChart data={data} colour={colourOf(pair.cluster)} />
           </div>
-          <aside className="min-w-0 rounded-lg border border-hairline bg-surface p-4 text-sm lg:sticky lg:top-20">
-            <h3 className="mono text-base font-semibold text-slate-900">{data.a} × {data.b}</h3>
-            <p className="mt-1 text-xs text-slate-600">
-              <i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: colourOf(pair.cluster) }} />
-              {pair.cluster} · p.adj {pair.p_adj_bonf.toExponential(1)}
-            </p>
-            <dl className="mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5">
-              <div>
-                <dd className="mono text-lg font-semibold text-slate-900">{data.genes.length}</dd>
-                <dt className="text-[11px] text-slate-600">{t('viz.sites.genes')}</dt>
-              </div>
-              <div>
-                <dd className="mono text-lg font-semibold text-slate-900">{data.genes.filter((g) => nearest(g) <= CLOSE).length}</dd>
-                <dt className="text-[11px] text-slate-600">{t('viz.sites.close').replace('{n}', String(CLOSE))}</dt>
-              </div>
-            </dl>
-            <ul className="mt-4 space-y-2 text-xs text-slate-600">
-              <li className="flex items-center gap-2">
-                <svg width="18" height="10" aria-hidden="true"><path d="M1 1h12l4 4l-4 4h-12z" fill="var(--motif-a)" /></svg>
-                <span className="mono text-slate-900">{data.a}</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <svg width="18" height="10" aria-hidden="true"><path d="M1 1h12l4 4l-4 4h-12z" fill="var(--motif-b)" /></svg>
-                <span className="mono text-slate-900">{data.b}</span>
-              </li>
-              <li className="leading-relaxed">{t('viz.sites.legend')}</li>
-            </ul>
-          </aside>
+          <SitesSide
+            data={data}
+            pair={pair}
+            colour={colourOf(pair.cluster)}
+            gene={data.genes.find((g) => g.gene === gene) ?? null}
+            onGene={setGene}
+            copied={copied}
+            onCopy={() => {
+              navigator.clipboard?.writeText(data.genes.map((g) => g.gene).join('\n'));
+              setCopied(true);
+            }}
+          />
         </div>
       )}
     </div>
+  );
+}
+
+function Stat({ value, label }: { value: React.ReactNode; label: string }) {
+  return (
+    <div>
+      <dd className="mono text-lg font-semibold text-slate-900">{value}</dd>
+      <dt className="text-[11px] leading-snug text-slate-600">{label}</dt>
+    </div>
+  );
+}
+
+const Arrow = ({ fill, strand = '+' }: { fill: string; strand?: string }) => (
+  <svg width="18" height="10" aria-hidden="true" className="shrink-0">
+    <path d={strand === '-' ? 'M17 1h-12l-4 4l4 4h12z' : 'M1 1h12l4 4l-4 4h-12z'} fill={fill} />
+  </svg>
+);
+
+/** The pair at a glance, or one promoter's hits when a row is picked. */
+function SitesSide({
+  data,
+  pair,
+  colour,
+  gene,
+  onGene,
+  copied,
+  onCopy,
+}: {
+  data: Sites;
+  pair: MotifResult;
+  colour: string;
+  gene: GeneSites | null;
+  onGene: (gene: string | null) => void;
+  copied: boolean;
+  onCopy: () => void;
+}) {
+  const { t } = useTranslation();
+  const near = data.genes.map(nearest).filter(Number.isFinite);
+  const bins = DISTANCES.map((top, i) => near.filter((d) => d >= (DISTANCES[i - 1] ?? 0) && d < top).length);
+  const most = Math.max(1, ...bins);
+  const pairs = data.genes.map(closest).filter((x): x is [Site, Site] => !!x);
+  const same = pairs.filter(([x, y]) => x.strand === y.strand).length;
+  const mean = (k: 'a' | 'b') => (data.genes.reduce((n, g) => n + g[k].length, 0) / Math.max(1, data.genes.length)).toFixed(1);
+  const head = (
+    <>
+      <h3 className="mono text-base font-semibold text-slate-900">
+        {data.a} × {data.b}
+      </h3>
+      <p className="mt-1 text-xs text-slate-600">
+        <i className="mr-1.5 inline-block h-2 w-2 rounded-sm" style={{ background: colour }} />
+        {pair.cluster} · p.adj {pair.p_adj_bonf.toExponential(1)}
+      </p>
+    </>
+  );
+  const box = 'min-w-0 rounded-lg border border-hairline bg-surface p-4 text-sm lg:sticky lg:top-20';
+  const grid = 'mt-4 grid grid-cols-2 gap-px overflow-hidden rounded-lg border border-hairline bg-hairline [&>div]:bg-surface [&>div]:px-3 [&>div]:py-2.5';
+
+  if (gene) {
+    const best = closest(gene);
+    // Positions from the gene: the promoter ends at 0.
+    const hit = (s: Site, fill: string) => (
+      <li key={`${s.start}${fill}`} className={`flex items-center gap-2 py-1 ${best && (s === best[0] || s === best[1]) ? 'font-semibold text-slate-900' : 'text-slate-700'}`}>
+        <Arrow fill={fill} strand={s.strand} />
+        <span className="mono">{s.start - gene.length}</span>
+        <span className="mono ml-auto text-slate-500">p {s.p.toExponential(1)}</span>
+      </li>
+    );
+    return (
+      <aside className={box}>
+        <button type="button" onClick={() => onGene(null)} className="text-sm text-slate-600 hover:text-slate-900">
+          ← {data.a} × {data.b}
+        </button>
+        <h3 className="mono mt-3 text-xl font-semibold text-slate-900">{gene.gene}</h3>
+        <p className="mt-1 flex flex-wrap gap-x-3 text-xs">
+          {TAIR.test(gene.gene) && (
+            <a href={`https://www.arabidopsis.org/locus?name=${gene.gene}`} target="_blank" rel="noreferrer" className="font-medium text-primary-700 hover:underline">
+              TAIR ↗
+            </a>
+          )}
+          <span className="text-slate-600">{t('viz.sites.length').replace('{n}', String(gene.length))}</span>
+        </p>
+        <dl className={grid}>
+          <Stat value={best ? Math.round(Math.abs(centre(best[1]) - centre(best[0]))) : '–'} label={t('viz.sites.gene.nearest')} />
+          <Stat value={best ? t(best[0].strand === best[1].strand ? 'viz.sites.same' : 'viz.sites.opposite') : '–'} label={t('viz.sites.gene.strand')} />
+        </dl>
+        {(['a', 'b'] as const).map((k) => (
+          <section key={k} className="mt-4">
+            <h4 className="flex items-baseline gap-2 text-xs font-semibold text-slate-900">
+              <span className="mono">{data[k]}</span>
+              <span className="ml-auto font-normal text-slate-500">{t('viz.sites.hits').replace('{n}', String(gene[k].length))}</span>
+            </h4>
+            <ul className="mt-1 divide-y divide-hairline text-xs">{[...gene[k]].sort((x, y) => x.start - y.start).map((s) => hit(s, k === 'a' ? 'var(--motif-a)' : 'var(--motif-b)'))}</ul>
+          </section>
+        ))}
+        <p className="mt-3 text-[11px] leading-relaxed text-slate-500">{t('viz.sites.gene.note')}</p>
+      </aside>
+    );
+  }
+
+  return (
+    <aside className={box}>
+      {head}
+      <dl className={grid}>
+        <Stat value={data.genes.length} label={t('viz.sites.genes')} />
+        <Stat value={near.length ? Math.round(median(near)) : '–'} label={t('viz.sites.median')} />
+        <Stat value={mean('a')} label={t('viz.sites.per_gene').replace('{m}', data.a)} />
+        <Stat value={mean('b')} label={t('viz.sites.per_gene').replace('{m}', data.b)} />
+      </dl>
+
+      <h4 className="mt-5 text-xs font-semibold text-slate-900">{t('viz.sites.dist')}</h4>
+      <ul className="mt-2 space-y-1 text-xs">
+        {bins.map((n, i) => (
+          <li key={i} className="grid grid-cols-[5.5rem_minmax(0,1fr)_2rem] items-center gap-2">
+            <span className="mono text-slate-600">{DISTANCES[i] === Infinity ? `≥ ${DISTANCES[i - 1]}` : `${DISTANCES[i - 1] ?? 0}–${DISTANCES[i]}`} bp</span>
+            <span className="h-2 rounded-sm bg-slate-100">
+              <i className="block h-2 rounded-sm" style={{ width: `${(100 * n) / most}%`, background: colour }} />
+            </span>
+            <span className="mono text-right text-slate-700">{n}</span>
+          </li>
+        ))}
+      </ul>
+
+      <h4 className="mt-5 text-xs font-semibold text-slate-900">{t('viz.sites.strand')}</h4>
+      <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-slate-100">
+        <i style={{ flex: same, background: colour }} />
+        <i style={{ flex: pairs.length - same, background: colour, opacity: 0.35 }} />
+      </div>
+      <p className="mt-1.5 flex justify-between text-[11px] text-slate-600">
+        <span>
+          {t('viz.sites.same')} <span className="mono">{same}</span>
+        </span>
+        <span>
+          {t('viz.sites.opposite')} <span className="mono">{pairs.length - same}</span>
+        </span>
+      </p>
+
+      <ul className="mt-5 space-y-1.5 border-t border-hairline pt-4 text-xs text-slate-600">
+        <li className="flex items-center gap-2">
+          <Arrow fill="var(--motif-a)" />
+          <span className="mono text-slate-900">{data.a}</span>
+        </li>
+        <li className="flex items-center gap-2">
+          <Arrow fill="var(--motif-b)" />
+          <span className="mono text-slate-900">{data.b}</span>
+        </li>
+        <li className="leading-relaxed">{t('viz.sites.legend')}</li>
+      </ul>
+      <div className="mt-4 flex items-center justify-between gap-3 text-xs">
+        <span className="text-slate-500">{t('viz.sites.click')}</span>
+        <button type="button" onClick={onCopy} className="shrink-0 font-medium text-primary-700 hover:underline">
+          {copied ? t('viz.sites.copied') : t('viz.sites.copy')}
+        </button>
+      </div>
+    </aside>
   );
 }
 
@@ -140,7 +293,19 @@ const ROW = 16;
 const LABEL = 92;
 const WIDTH = 820;
 
-function PromoterRows({ data, hover, onHover }: { data: Sites; hover: string | null; onHover: (gene: string | null) => void }) {
+function PromoterRows({
+  data,
+  hover,
+  onHover,
+  picked,
+  onPick,
+}: {
+  data: Sites;
+  hover: string | null;
+  onHover: (gene: string | null) => void;
+  picked: string | null;
+  onPick: (gene: string) => void;
+}) {
   const { t } = useTranslation();
   const genes = useMemo(() => [...data.genes].sort((a, b) => nearest(a) - nearest(b)), [data]);
   const longest = Math.max(1, ...genes.map((g) => g.length));
@@ -173,10 +338,10 @@ function PromoterRows({ data, hover, onHover }: { data: Sites; hover: string | n
           })}
           {genes.map((g, i) => {
             const y = 26 + i * ROW;
-            const on = hover === g.gene;
+            const on = hover === g.gene || picked === g.gene;
             return (
-              <g key={g.gene} onPointerEnter={() => onHover(g.gene)}>
-                {on && <rect x="0" y={y - ROW / 2} width={WIDTH} height={ROW} className="fill-primary-50" />}
+              <g key={g.gene} onPointerEnter={() => onHover(g.gene)} onClick={() => onPick(g.gene)} className="cursor-pointer">
+                <rect x="0" y={y - ROW / 2} width={WIDTH} height={ROW} className={picked === g.gene ? 'fill-primary-100' : on ? 'fill-primary-50' : 'fill-transparent'} />
                 <text x={LABEL - 8} y={y + 3.5} textAnchor="end" className={on ? 'fill-slate-900 font-bold' : 'fill-slate-600'}>{g.gene}</text>
                 <line x1={x(0, g.length)} x2={x(g.length, g.length)} y1={y} y2={y} className="stroke-slate-300" strokeWidth="1.5" />
                 {g.a.map((s) => mark(s, g.length, y, 'var(--motif-a)'))}
