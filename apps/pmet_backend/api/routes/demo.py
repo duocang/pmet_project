@@ -17,8 +17,8 @@ _PREVIEW_LINES_CAP = 5000
 # what they've loaded (e.g. TAIR10.fasta, peaks.txt) rather than a generic
 # `example_*` placeholder.
 DEMO_FILES: dict[tuple[str, str], tuple[str, str]] = {
-    ("promoters_pre", "genes"): ("genes/genes_cell_type_treatment.txt",      "genes_cell_type_treatment.txt"),
-    ("promoters", "genes"):     ("genes/genes_cell_type_treatment.txt",      "genes_cell_type_treatment.txt"),
+    ("promoters_pre", "genes"): ("genes/pep1_response.txt",      "pep1_response.txt"),
+    ("promoters", "genes"):     ("genes/pep1_response.txt",      "pep1_response.txt"),
     ("promoters", "fasta"):     ("reference/TAIR10.fasta",                   "TAIR10.fasta"),
     ("promoters", "gff3"):      ("reference/TAIR10.gff3",                    "TAIR10.gff3"),
     ("promoters", "meme"):      ("motifs/Franco-Zorrilla_et_al_2014.meme",   "Franco-Zorrilla_et_al_2014.meme"),

@@ -48,7 +48,7 @@ No website and no Docker: this needs just Rust and Python 3. An analysis has two
   --genome data/reference/TAIR10.fasta \
   --annotation data/reference/TAIR10.gff3 \
   --motifs data/motifs/Franco-Zorrilla_et_al_2014.meme \
-  --genes data/genes/genes_cell_type_treatment.txt \
+  --genes data/genes/pep1_response.txt \
   --output results/cli/promoter \
   --length 1000 \
   --threads 4
@@ -148,7 +148,7 @@ make up
   --genome data/reference/TAIR10.fasta \
   --annotation data/reference/TAIR10.gff3 \
   --motifs data/motifs/Franco-Zorrilla_et_al_2014.meme \
-  --genes data/genes/genes_cell_type_treatment.txt \
+  --genes data/genes/pep1_response.txt \
   --output results/cli/promoter \
   --length 1000 \
   --threads 4
