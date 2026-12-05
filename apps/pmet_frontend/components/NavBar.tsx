@@ -14,8 +14,7 @@ type NavItem = { href: string; key: TranslationKey };
 const NAV_ITEMS: NavItem[] = [
   { href: '/', key: 'nav.home' },
   { href: '/submit', key: 'nav.analysis' },
-  { href: '/tasks', key: 'nav.tasks' },
-  { href: '/visualize', key: 'nav.visualize' },
+  { href: '/tasks', key: 'nav.results' },
   { href: '/data', key: 'nav.data' },
   { href: '/about', key: 'nav.about' },
 ];

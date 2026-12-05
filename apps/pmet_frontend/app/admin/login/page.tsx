@@ -64,7 +64,14 @@ function AdminLoginPageInner() {
     <div className="mx-auto max-w-md py-12">
       <div className="card">
         <h1 className="mb-2 text-xl font-bold">{t('admin.login.title')}</h1>
-        <p className="mb-6 text-sm text-slate-600">{t('admin.login.subtitle')}</p>
+        <p className="mb-6 text-sm text-slate-600">
+          {t('admin.login.subtitle').split('deploy/state/admin_token.txt').map((part, i) => (
+            <span key={i}>
+              {i > 0 && <code className="mono rounded bg-slate-100 px-1 py-0.5 text-xs text-slate-900">deploy/state/admin_token.txt</code>}
+              {part}
+            </span>
+          ))}
+        </p>
         <form onSubmit={submit} className="space-y-4">
           <div>
             <label className="label">{t('admin.login.token')}</label>
@@ -74,7 +81,7 @@ function AdminLoginPageInner() {
               value={token}
               onChange={(e) => setToken(e.target.value)}
               className="input-field font-mono"
-              placeholder="•••"
+              placeholder={t('admin.login.placeholder')}
             />
           </div>
           {err && (
@@ -83,7 +90,7 @@ function AdminLoginPageInner() {
           <button
             type="submit"
             disabled={busy || !token.trim()}
-            className="btn-primary w-full disabled:opacity-50"
+            className="btn-primary w-full disabled:bg-slate-300 disabled:text-slate-600 disabled:opacity-100"
           >
             {busy ? t('admin.login.busy') : t('admin.login.submit')}
           </button>

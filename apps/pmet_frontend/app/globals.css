@@ -16,10 +16,11 @@
   --cell-2: #f87171;
   --cell-3: #dc2626;
   --motif-a: #2563eb;
-  --motif-b: #dc2626;
+  --motif-b: #d97706;
   --on-motif-a: #ffffff;
-  --on-motif-b: #ffffff;
+  --on-motif-b: #1c1917;
   --track: #0f766e;
+  --heat-line: #e3e9ef;
 }
 
 .dark {
@@ -29,15 +30,16 @@
   --hairline: #1f3d3a;
   --on-primary: #0c1a1a;
 
-  --cell-0: #12302e;
+  --cell-0: #1b3c39;
   --cell-1: #1f6f63;
   --cell-2: #7fb069;
   --cell-3: #f2b84b;
-  --motif-a: #7fb069;
-  --motif-b: #f2b84b;
+  --motif-a: #8ab4f8;
+  --motif-b: #f28b82;
   --on-motif-a: #0c1a1a;
   --on-motif-b: #0c1a1a;
   --track: #1f6f63;
+  --heat-line: #1d3936;
 }
 
 body {
@@ -117,7 +119,8 @@ body {
 
 /* Tables: hairlines between rows, quiet header. */
 .data-table {
-  @apply w-full border-collapse text-left text-sm;
+  /* Keeps sr-only cells inside a scrolling table, or a phone gets a page wider than the screen. */
+  @apply relative w-full border-collapse text-left text-sm;
 }
 .data-table th {
   @apply whitespace-nowrap px-4 py-3 text-xs font-medium text-slate-600;

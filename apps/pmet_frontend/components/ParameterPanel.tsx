@@ -71,7 +71,7 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
       )}
 
       <div>
-        <label className="label">{t('params.max_match')}</label>
+        <label className="label">{t(mode === 'intervals' ? 'params.max_match.intervals' : 'params.max_match')}</label>
         <select
           className={`select-field ${DISABLED_CLASS}`}
           value={maxMatchValue}
@@ -85,7 +85,7 @@ export default function ParameterPanel({ mode, params, onChange, fixedParams }: 
       </div>
 
       <div>
-        <label className="label">{t('params.promoter_num')}</label>
+        <label className="label">{t(mode === 'intervals' ? 'params.promoter_num.intervals' : 'params.promoter_num')}</label>
         <select
           className={`select-field ${DISABLED_CLASS}`}
           value={promoterNumValue}

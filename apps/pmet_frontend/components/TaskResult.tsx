@@ -1,10 +1,9 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { resultsApi } from '@/lib/api';
+import { useCallback, useMemo, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { buildHeatmap, clusterColours, Entry, fills, overlapColour } from '@/lib/pairHeatmap';
-import { MotifResult, parsePmetFile } from '@/lib/pmetFile';
+import { MotifResult } from '@/lib/pmetFile';
 import { processPmetResult } from '@/lib/pmetSelection';
 import { useDark } from '@/lib/theme';
 import PairHeatmap, { Cell, cellIndex } from './PairHeatmap';
@@ -14,28 +13,16 @@ const TOP = 12;
 const P_LIMIT = 0.05;
 
 /** What a task found: all clusters in one heatmap, and its strongest motif pairs. */
-export default function TaskResult({ taskId }: { taskId: string }) {
+/** What a result found: all clusters in one heatmap, and its strongest motif pairs. */
+export default function TaskResult({ rows, onShowAll }: { rows: MotifResult[]; onShowAll?: () => void }) {
   const { t } = useTranslation();
   const theme = useDark() ? 'dark' : 'light';
-  const [rows, setRows] = useState<MotifResult[] | null>(null);
-  const [failed, setFailed] = useState(false);
   const [hovered, setHovered] = useState<Cell | null>(null);
   const [open, setOpen] = useState<{ motifs: [string, string]; entries: Entry[] } | null>(null);
   const close = useCallback(() => setOpen(null), []);
 
-  useEffect(() => {
-    let cancelled = false;
-    resultsApi.raw(taskId).then(
-      (text) => !cancelled && setRows(parsePmetFile(text)),
-      () => !cancelled && setFailed(true),
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [taskId]);
-
   // The same selection as the visualize page starts with.
-  const processed = useMemo(() => rows && processPmetResult(rows, P_LIMIT, 30, true), [rows]);
+  const processed = useMemo(() => processPmetResult(rows, P_LIMIT, 30, true), [rows]);
   const heatmap = useMemo(() => processed && buildHeatmap(processed.filtered, processed.motifs, 'Overlap'), [processed]);
   const colours = useMemo(() => (heatmap ? fills(heatmap, 0, theme) : []), [heatmap, theme]);
   const pairs = useMemo(
@@ -43,8 +30,6 @@ export default function TaskResult({ taskId }: { taskId: string }) {
     [processed],
   );
 
-  if (failed) return <p className="py-16 text-center text-slate-600">{t('task.result.failed')}</p>;
-  if (!processed) return <p className="py-16 text-center text-slate-600">{t('task.result.loading')}</p>;
   if (!heatmap) return <p className="py-16 text-center text-slate-600">{t('task.result.none')}</p>;
 
   const colourOf = (cluster: string) => clusterColours(heatmap.clusters, cluster, theme)[1];
@@ -65,16 +50,21 @@ export default function TaskResult({ taskId }: { taskId: string }) {
             </span>
           ))}
         </h2>
-        <PairHeatmap
-          motifs={heatmap.motifs}
-          fills={colours}
-          active={hovered ?? (open && cellOf(...open.motifs))}
-          onHover={setHovered}
-          onSelect={(cell) => {
-            const entries = heatmap.panels[0].cells[cellIndex(cell.row, cell.col)];
-            setOpen(entries ? { motifs: [heatmap.motifs[cell.col], heatmap.motifs[cell.row]], entries } : null);
-          }}
-        />
+        <div className="overflow-x-auto">
+          <PairHeatmap
+            // Small enough to fit on the screen, but its labels stay readable (about 10 px).
+            minScale={0.8}
+            fitScreen
+            motifs={heatmap.motifs}
+            fills={colours}
+            active={hovered ?? (open && cellOf(...open.motifs))}
+            onHover={setHovered}
+            onSelect={(cell) => {
+              const entries = heatmap.panels[0].cells[cellIndex(cell.row, cell.col)];
+              setOpen(entries ? { motifs: [heatmap.motifs[cell.col], heatmap.motifs[cell.row]], entries } : null);
+            }}
+          />
+        </div>
         <PairPanel
           pair={
             open && {
@@ -88,10 +78,16 @@ export default function TaskResult({ taskId }: { taskId: string }) {
       </section>
 
       <section className="lg:col-span-5">
-        <h2 className="mb-2 text-lg font-bold">
-          {t('task.result.top')}
-          <span className="ml-2 text-sm font-normal text-slate-600">{t('task.result.count').replace('{n}', pairs.length.toLocaleString())}</span>
-        </h2>
+        <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 className="text-lg font-bold">{t('task.result.top')}</h2>
+          {onShowAll ? (
+            <button type="button" onClick={onShowAll} className="text-sm font-medium text-primary-700 hover:underline">
+              {t('task.result.all').replace('{n}', pairs.length.toLocaleString())} →
+            </button>
+          ) : (
+            <span className="text-sm text-slate-600">{t('task.result.count').replace('{n}', pairs.length.toLocaleString())}</span>
+          )}
+        </div>
         <table className="data-table">
           <thead>
             <tr>

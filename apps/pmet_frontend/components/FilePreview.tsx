@@ -131,7 +131,7 @@ export default function FilePreview({ title, content, sourceUrl, note, triggerLa
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="inline-flex items-center gap-1 text-xs font-medium text-primary-700 hover:text-primary-800"
+        className="inline-flex items-center gap-1 text-xs text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline"
       >
         <PreviewIcon />
         {triggerLabel}

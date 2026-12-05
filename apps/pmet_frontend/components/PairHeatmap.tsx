@@ -1,6 +1,7 @@
 'use client';
 
-import { memo, useEffect, useRef, PointerEvent, MouseEvent } from 'react';
+import { EMPTY } from '@/lib/pairHeatmap';
+import { memo, useEffect, useLayoutEffect, useRef, useState, PointerEvent, MouseEvent } from 'react';
 
 const CELL = 24;
 const CHAR = 7.3; // width of a label character
@@ -17,17 +18,21 @@ const Cells = memo(function Cells({ fills, size, left }: { fills: string[]; size
   const cells = [];
   for (let row = 1; row < size; row++) {
     for (let col = 0; col < row; col++) {
+      const fill = fills[cellIndex(row, col)];
+      const empty = EMPTY.has(fill);
       cells.push(
         <rect
           key={`${row}-${col}`}
           data-row={row}
           data-col={col}
-          x={left + col * CELL + 1}
-          y={(row - 1) * CELL + 1}
-          width={CELL - 2}
-          height={CELL - 2}
-          rx="1"
-          fill={fills[cellIndex(row, col)]}
+          x={left + col * CELL + (empty ? 1.5 : 1)}
+          y={(row - 1) * CELL + (empty ? 1.5 : 1)}
+          width={CELL - (empty ? 3 : 2)}
+          height={CELL - (empty ? 3 : 2)}
+          rx={empty ? 2 : 1.5}
+          fill={fill}
+          stroke={empty ? 'var(--heat-line)' : undefined}
+          strokeWidth={empty ? 0.8 : undefined}
           // The wave is for a glance: on a very large table it would only cost time.
           className={size <= 40 ? 'heat-cell' : 'origin-center [transform-box:fill-box]'}
           style={size <= 40 ? { animationDelay: `${-((row + col) % 24) / 6}s` } : undefined}
@@ -56,16 +61,31 @@ interface Props {
   /** Its size: the drawing is scaled to fit inside. */
   className?: string;
   align?: 'left' | 'centre';
+  /** Smallest scale it is drawn at; a narrower box scrolls sideways instead. */
+  minScale?: number;
+  /**
+   * Fit the whole table into the window below where it starts, so it is seen at once.
+   * When that would take it below minScale, it fits a whole window instead, a short scroll away.
+   */
+  fitScreen?: boolean;
+  /** Names at the start of each row; a panel beside another can leave them out. */
+  rowLabels?: boolean;
+  /** Largest scale it is drawn at; a few motifs would otherwise come out oversized. */
+  maxScale?: number;
 }
 
 /** Lower triangle of a motif by motif table. Row 0 and the last column would be empty, so they are left out. */
-export default function PairHeatmap({ motifs, fills, active, ripple = true, onHover, onSelect, className = 'max-h-[82vh]', align = 'centre' }: Props) {
+export default function PairHeatmap({ motifs, fills, active, ripple = true, onHover, onSelect, className = 'max-h-[82vh]', align = 'centre', minScale = 0, fitScreen = false, rowLabels = true, maxScale = 1.6 }: Props) {
   const cells = useRef<SVGGElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const [maxHeight, setMaxHeight] = useState<number>();
   const size = motifs.length;
   const side = (size - 1) * CELL;
   const label = Math.max(...motifs.map((m) => m.length)) * CHAR;
-  const left = label + 12;
+  // Without row names, room is still needed for the slanted column names.
+  const left = rowLabels ? label + 12 : label * 0.6;
   const width = left + side + 8;
+  const height = side + label * 0.8 + 18;
   const row = active?.row;
   const col = active?.col;
 
@@ -85,13 +105,31 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
     }
   }, [ripple, row, col, size]);
 
+  useLayoutEffect(() => {
+    if (!fitScreen) return;
+    const measure = () => {
+      const top = (svg.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
+      const below = window.innerHeight - top - 24;
+      const smallest = height * minScale;
+      setMaxHeight(Math.max(smallest, below >= smallest ? below : window.innerHeight - 112));
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [fitScreen, height, minScale]);
+
   const labelClass = (on: boolean) => (on ? 'fill-primary-700 font-bold' : 'fill-slate-600');
 
   return (
     <svg
-      viewBox={`0 0 ${width} ${side + label * 0.8 + 18}`}
+      ref={svg}
+      viewBox={`0 0 ${width} ${height}`}
       className={`heatmap ${align === 'centre' ? 'mx-auto' : ''} w-full select-none font-mono text-[12px] ${className}`}
-      style={{ maxWidth: width * 1.6 }}
+      style={{
+        maxWidth: width * maxScale,
+        minWidth: minScale && width * minScale,
+        maxHeight,
+      }}
       preserveAspectRatio={align === 'centre' ? 'xMidYMin' : 'xMinYMin'}
       aria-hidden="true"
       onPointerOver={(e) => {
@@ -125,7 +163,7 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
           />
         </g>
       )}
-      {motifs.slice(1).map((m, i) => (
+      {rowLabels && motifs.slice(1).map((m, i) => (
         <text key={m} x={left - 8} y={i * CELL + CELL / 2 + 4} textAnchor="end" className={labelClass(row === i + 1)}>{m}</text>
       ))}
       {motifs.slice(0, -1).map((m, i) => (

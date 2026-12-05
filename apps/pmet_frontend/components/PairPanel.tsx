@@ -26,8 +26,8 @@ function PValue({ p }: { p: number }) {
   return (
     <>
       {digits}
-      <span className="text-sm font-normal text-slate-600"> × 10</span>
-      <sup className="text-xs font-medium">{exponent.replace('-', '−')}</sup>
+      <span className="text-base font-normal text-slate-600"> × 10</span>
+      <sup className="text-sm font-semibold">{exponent.replace('-', '−')}</sup>
     </>
   );
 }
@@ -79,7 +79,7 @@ export default function PairPanel({ pair, pLabel, onClose }: Props) {
       role="dialog"
       aria-label={title}
       style={{ translate: `${offset.x}px ${offset.y}px` }}
-      className="fade-in pointer-events-auto absolute right-0 top-0 z-30 w-[300px] overflow-hidden rounded-xl bg-surface shadow-[0_12px_40px_-8px_rgba(2,12,27,0.35)] ring-1 ring-slate-900/10 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto"
+      className="fade-in pointer-events-auto absolute right-0 top-0 z-30 w-[300px] overflow-hidden rounded-xl bg-surface shadow-[0_12px_40px_-8px_rgba(2,12,27,0.35)] ring-1 ring-slate-900/10 dark:ring-white/15 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:w-auto max-sm:rounded-b-none max-sm:![translate:none]"
     >
       <header onPointerDown={startDrag} className="cursor-grab touch-none select-none px-5 pb-4 pt-2.5 active:cursor-grabbing">
         <i className="mx-auto mb-2 block h-1 w-9 rounded-full bg-slate-300" aria-hidden="true" />
@@ -128,7 +128,7 @@ export default function PairPanel({ pair, pLabel, onClose }: Props) {
 
       {open.genes.length > 0 && (
         <div className="px-5 py-4">
-          <ul className="mono grid max-h-44 grid-cols-2 gap-x-4 gap-y-1.5 overflow-y-auto text-[13px] text-slate-700">
+          <ul className="mono grid max-h-44 grid-cols-2 [mask-image:linear-gradient(to_bottom,black_85%,transparent)] pb-3 gap-x-4 gap-y-1.5 overflow-y-auto text-[13px] text-slate-700">
             {open.genes.map((gene) => (
               <li key={gene} className="truncate" title={gene}>{gene}</li>
             ))}

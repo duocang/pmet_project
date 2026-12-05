@@ -39,7 +39,7 @@ const THEMES = {
       ['#47484c', '#2f2f35'],
     ],
     overlap: '#000000',
-    empty: '#edf1f6',
+    empty: '#f3f6f9',
   },
   dark: {
     clusters: [
@@ -52,10 +52,13 @@ const THEMES = {
       ['#4a5d59', '#cfdcd8'],
     ],
     overlap: '#ffffff',
-    empty: '#172e2c',
+    empty: '#132a28',
   },
 };
 export type Theme = keyof typeof THEMES;
+
+/** Cells without a significant pair: drawn faintly, with a thin outline. */
+export const EMPTY = new Set([THEMES.light.empty, THEMES.dark.empty]);
 
 export const overlapColour = (theme: Theme) => THEMES[theme].overlap;
 export const clusterColours = (clusters: string[], cluster: string, theme: Theme) =>
@@ -163,7 +166,8 @@ export function savePng(heatmap: Heatmap, heading: string, filename: string) {
     const colours = fills(heatmap, p, 'light');
     for (let row = 1; row < motifs.length; row++) {
       for (let col = 0; col < row; col++) {
-        ctx.fillStyle = colours[cellIndex(row, col)];
+        // On paper, a faint cell needs a little more grey to be seen.
+        ctx.fillStyle = EMPTY.has(colours[cellIndex(row, col)]) ? '#eaeef3' : colours[cellIndex(row, col)];
         ctx.fillRect(col * CELL + 1, (row - 1) * CELL + 1, CELL - 2, CELL - 2);
       }
       text(motifs[row], -8, (row - 0.5) * CELL + 4, '#334155', font(13), 'right');

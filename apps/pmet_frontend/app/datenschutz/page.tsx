@@ -13,7 +13,7 @@ export default function DatenschutzPage() {
   const { locale } = useTranslation();
 
   return (
-    <article className="prose prose-slate mx-auto max-w-3xl py-8">
+    <article className="prose prose-slate max-w-3xl py-8">
       <section>
         <h1>Datenschutzerklärung</h1>
         <p className="text-sm text-slate-500">

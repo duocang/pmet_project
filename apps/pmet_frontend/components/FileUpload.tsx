@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDropzone, type FileError, type FileRejection } from 'react-dropzone';
 import toast from 'react-hot-toast';
 import { UPLOAD_LIMITS } from '@/lib/api';
@@ -16,20 +16,6 @@ export interface ExampleItem {
   /** Filename to give the fetched file when handed to runUpload. */
   filename: string;
 }
-
-// Same palette as GeneClusterFilter / scripts/plotting/process_pmet_result.R so
-// chip colours stay stable across the submit form, the gene-cluster
-// filter, and downstream visualisations. Index modulo length covers any
-// future catalog growth past 7 entries.
-const EXAMPLE_PALETTE = [
-  '#ed3333', // red
-  '#1a94bc', // blue
-  '#40a070', // green
-  '#fc6315', // orange
-  '#f9a633', // mustard
-  '#8b2671', // purple
-  '#2f2f35', // near-black
-];
 
 interface FileUploadProps {
   label: string;
@@ -82,20 +68,22 @@ interface FileUploadProps {
    *  backend; this just communicates it to the user before they pick
    *  a 700 MB file and watch it 413 at the end. */
   sizeLimitText?: string;
+  /** Each new value loads this slot's example, without a message of its own. */
+  exampleSignal?: number;
 }
 
 function UploadIcon() {
   return (
     <svg
-      width="40"
-      height="40"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-slate-500"
+      className="shrink-0 text-slate-500"
       aria-hidden="true"
     >
       <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
@@ -108,15 +96,15 @@ function UploadIcon() {
 function FileCheckIcon() {
   return (
     <svg
-      width="40"
-      height="40"
+      width="20"
+      height="20"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.5"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="text-emerald-500"
+      className="shrink-0 text-emerald-600"
       aria-hidden="true"
     >
       <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
@@ -144,6 +132,7 @@ export default function FileUpload({
   previewNote,
   previewSourceUrl,
   sizeLimitText,
+  exampleSignal = 0,
 }: FileUploadProps) {
   const { t } = useTranslation();
   // Single source of truth for "an example fetch is in flight". The URL
@@ -170,7 +159,8 @@ export default function FileUpload({
     : [];
 
   const runUpload = useCallback(
-    async (file: File) => {
+    /** True when the file arrived. The message replaces the usual one on success. */
+    async (file: File, success?: string): Promise<boolean> => {
       // Tiny files (and the "use example" path) finish in <100 ms; the
       // green progress bar would flash by before the user sees there
       // was even an upload. Pad the visible "uploading" state to a
@@ -187,7 +177,8 @@ export default function FileUpload({
         if (elapsed < MIN_VISIBLE_MS) {
           await new Promise((r) => setTimeout(r, MIN_VISIBLE_MS - elapsed));
         }
-        toast.success(`${file.name} — ${t('fileupload.toast.uploaded')}`);
+        if (success !== '') toast.success(success ?? `${file.name} — ${t('fileupload.toast.uploaded')}`);
+        return true;
       } catch (error) {
         const userFacing = error instanceof Error && (error as { userFacing?: boolean }).userFacing;
         const message = userFacing
@@ -195,6 +186,7 @@ export default function FileUpload({
           : `${t('fileupload.toast.failed')}: ${file.name}`;
         toast.error(message);
         console.error(error);
+        return false;
       } finally {
         setUploading(false);
         setProgress(0);
@@ -243,12 +235,12 @@ export default function FileUpload({
   });
 
   const fetchAndUpload = useCallback(
-    async (url: string, filename: string) => {
+    async (url: string, filename: string, success?: string) => {
       const res = await fetch(url);
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const blob = await res.blob();
       const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
-      await runUpload(file);
+      return runUpload(file, success);
     },
     [runUpload]
   );
@@ -257,12 +249,12 @@ export default function FileUpload({
   // multi-example chip row. Caller passes whether to auto-collapse the
   // picker on success (chips do; the single button has no picker).
   const loadExample = useCallback(
-    async (url: string, filename: string, closePickerOnSuccess: boolean) => {
+    async (url: string, filename: string, closePickerOnSuccess: boolean, quiet = false) => {
       setLoadingUrl(url);
       try {
-        await fetchAndUpload(url, filename);
-        toast.success(`${t('fileupload.toast.example_loaded')} ${filename}`);
-        if (closePickerOnSuccess) setPickerOpen(false);
+        // A failed upload has already said so.
+        const ok = await fetchAndUpload(url, filename, quiet ? '' : `${t('fileupload.toast.example_loaded')} ${filename}`);
+        if (ok && closePickerOnSuccess) setPickerOpen(false);
       } catch (e) {
         toast.error(t('fileupload.toast.example_failed'));
         console.error(e);
@@ -273,7 +265,7 @@ export default function FileUpload({
     [fetchAndUpload, t]
   );
 
-  const useExample = useCallback(async () => {
+  const loadOwnExample = useCallback(async (quiet = false) => {
     // Server-side fast path: parent has wired up an endpoint that
     // copies the demo file in place, so we just await its callback
     // and let it update the surrounding state. Only the loading
@@ -283,7 +275,7 @@ export default function FileUpload({
       setLoadingUrl(sentinelKey);
       try {
         await onUseExample();
-        toast.success(t('fileupload.toast.example_loaded'));
+        if (!quiet) toast.success(t('fileupload.toast.example_loaded'));
       } catch (e) {
         toast.error(t('fileupload.toast.example_failed'));
         console.error(e);
@@ -294,7 +286,7 @@ export default function FileUpload({
     }
     if (!demoUrl) return;
     const filename = demoFilename || demoUrl.split('/').pop() || 'example';
-    return loadExample(demoUrl, filename, false);
+    return loadExample(demoUrl, filename, false, quiet);
   }, [demoUrl, demoFilename, loadExample, onUseExample, t]);
 
   const handleRemove = useCallback(
@@ -315,14 +307,28 @@ export default function FileUpload({
     [onClear, t]
   );
 
+  // "Use all examples" on the form: fill this slot unless it already has a file.
+  const lastSignal = useRef(exampleSignal);
+  useEffect(() => {
+    if (exampleSignal === lastSignal.current) return;
+    lastSignal.current = exampleSignal;
+    if (currentFile || uploading) return;
+    if (examples && examples.length > 0) loadExample(examples[0].url, examples[0].filename, true, true);
+    else loadOwnExample(true);
+  }, [exampleSignal, currentFile, uploading, examples, loadExample, loadOwnExample]);
+
+
   return (
-    <div className="mb-4">
-      <div className="flex items-center justify-between mb-1">
-        <label className="label mb-0">
+    <div className="grid gap-x-6 gap-y-2 sm:grid-cols-[13rem_minmax(0,1fr)]">
+      <div className="sm:pt-2">
+        <label className="label mb-0.5">
           {label}
-          {required && <span className="text-red-500 ml-1">*</span>}
+          {required && <span className="ml-1 text-red-500">*</span>}
         </label>
-        <div className="flex items-center gap-3">
+        {helpText && <p className="text-xs leading-relaxed text-slate-600">{helpText}</p>}
+        {acceptedExtensions.length > 0 && <p className="mono text-[11px] leading-relaxed text-slate-500">{acceptedExtensions.join(' ')}</p>}
+        {UPLOAD_LIMITS && sizeLimitText && <p className="text-[11px] leading-relaxed text-slate-500">{sizeLimitText}</p>}
+        <div className="mt-1 flex flex-wrap gap-x-3 text-xs">
           {previewTitle && previewContent && (
             <FilePreview
               title={previewTitle}
@@ -333,148 +339,83 @@ export default function FileUpload({
               closeLabel={t('viz.modal.close')}
             />
           )}
-          {/* Single-demoUrl flow: clicking immediately fetches + uploads.
-              Multi-example flow: clicking toggles the in-box chip picker
-              (default hidden so the box height stays aligned with the
-              siblings). */}
-          {(demoUrl || onUseExample || (examples && examples.length > 0)) && !currentFile && !uploading && (
-            <button
-              type="button"
-              onClick={
-                examples && examples.length > 0
-                  ? () => setPickerOpen((v) => !v)
-                  : useExample
-              }
-              disabled={loadingUrl !== null}
-              className="text-xs font-medium text-primary-700 hover:text-primary-800 disabled:opacity-50 disabled:cursor-not-allowed inline-flex items-center gap-1"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="13 2 13 9 20 9" />
-                <path d="M20 9v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h7" />
-              </svg>
-              {loadingUrl !== null && !examples
-                ? t('fileupload.loading')
-                : examples && pickerOpen
-                  ? t('fileupload.hide_examples')
-                  : t('fileupload.use_example')}
+          {examples && examples.length > 1 && !currentFile && !uploading && (
+            <button type="button" onClick={() => setPickerOpen((v) => !v)} className="text-slate-600 underline-offset-4 hover:text-slate-900 hover:underline">
+              {pickerOpen ? t('fileupload.hide_examples') : t('fileupload.other_examples')}
             </button>
           )}
         </div>
       </div>
+
       <div
         {...getRootProps()}
-        className={`file-upload ${isDragActive ? 'border-primary-500 bg-primary-50' : ''} ${uploading || currentFile ? 'cursor-default' : ''}`}
+        className={`relative flex min-h-[56px] items-center gap-3 self-start overflow-hidden rounded-lg border px-4 py-3 text-sm transition-colors ${
+          currentFile
+            ? 'cursor-default border-hairline bg-surface'
+            : uploading
+              ? 'cursor-default border-dashed border-slate-300 bg-surface'
+              : isDragActive
+                ? 'cursor-copy border-dashed border-primary-700 bg-primary-50'
+                : 'cursor-pointer border-dashed border-slate-300 bg-surface hover:border-primary-700'
+        }`}
       >
         <input {...getInputProps({ accept })} />
+        {uploading && <div className="file-upload-charge" style={{ width: `${progress}%` }} aria-hidden="true" />}
 
-        {uploading && (
-          <div
-            className="file-upload-charge"
-            style={{ width: `${progress}%` }}
-            aria-hidden="true"
-          />
-        )}
-
-        <div className="relative space-y-3">
+        <div className="relative flex min-w-0 flex-1 items-center gap-3">
           {uploading ? (
             <>
-              <div className="flex justify-center"><UploadIcon /></div>
-              <p className="text-sm font-medium text-emerald-700">
-                {t('fileupload.uploading')} <span className="font-mono break-all">{uploadingFilename}</span>
+              <UploadIcon />
+              <p className="min-w-0 truncate text-emerald-700">
+                {t('fileupload.uploading')} <span className="mono">{uploadingFilename}</span>
               </p>
-              {acceptedExtensions.length > 0 && (
-                <p className="text-xs invisible" aria-hidden="true">
-                  {t('fileupload.drop_idle_hint')} <span className="font-mono">{acceptedExtensions.join(' · ')}</span>
-                </p>
-              )}
             </>
           ) : currentFile ? (
             <>
-              <div className="flex justify-center"><FileCheckIcon /></div>
-              <p className="font-medium text-emerald-700 break-all">
+              <FileCheckIcon />
+              <p className="min-w-0 flex-1 truncate font-medium text-slate-900" title={currentFile}>
                 {currentFile}
-                {currentFileSize != null && (
-                  <span className="ml-1 font-normal text-emerald-600/80">
-                    ({formatBytes(currentFileSize)})
-                  </span>
-                )}
+                {currentFileSize != null && <span className="ml-1.5 font-normal text-slate-500">{formatBytes(currentFileSize)}</span>}
               </p>
               {onClear && (
                 <button
                   type="button"
                   onClick={handleRemove}
                   disabled={removing}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-rose-600 hover:text-rose-700 disabled:opacity-50"
+                  className="shrink-0 text-xs font-medium text-slate-600 hover:text-red-700 disabled:opacity-50"
                 >
-                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <polyline points="3 6 5 6 21 6" />
-                    <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-                    <path d="M10 11v6" />
-                    <path d="M14 11v6" />
-                    <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-                  </svg>
                   {removing ? t('fileupload.loading') : t('fileupload.remove')}
                 </button>
               )}
             </>
-          ) : isDragActive ? (
-            <>
-              <div className="flex justify-center"><UploadIcon /></div>
-              <p className="text-primary-600">{t('fileupload.drop_active')}</p>
-            </>
           ) : pickerOpen && examples && examples.length > 0 ? (
-            // In-box chip picker: same vertical footprint as the idle
-            // prompt, so the box height matches sibling upload slots in
-            // the grid. stopPropagation on each chip prevents the
-            // dropzone's click-to-open-file-dialog from firing.
-            <>
-              <p className="text-xs text-slate-500">{t('fileupload.examples_label')}</p>
-              <div
-                className="flex flex-wrap items-center justify-center gap-1.5"
-                onClick={(e) => e.stopPropagation()}
-              >
-                {examples.map((item, i) => {
-                  const color = EXAMPLE_PALETTE[i % EXAMPLE_PALETTE.length];
-                  const isLoading = loadingUrl === item.url;
-                  const anyLoading = loadingUrl !== null;
-                  return (
-                    <button
-                      key={item.url}
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        loadExample(item.url, item.filename, true);
-                      }}
-                      disabled={anyLoading}
-                      title={item.filename}
-                      className="rounded-full border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-                      style={{ backgroundColor: `${color}33` }}
-                    >
-                      {isLoading ? `${item.label}…` : item.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </>
+            <div className="flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
+              {examples.map((item) => (
+                <button
+                  key={item.url}
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    loadExample(item.url, item.filename, true);
+                  }}
+                  disabled={loadingUrl !== null}
+                  title={item.filename}
+                  className="rounded-full border border-hairline px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-primary-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {loadingUrl === item.url ? `${item.label}…` : item.label}
+                </button>
+              ))}
+            </div>
           ) : (
             <>
-              <div className="flex justify-center"><UploadIcon /></div>
-              <p className="text-slate-600">{t('fileupload.drop_idle')}</p>
-              {acceptedExtensions.length > 0 && (
-                <p className="text-xs text-slate-500">
-                  {t('fileupload.drop_idle_hint')} <span className="font-mono">{acceptedExtensions.join(' · ')}</span>
-                </p>
-              )}
-              {UPLOAD_LIMITS && sizeLimitText && (
-                <p className="text-xs text-slate-500">{sizeLimitText}</p>
-              )}
+              <UploadIcon />
+              <p className={isDragActive ? 'text-primary-700' : 'text-slate-600'}>
+                {loadingUrl !== null ? t('fileupload.loading') : isDragActive ? t('fileupload.drop_active') : t('fileupload.drop_idle')}
+              </p>
             </>
           )}
         </div>
       </div>
-      {helpText && (
-        <p className="mt-1 text-sm text-slate-500">{helpText}</p>
-      )}
     </div>
   );
 }

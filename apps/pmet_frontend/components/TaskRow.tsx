@@ -23,12 +23,12 @@ export default function TaskRow({ task, showEmail, onCancel }: { task: TaskRespo
         {showEmail && <p className="mt-1 text-xs text-slate-600">{task.email}</p>}
       </td>
       <td className="max-w-xs">
-        <p className="break-all font-medium text-slate-900">{fileName(task.genes_file)}</p>
+        <p className="break-all font-medium text-slate-900">{fileName(task.genes_file) || '—'}</p>
         {task.error_message && <p className="mt-1 text-xs text-red-700">{summarizeError(task.error_message)}</p>}
       </td>
       <td className="whitespace-nowrap">{t(`mode.${task.mode}`)}</td>
       <td>
-        <p className="italic">{task.indexing_species?.replace(/_/g, ' ') ?? fileName(task.fasta_file)}</p>
+        <p className="italic">{task.indexing_species?.replace(/_/g, ' ') ?? (fileName(task.fasta_file) || '—')}</p>
         <p className="mono mt-1 text-xs text-slate-600">{motifs}</p>
       </td>
       <td className="mono whitespace-nowrap text-xs">{parseTime(task.created_at).toLocaleString()}</td>
@@ -36,7 +36,7 @@ export default function TaskRow({ task, showEmail, onCancel }: { task: TaskRespo
       <td>
         <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 text-xs">
           {(task.status === 'completed' || task.partial_result_link) && (
-            <Link href={`/visualize?task=${task.task_id}`} className={ACTION}>{t('tasks.view')}</Link>
+            <Link href={`/tasks/${task.task_id}?view=heatmap`} className={ACTION}>{t('tasks.view')}</Link>
           )}
           {task.status === 'completed' && task.result_link && (
             <a href={taskApi.downloadResult(task.task_id)} className={ACTION}>{t('taskcard.download')}{size(task.result_size_bytes)}</a>

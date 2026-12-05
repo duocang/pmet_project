@@ -1,6 +1,7 @@
 'use client';
 
-import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import OpenResultFile from '@/components/OpenResultFile';
 import { adminApi, errorDetail, taskApi } from '@/lib/api';
 import { TaskMode, TaskResponse, TaskStatus } from '@/lib/types';
 import StartView from '@/components/StartView';
@@ -112,7 +113,16 @@ function TasksPageInner() {
     return () => clearInterval(interval);
   }, [tasks, urlQuery, fetchTasks, isAdmin, adminChecked]);
 
+  // A search typed here that finds a single task opens it: most people have one.
+  const typed = useRef(false);
+  useEffect(() => {
+    if (!typed.current || loading || isAdmin) return;
+    typed.current = false;
+    if (tasks.length === 1) router.replace(`/tasks/${tasks[0].task_id}`);
+  }, [tasks, loading, isAdmin, router]);
+
   const handleSearch = () => {
+    typed.current = true;
     const q = searchInput.trim();
     if (typeof window !== 'undefined') {
       if (q) window.sessionStorage.setItem(STORAGE_KEY, q);
@@ -190,8 +200,24 @@ function TasksPageInner() {
     return (
       <StartView title={t('tasks.title')} intro={t('tasks.search.label')}>
         <div className="card py-10 text-left sm:px-10">{search}</div>
+        <div className="mt-4 grid gap-4 text-left sm:grid-cols-2">
+          <div className="card flex items-center justify-between gap-4 !py-4">
+            <div>
+              <p className="font-medium text-slate-900">{t('results.open_local')}</p>
+              <p className="mt-0.5 text-xs text-slate-600">{t('results.open_local.hint')}</p>
+            </div>
+            <OpenResultFile className="btn-secondary shrink-0 whitespace-nowrap px-3 py-1.5 text-xs" label={t('results.choose')} />
+          </div>
+          <Link href="/tasks/example" className="card group flex items-center justify-between gap-4 !py-4 hover:border-primary-700">
+            <div>
+              <p className="font-medium text-slate-900">{t('results.example')}</p>
+              <p className="mt-0.5 text-xs text-slate-600">{t('results.example.hint')}</p>
+            </div>
+            <span className="text-primary-700 transition-transform group-hover:translate-x-0.5">→</span>
+          </Link>
+        </div>
         <p className="mt-6 text-sm">
-          <Link href="/submit" className="text-primary-700 hover:underline">{t('tasks.new')} →</Link>
+          <Link href="/submit" className="text-slate-600 hover:text-slate-900 hover:underline">{t('tasks.new')} →</Link>
         </p>
       </StartView>
     );
@@ -204,7 +230,10 @@ function TasksPageInner() {
           <h1 className="page-title">{isAdmin ? t('tasks.title.admin') : t('tasks.title')}</h1>
           <p className="mt-2 text-slate-600">{t(isAdmin ? 'tasks.search.label.admin' : 'tasks.search.label')}</p>
         </div>
-        <button onClick={() => router.push('/submit')} className="btn-secondary">{t('tasks.new')}</button>
+        <div className="flex flex-wrap items-start gap-3">
+          <OpenResultFile className="btn-secondary" label={t('results.open_local')} />
+          <button onClick={() => router.push('/submit')} className="btn-secondary">{t('tasks.new')}</button>
+        </div>
       </header>
 
       <div className="max-w-2xl">{search}</div>
@@ -263,7 +292,7 @@ function TasksPageInner() {
               : t('tasks.empty.admin_no_match')}
         </p>
       ) : (
-        <div className="mt-5 overflow-x-auto rounded-lg border border-hairline bg-surface">
+        <div className="relative mt-5 overflow-x-auto rounded-lg border border-hairline bg-surface">
           <table className="data-table">
             <thead>
               <tr>

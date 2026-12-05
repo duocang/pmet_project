@@ -17,18 +17,22 @@ import type { TranslationKey } from '@/lib/translations';
 import { formatRuntimeRange } from '@/lib/runtime';
 
 function SubmitPageContent() {
-  const { t } = useTranslation();
+  const { t, locale } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const urlMode = searchParams.get('mode') as AnalysisMode | null;
+  const MODES: AnalysisMode[] = ['promoters_pre', 'promoters', 'intervals'];
+  const asked = searchParams.get('mode') as AnalysisMode | null;
+  const urlMode = asked && MODES.includes(asked) ? asked : null;
 
   // Form state lives in the settings store (in-memory) so it survives
   // SPA navigation — leaving /submit and coming back used to clear
   // species / motif-DB / file picks because the page-level useState
   // unmounted with the route. Only `mode` reaches localStorage; the
   // rest stays in-memory.
-  const { mode, setMode, email, setEmail, filesByMode, pathsByMode, speciesByMode, paramsByMode, updateFilesForMode, updatePathsForMode, setSpeciesForMode, updateParamsForMode } =
+  const { mode: storedMode, setMode, email, setEmail, filesByMode, pathsByMode, speciesByMode, paramsByMode, updateFilesForMode, updatePathsForMode, setSpeciesForMode, updateParamsForMode } =
     useSettingsStore();
+  // The address decides from the first render, so the stored mode never flashes first.
+  const mode = urlMode ?? storedMode;
   const { setLoading, addTask } = useTaskStore();
 
   // params live in the store so the user's per-mode tweaks (IC,
@@ -87,14 +91,22 @@ function SubmitPageContent() {
 
   useEffect(() => {
     let alive = true;
-    fileApi
-      .issueSession()
-      .then((res) => {
-        if (alive) setUploadSession({ id: res.session_id, token: res.session_token });
-      })
-      .catch((err) => console.error('Failed to issue upload session', err));
+    let timer: ReturnType<typeof setTimeout>;
+    // A busy server (429) or a dropped connection should not leave the page without a session.
+    const ask = (attempt: number) =>
+      fileApi
+        .issueSession()
+        .then((res) => {
+          if (alive) setUploadSession({ id: res.session_id, token: res.session_token });
+        })
+        .catch((err) => {
+          console.error('Failed to issue upload session', err);
+          if (alive && attempt < 6) timer = setTimeout(() => ask(attempt + 1), 500 * 2 ** attempt);
+        });
+    ask(0);
     return () => {
       alive = false;
+      clearTimeout(timer);
     };
   }, []);
 
@@ -480,9 +492,8 @@ function SubmitPageContent() {
 
   const submissionsPaused = useAdminStore((s) => s.submissionsPaused);
 
-  // What the summary lists: the references of this mode, then the gene list.
-  const summary: [string, string | undefined][] = [
-    [t('submit.mode.heading'), modeLabels[mode]],
+  // What this mode needs; the summary names the ones still missing.
+  const required: [string, string | undefined][] = [
     ...(mode === 'promoters_pre'
       ? ([
           [t('submit.db.species'), humanize(selectedSpecies)],
@@ -494,7 +505,10 @@ function SubmitPageContent() {
           [t('submit.upload.label.motif'), files.meme?.name],
         ] as [string, string | undefined][])),
     [t(mode === 'intervals' ? 'submit.upload.label.peaks' : 'submit.upload.label.gene_list'), files.genes?.name],
+    [t('submit.email.label').replace(/\s*\*$/, ''), email.trim()],
   ];
+  const missing = required.filter(([, value]) => !value).map(([label]) => label);
+  const [exampleSignal, setExampleSignal] = useState(0);
 
   return (
     <div>
@@ -519,14 +533,17 @@ function SubmitPageContent() {
 
       <div className="grid items-start gap-8 lg:grid-cols-12">
         <div className="space-y-5 lg:col-span-8">
-          <div className="inline-flex flex-wrap gap-1 rounded-lg border border-hairline bg-surface p-1.5">
-            {(['promoters_pre', 'promoters', 'intervals'] as AnalysisMode[]).map((m) => (
+          <div className="grid grid-cols-3 gap-1 rounded-lg border border-hairline bg-surface p-1.5">
+            {MODES.map((m) => (
               <button
                 key={m}
                 type="button"
                 aria-pressed={mode === m}
-                onClick={() => setMode(m)}
-                className={`rounded px-4 py-2 text-sm font-medium transition-colors ${
+                onClick={() => {
+                  setMode(m);
+                  router.replace(`/submit?mode=${m}`, { scroll: false });
+                }}
+                className={`rounded px-2 py-2 text-sm font-medium leading-snug transition-colors ${
                   mode === m ? 'bg-primary-700 text-on-primary' : 'text-slate-600 hover:text-slate-900'
                 }`}
               >
@@ -696,8 +713,13 @@ function SubmitPageContent() {
 
       {/* File Uploads */}
       <div>
-        {/* [&>*]:mb-0 cancels FileUpload's own bottom margin so grid gap stays uniform. */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 [&>*]:mb-0">
+        <div className="mb-5 flex items-center justify-between gap-4 border-b border-hairline pb-3">
+          <h2 className="text-sm font-semibold text-slate-900">{t('submit.files.heading')}</h2>
+          <button type="button" onClick={() => setExampleSignal((n) => n + 1)} className="btn-secondary px-3 py-1.5 text-xs">
+            {t('submit.files.use_all')}
+          </button>
+        </div>
+        <div className="space-y-5">
           {(mode === 'promoters' || mode === 'intervals') && (
             <FileUpload
               label={mode === 'intervals' ? t('submit.upload.label.intervals_fa') : t('submit.upload.label.genome')}
@@ -713,6 +735,7 @@ function SubmitPageContent() {
               previewContent={EXAMPLE_FASTA}
               previewSourceUrl={apiUrl.demoPreview(mode, 'fasta')}
               sizeLimitText={t('submit.upload.limit.genome')}
+              exampleSignal={exampleSignal}
             />
           )}
 
@@ -731,6 +754,7 @@ function SubmitPageContent() {
               previewContent={EXAMPLE_GFF3}
               previewSourceUrl={apiUrl.demoPreview('promoters', 'gff3')}
               sizeLimitText={t('submit.upload.limit.genome')}
+              exampleSignal={exampleSignal}
             />
           )}
 
@@ -769,11 +793,12 @@ function SubmitPageContent() {
                   previewContent={EXAMPLE_MEME}
                   previewSourceUrl={apiUrl.demoPreview(mode, 'meme')}
                   sizeLimitText={t('submit.upload.limit.small')}
+              exampleSignal={exampleSignal}
                 />
               );
             })()}
 
-          <div className={mode === 'promoters_pre' ? 'md:col-span-2' : ''}>
+          <div>
             <FileUpload
               label={mode === 'intervals' ? t('submit.upload.label.peaks') : t('submit.upload.label.gene_list')}
               accept=".txt,.tsv"
@@ -781,7 +806,7 @@ function SubmitPageContent() {
               onClear={() => handleFileClear('genes')}
               currentFile={files.genes?.name}
               currentFileSize={files.genes?.size}
-              helpText={t('submit.upload.help.gene_list')}
+              helpText={t(mode === 'intervals' ? 'submit.upload.help.peaks' : 'submit.upload.help.gene_list')}
               required
               demoUrl={apiUrl.demoFile(mode, 'genes')}
               demoFilename={mode === 'intervals' ? 'peaks.txt' : 'immune_response.txt'}
@@ -790,6 +815,7 @@ function SubmitPageContent() {
               previewContent={mode === 'intervals' ? EXAMPLE_PEAK_LIST : EXAMPLE_GENE_LIST}
               previewSourceUrl={apiUrl.demoPreview(mode, 'genes')}
               sizeLimitText={t('submit.upload.limit.small')}
+              exampleSignal={exampleSignal}
             />
             {/* Cluster filter renders only when the uploaded gene list
                 has a 2-column <cluster>\t<gene> shape. The component
@@ -800,8 +826,9 @@ function SubmitPageContent() {
             <GeneClusterFilter file={files.genes ?? null} onSelectionChange={setActiveClusters} />
           </div>
         </div>
+        {mode !== 'promoters_pre' && (
         <div className="mt-4 text-xs text-slate-500">
-          {UPLOAD_LIMITS && <p>{t('submit.upload.size_hint')}</p>}
+          {UPLOAD_LIMITS && mode === 'promoters' && <p>{t('submit.upload.size_hint')}</p>}
           <details className="mt-1 group">
             <summary className="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-700">
               <span className="group-open:hidden">{t('submit.upload.cli_show')}</span>
@@ -809,6 +836,7 @@ function SubmitPageContent() {
             </summary>
             <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 p-3 leading-relaxed text-slate-700 space-y-2">
               <p>{t('submit.upload.cli_intro')}</p>
+              {mode === 'promoters' && (
               <div>
                 <p className="font-medium">{t('submit.upload.cli_promoter_label')}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-[#0c1a1a] p-3 text-xs leading-snug text-[#eef4f1]">
@@ -820,6 +848,8 @@ function SubmitPageContent() {
     -o results/cli/myrun`}</code>
                 </pre>
               </div>
+              )}
+              {mode === 'intervals' && (
               <div>
                 <p className="font-medium">{t('submit.upload.cli_intervals_label')}</p>
                 <pre className="mt-1 overflow-x-auto rounded bg-[#0c1a1a] p-3 text-xs leading-snug text-[#eef4f1]">
@@ -830,9 +860,11 @@ function SubmitPageContent() {
     -o results/cli/myrun`}</code>
                 </pre>
               </div>
+              )}
             </div>
           </details>
         </div>
+        )}
       </div>
 
       <div>
@@ -854,12 +886,10 @@ function SubmitPageContent() {
         <aside className="card lg:sticky lg:top-20 lg:col-span-4">
           <h2 className="text-lg font-bold">{t('submit.summary')}</h2>
           <dl className="mt-5 space-y-3.5 text-sm">
-            {summary.map(([label, value]) => (
-              <div key={label} className="flex justify-between gap-6">
-                <dt className="shrink-0 text-slate-600">{label}</dt>
-                <dd className={`break-all text-right ${value ? 'font-medium text-slate-900' : 'text-slate-500'}`}>{value || t('submit.summary.missing')}</dd>
-              </div>
-            ))}
+            <div className="flex justify-between gap-6">
+              <dt className="shrink-0 text-slate-600">{t('submit.mode.heading')}</dt>
+              <dd className="text-right font-medium text-slate-900">{modeLabels[mode]}</dd>
+            </div>
             {(estimate || estimateLoading) && (
               <div className="flex justify-between gap-6 border-t border-hairline pt-3.5">
                 <dt className="shrink-0 text-slate-600">{t('submit.estimate.label')}</dt>
@@ -876,7 +906,12 @@ function SubmitPageContent() {
               </div>
             )}
           </dl>
-          <button onClick={handleSubmit} disabled={submitting || submissionsPaused} className="btn-primary mt-6 w-full py-3">
+          {missing.length > 0 && (
+            <p className="mt-6 text-sm leading-relaxed text-slate-600">
+              {t('submit.missing')} <span className="text-slate-900">{missing.join(locale === 'zh' ? '、' : ', ')}</span>
+            </p>
+          )}
+          <button onClick={handleSubmit} disabled={submitting || submissionsPaused} className={`btn-primary w-full py-3 ${missing.length > 0 ? 'mt-3' : 'mt-6'}`}>
             {submissionsPaused ? t('submit.paused.button') : submitting ? t('submit.button.submitting') : t('submit.button.submit')}
           </button>
         </aside>

@@ -6,7 +6,7 @@ import ZoomableImage from '@/components/ZoomableImage';
 import { useTranslation } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/translations';
 
-const FIGURE = 'w-full rounded-lg border border-hairline bg-white';
+const FIGURE = 'w-full rounded-lg border border-hairline bg-white dark:brightness-[0.92]';
 const LINK = 'text-primary-700 hover:underline';
 
 // How PMET works: text, bullets and figure of each part.
