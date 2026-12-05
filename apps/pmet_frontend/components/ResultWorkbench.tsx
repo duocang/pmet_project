@@ -6,6 +6,7 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
 import PairPanel from '@/components/PairPanel';
 import PairSide from '@/components/PairSide';
+import ClusterCards from '@/components/ClusterCards';
 import { useTranslation } from '@/lib/i18n';
 import { buildHeatmap, clusterColours, Entry, fills, logP, overlapColour, savePng } from '@/lib/pairHeatmap';
 import { useDark } from '@/lib/theme';
@@ -35,7 +36,8 @@ function discardSharedMotifs(motifsMap: Record<string, string[]>): Record<string
 const kept = {
   of: '',
   uniquePairs: true,
-  selectedCluster: 'All',
+  merged: false,
+  hidden: [] as string[],
   maxMotifs: 30,
   pAdj: 0.05,
   tablePage: 0,
@@ -52,7 +54,10 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   const theme = useDark() ? 'dark' : 'light';
   const start = kept.of === fileName ? kept : DEFAULTS;
   const [uniquePairs, setUniquePairs] = useState(start.uniquePairs);
-  const [selectedCluster, setSelectedCluster] = useState(start.selectedCluster);
+  // Each cluster in its own panel, or all in one; and the clusters turned off.
+  const [merged, setMerged] = useState(start.merged);
+  const [hidden, setHidden] = useState(start.hidden);
+  const [filterOpen, setFilterOpen] = useState(false);
   // A cap on the motifs of the heatmap, 30 as in the plots of the command line.
   const [maxMotifs, setMaxMotifs] = useState(start.maxMotifs);
   const [pAdj, setPAdj] = useState(start.pAdj);
@@ -82,7 +87,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   }, [tab]);
 
   useEffect(() => {
-    Object.assign(kept, { of: fileName, uniquePairs, selectedCluster, maxMotifs, pAdj, tablePage, pageSize, searchQuery, sortCol, sortAsc });
+    Object.assign(kept, { of: fileName, uniquePairs, merged, hidden, maxMotifs, pAdj, tablePage, pageSize, searchQuery, sortCol, sortAsc });
   });
   useEffect(() => {
     setClickedCell(null);
@@ -106,14 +111,16 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
     return map;
   }, [clusters, theme]);
 
-  const clusterOptions = useMemo(() => {
-    if (!processed) return [];
-    if (uniquePairs) {
-      return ['All', 'Overlap', ...clusters];
-    }
-    return ['All', ...clusters];
-  }, [processed, uniquePairs, clusters]);
-
+  const visible = useMemo(() => clusters.filter((c) => !hidden.includes(c)), [clusters, hidden]);
+  const allVisible = visible.length === clusters.length;
+  // The pairs each card counts and sketches: those the heatmaps draw, among their motifs.
+  const cardRows = useMemo(() => {
+    if (!processed) return {};
+    const drawn = new Set(Object.values(processed.motifs).flat());
+    return Object.fromEntries(
+      Object.entries(processed.filtered).map(([c, rows]) => [c, rows.filter((r) => drawn.has(r.motif1) && drawn.has(r.motif2) && r.motif1 !== r.motif2)]),
+    );
+  }, [processed]);
   // Validate p_adj
   const pAdjWarning = useMemo(() => {
     if (allResults.length === 0 || !processed) return null;
@@ -125,8 +132,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   }, [allResults, processed, t]);
 
   const heatmap = useMemo(
-    () => processed && buildHeatmap(processed.filtered, processed.motifs, selectedCluster),
-    [processed, selectedCluster],
+    () => processed && buildHeatmap(processed.filtered, processed.motifs, { shown: visible, together: merged }),
+    [processed, visible, merged],
   );
   const panelFills = useMemo(() => heatmap?.panels.map((_, i) => fills(heatmap, i, theme)) ?? [], [heatmap, theme]);
 
@@ -173,12 +180,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   // Data viewer
   const tableData = useMemo(() => {
     if (!processed) return [];
-    let data: MotifResult[];
-    if (selectedCluster === 'All' || selectedCluster === 'Overlap') {
-      data = Object.values(processed.filtered).flat();
-    } else {
-      data = processed.filtered[selectedCluster] || [];
-    }
+    let data = visible.flatMap((c) => processed.filtered[c] ?? []);
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
       data = data.filter(
@@ -193,7 +195,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
       return String(av).localeCompare(String(bv)) * dir;
     });
     return data;
-  }, [processed, selectedCluster, searchQuery, sortCol, sortAsc]);
+  }, [processed, visible, searchQuery, sortCol, sortAsc]);
 
   const tablePages = Math.ceil(tableData.length / pageSize);
   const pageData = tableData.slice(tablePage * pageSize, (tablePage + 1) * pageSize);
@@ -223,10 +225,10 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pmet_filtered_${selectedCluster}.tsv`;
+    a.download = `pmet_filtered_${allVisible ? 'all' : visible.join('_')}.tsv`;
     a.click();
     URL.revokeObjectURL(url);
-  }, [tableData, selectedCluster]);
+  }, [tableData, allVisible, visible]);
 
   // Any change of the filters closes the pair that was open.
   const refilter = (change: () => void) => {
@@ -268,71 +270,48 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   };
 
   // Small and inline: these are adjustments, not a form.
-  const numberField = 'mono w-12 border-0 border-b border-dashed border-slate-400 bg-transparent px-1 py-0 text-center text-slate-900 focus:border-primary-700 focus:outline-none';
+  const numberField = 'input-field mono w-20 px-2 py-1 text-right';
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600">
-        <div className="flex flex-wrap gap-1" role="group" aria-label={t('viz.filter.cluster')}>
-          {clusterOptions.map((c) => (
-            <button
-              key={c}
-              type="button"
-              aria-pressed={selectedCluster === c}
-              onClick={() => refilter(() => setSelectedCluster(c))}
-              className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${
-                selectedCluster === c ? 'bg-primary-50 font-semibold text-slate-900' : 'hover:text-slate-900'
-              }`}
-            >
-              {clusterColorMap[c] && <i className="h-2 w-2 rounded-sm" style={{ background: clusterColorMap[c] }} />}
-              {c === 'All' ? t('viz.cluster.all') : c === 'Overlap' ? t('viz.cluster.overlap') : c}
-            </button>
-          ))}
-        </div>
-        <label className="flex items-center gap-1.5 whitespace-nowrap">
-          {t('viz.filter.padj')}
-          {/* Not controlled: a value is applied once it is valid, so half-typed ones are kept. */}
-          <input
-            // Text, not number: a number field shows the browser's decimal comma.
-            type="text"
-            inputMode="decimal"
-            className={numberField}
-            defaultValue={pAdj}
-            onChange={(e) => {
-              const v = parseFloat(e.target.value.replace(',', '.'));
-              if (v > 0 && v <= 1) refilter(() => setPAdj(v));
-            }}
-          />
-        </label>
-        <label className="flex items-center gap-1.5 whitespace-nowrap">
-          {t('viz.filter.maxMotifs')}
-          <input
-            type="text"
-            inputMode="numeric"
-            className={numberField}
-            defaultValue={maxMotifs}
-            onChange={(e) => {
-              const v = parseInt(e.target.value);
-              if (v >= 3) refilter(() => setMaxMotifs(v));
-            }}
-          />
-        </label>
-        <label className="flex items-center gap-2 whitespace-nowrap">
-          <input
-            type="checkbox"
-            className="h-3.5 w-3.5 accent-[rgb(var(--primary-700))]"
-            checked={uniquePairs}
-            onChange={(e) =>
+      {tab === 'heatmap' && clusters.length > 0 && (
+        <div className="mb-4">
+          <ClusterCards
+            clusters={clusters}
+            rows={cardRows}
+            view={merged ? { kind: 'merged' } : visible.length === 1 && clusters.length > 1 ? { kind: 'one', cluster: visible[0] } : { kind: 'split' }}
+            onChange={(next) =>
               refilter(() => {
-                setUniquePairs(e.target.checked);
-                // Overlap is only offered for unique pairs.
-                if (!e.target.checked && selectedCluster === 'Overlap') setSelectedCluster('All');
+                setMerged(next.kind === 'merged');
+                setHidden(next.kind === 'one' ? clusters.filter((c) => c !== next.cluster) : []);
               })
             }
+            colourOf={(c) => clusterColorMap[c]}
+            overlap={overlapColour(theme)}
           />
-          {t('viz.filter.unique')}
-        </label>
-        <div className="ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
+        </div>
+      )}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600">
+        {tab !== 'heatmap' && (
+          <div className="flex flex-wrap gap-1" role="group" aria-label={t('viz.filter.cluster')}>
+            {['', ...clusters].map((c) => {
+              const on = c ? visible.length === 1 && visible[0] === c : allVisible;
+              return (
+                <button
+                  key={c || 'all'}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => refilter(() => setHidden(c ? clusters.filter((x) => x !== c) : []))}
+                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${on ? 'bg-primary-50 font-semibold text-slate-900' : 'hover:text-slate-900'}`}
+                >
+                  {c && <i className="h-2 w-2 rounded-sm" style={{ background: clusterColorMap[c] }} />}
+                  {c || t('viz.cluster.all')}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        <div className="relative ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
           {tab === 'data' && (
             <input
               type="search"
@@ -346,31 +325,93 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
               }}
             />
           )}
-          <button type="button" aria-expanded={helpOpen} onClick={() => setHelpOpen((v) => !v)} className="hover:text-slate-900">
-            {t('viz.help.title')}
+          <button
+            type="button"
+            aria-expanded={filterOpen}
+            onClick={() => setFilterOpen((v) => !v)}
+            className="inline-flex items-center gap-2 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-slate-900 hover:border-slate-400"
+          >
+            {t('viz.filter.button')}
+            <span className="mono text-xs text-slate-600">
+              p.adj ≤ {pAdj} · {t('viz.filter.summary').replace('{n}', String(maxMotifs))}
+            </span>
+            <span aria-hidden="true" className={`text-xs transition-transform ${filterOpen ? 'rotate-180' : ''}`}>▾</span>
           </button>
           <button type="button" onClick={downloads[tab].run} disabled={tableData.length === 0} className="font-medium text-primary-700 hover:underline disabled:opacity-40">
             {downloads[tab].label}
           </button>
+          {filterOpen && (
+            <FilterPopover onClose={() => setFilterOpen(false)}>
+              <label className="flex items-center justify-between gap-6 border-b border-hairline py-2.5">
+                <span>
+                  {t('viz.filter.padj.label')}
+                  <small className="block text-xs text-slate-500">{t('viz.filter.padj.note')}</small>
+                </span>
+                {/* Not controlled: a value is applied once it is valid, so half-typed ones are kept. */}
+                <input
+                  // Text, not number: a number field shows the browser's decimal comma.
+                  type="text"
+                  inputMode="decimal"
+                  className={numberField}
+                  defaultValue={pAdj}
+                  onChange={(e) => {
+                    const v = parseFloat(e.target.value.replace(',', '.'));
+                    if (v > 0 && v <= 1) refilter(() => setPAdj(v));
+                  }}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-6 border-b border-hairline py-2.5">
+                <span>
+                  {t('viz.filter.max.label')}
+                  <small className="block text-xs text-slate-500">{t('viz.filter.max.note')}</small>
+                </span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  className={numberField}
+                  defaultValue={maxMotifs}
+                  onChange={(e) => {
+                    const v = parseInt(e.target.value);
+                    if (v >= 3) refilter(() => setMaxMotifs(v));
+                  }}
+                />
+              </label>
+              <label className="flex items-center justify-between gap-6 py-2.5">
+                <span>
+                  {t('viz.filter.unique')}
+                  <small className="block text-xs text-slate-500">{t('viz.filter.unique.note')}</small>
+                </span>
+                <input
+                  type="checkbox"
+                  className="h-4 w-4 accent-[rgb(var(--primary-700))]"
+                  checked={uniquePairs}
+                  onChange={(e) => refilter(() => setUniquePairs(e.target.checked))}
+                />
+              </label>
+              <button type="button" onClick={() => setHelpOpen((v) => !v)} className="mt-1 text-xs font-medium text-primary-700 hover:underline">
+                {t('viz.help.title')}
+              </button>
+              {helpOpen && (
+                <dl className="mt-3 space-y-3 text-xs leading-relaxed text-slate-600">
+                  {(
+                    [
+                      ['viz.filter.padj', 'viz.help.padj'],
+                      ['viz.filter.maxMotifs', 'viz.help.maxMotifs'],
+                      ['viz.filter.unique', 'viz.help.unique'],
+                      ['viz.help.algo.label', 'viz.help.algo.body'],
+                    ] as const
+                  ).map(([term, text]) => (
+                    <div key={term}>
+                      <dt className="font-medium text-slate-900">{t(term)}</dt>
+                      <dd>{t(text)}</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </FilterPopover>
+          )}
         </div>
       </div>
-      {helpOpen && (
-        <dl className="mt-3 grid gap-x-8 gap-y-3 rounded-lg bg-slate-50 p-4 text-xs leading-relaxed text-slate-600 md:grid-cols-2">
-          {(
-            [
-              ['viz.filter.padj', 'viz.help.padj'],
-              ['viz.filter.maxMotifs', 'viz.help.maxMotifs'],
-              ['viz.filter.unique', 'viz.help.unique'],
-              ['viz.help.algo.label', 'viz.help.algo.body'],
-            ] as const
-          ).map(([term, text]) => (
-            <div key={term}>
-              <dt className="font-medium text-slate-900">{t(term)}</dt>
-              <dd>{t(text)}</dd>
-            </div>
-          ))}
-        </dl>
-      )}
 
       <div className="relative mt-5">
         {/* Over the empty upper half of the triangle, and in view while the page scrolls. */}
@@ -409,7 +450,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
               {heatmap?.panels.map(({ title, cells }, panel) => (
                 <section key={title ?? 'together'}>
                   <h2 className="mb-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                    {(title ? [title] : [...clusters, t('viz.cluster.overlap')]).map((cluster) => (
+                    {(title ? [title] : [...visible, t('viz.cluster.overlap')]).map((cluster) => (
                       <span key={cluster} className="flex items-center gap-2 font-semibold text-slate-900">
                         <i className="h-2.5 w-2.5 rounded-sm" style={{ background: clusterColorMap[cluster] ?? overlapColour(theme) }} />
                         {cluster}
@@ -636,3 +677,29 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
   );
 }
 
+
+/** A small panel under the filter button; a click outside or Escape closes it. */
+function FilterPopover({ onClose, children }: { onClose: () => void; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const onDown = (e: PointerEvent) => {
+      const target = e.target as Node;
+      if (!box.current?.contains(target) && !(target as Element).closest?.('[aria-expanded]')) onClose();
+    };
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [onClose]);
+  return (
+    <div
+      ref={box}
+      className="fade-in absolute right-0 top-full z-40 mt-2 w-[22rem] rounded-xl border border-hairline bg-surface p-4 text-sm text-slate-700 shadow-[0_18px_48px_-12px_rgba(2,12,27,0.25)]"
+    >
+      {children}
+    </div>
+  );
+}

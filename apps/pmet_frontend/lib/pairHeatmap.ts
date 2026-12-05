@@ -66,10 +66,14 @@ export const clusterColours = (clusters: string[], cluster: string, theme: Theme
 
 export const logP = (p: number) => -Math.log10(Math.max(p, 1e-300));
 
-export function buildHeatmap(filtered: Record<string, Row[]>, motifsOf: Record<string, string[]>, selected: string): Heatmap | null {
+/** `shown` limits it to some clusters (all when left out); `together` draws them in one panel. */
+export function buildHeatmap(
+  filtered: Record<string, Row[]>,
+  motifsOf: Record<string, string[]>,
+  { shown: only, together = false }: { shown?: string[]; together?: boolean } = {},
+): Heatmap | null {
   const clusters = Object.keys(filtered).sort();
-  const together = selected === 'Overlap';
-  const shown = together || selected === 'All' ? clusters : clusters.filter((c) => c === selected);
+  const shown = only?.length ? clusters.filter((c) => only.includes(c)) : clusters;
   const wanted = new Set(shown.flatMap((c) => motifsOf[c] ?? []));
   const rows = shown.flatMap((c) => filtered[c]).filter((r) => wanted.has(r.motif1) && wanted.has(r.motif2) && r.motif1 !== r.motif2);
   if (rows.length === 0) return null;

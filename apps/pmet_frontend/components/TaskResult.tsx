@@ -23,7 +23,7 @@ export default function TaskResult({ rows, onShowAll }: { rows: MotifResult[]; o
 
   // The same selection as the visualize page starts with.
   const processed = useMemo(() => processPmetResult(rows, P_LIMIT, 30, true), [rows]);
-  const heatmap = useMemo(() => processed && buildHeatmap(processed.filtered, processed.motifs, 'Overlap'), [processed]);
+  const heatmap = useMemo(() => processed && buildHeatmap(processed.filtered, processed.motifs, { together: true }), [processed]);
   const colours = useMemo(() => (heatmap ? fills(heatmap, 0, theme) : []), [heatmap, theme]);
   const pairs = useMemo(
     () => Object.values(processed?.filtered ?? {}).flat().sort((a, b) => a.p_adj_bonf - b.p_adj_bonf),
