@@ -29,11 +29,11 @@ from matplotlib.patches import Patch  # noqa: E402
 
 import selection as sel  # noqa: E402
 
-CLUSTER_COLORS = ["#ed3333", "#1a94bc", "#40a070", "#fc6315", "#f9a633", "#813c85", "#2f2f35"]
-GRADIENTS = [("#fac3c3", "#ed3333"), ("#a2d5f5", "#1a94bc"), ("#baeed3", "#40a070"),
-             ("#fda67a", "#fc6315"), ("#f9cb8b", "#f9a633"), ("#bb7fa9", "#8b2671"),
-             ("#47484c", "#2f2f35")]
-OVERLAP_COLOR = "#000000"
+CLUSTER_COLORS = ["#ff5a36", "#2f5bff", "#12a67a", "#9b4dca", "#e89a10", "#d63384", "#4b5563"]
+GRADIENTS = [("#ffc2b3", "#ff5a36"), ("#b9c8ff", "#2f5bff"), ("#a6e3cf", "#12a67a"),
+             ("#dcc0ee", "#9b4dca"), ("#ffd99a", "#e89a10"), ("#f5b3d4", "#d63384"),
+             ("#c3c8d2", "#4b5563")]
+OVERLAP_COLOR = "#0b1220"
 CELL_INCH = 0.18
 
 

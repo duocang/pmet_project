@@ -718,6 +718,40 @@
         "title": "FilePreviewResponse",
         "type": "object"
       },
+      "GeneSites": {
+        "properties": {
+          "a": {
+            "items": {
+              "$ref": "#/components/schemas/Site"
+            },
+            "title": "A",
+            "type": "array"
+          },
+          "b": {
+            "items": {
+              "$ref": "#/components/schemas/Site"
+            },
+            "title": "B",
+            "type": "array"
+          },
+          "gene": {
+            "title": "Gene",
+            "type": "string"
+          },
+          "length": {
+            "title": "Length",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "gene",
+          "length",
+          "a",
+          "b"
+        ],
+        "title": "GeneSites",
+        "type": "object"
+      },
       "GenesUsedResponse": {
         "properties": {
           "genes_not_found": {
@@ -1407,6 +1441,114 @@
           "samples"
         ],
         "title": "RuntimeStats",
+        "type": "object"
+      },
+      "Site": {
+        "properties": {
+          "p": {
+            "title": "P",
+            "type": "number"
+          },
+          "start": {
+            "title": "Start",
+            "type": "integer"
+          },
+          "stop": {
+            "title": "Stop",
+            "type": "integer"
+          },
+          "strand": {
+            "title": "Strand",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "stop",
+          "strand",
+          "p"
+        ],
+        "title": "Site",
+        "type": "object"
+      },
+      "SitesResponse": {
+        "properties": {
+          "a": {
+            "title": "A",
+            "type": "string"
+          },
+          "b": {
+            "title": "B",
+            "type": "string"
+          },
+          "genes": {
+            "items": {
+              "$ref": "#/components/schemas/GeneSites"
+            },
+            "title": "Genes",
+            "type": "array"
+          },
+          "spacing": {
+            "$ref": "#/components/schemas/Spacing"
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "genes",
+          "spacing"
+        ],
+        "title": "SitesResponse",
+        "type": "object"
+      },
+      "Spacing": {
+        "description": "Shares of hit pairs by how far b sits from a, in bins of `bin` bp from -span to +span.",
+        "properties": {
+          "background": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Background",
+            "type": "array"
+          },
+          "background_genes": {
+            "title": "Background Genes",
+            "type": "integer"
+          },
+          "background_pairs": {
+            "title": "Background Pairs",
+            "type": "integer"
+          },
+          "bin": {
+            "title": "Bin",
+            "type": "integer"
+          },
+          "genes": {
+            "items": {
+              "type": "number"
+            },
+            "title": "Genes",
+            "type": "array"
+          },
+          "pairs": {
+            "title": "Pairs",
+            "type": "integer"
+          },
+          "span": {
+            "title": "Span",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "bin",
+          "span",
+          "genes",
+          "pairs",
+          "background",
+          "background_pairs",
+          "background_genes"
+        ],
+        "title": "Spacing",
         "type": "object"
       },
       "SpeciesDetail": {
@@ -3302,6 +3444,113 @@
         ]
       }
     },
+    "/api/demo/example-task": {
+      "get": {
+        "operationId": "get_example_task_api_demo_example_task_get",
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {}
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Example Task",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
+    "/api/demo/example-task/sites": {
+      "get": {
+        "operationId": "get_example_task_sites_api_demo_example_task_sites_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cluster",
+            "required": true,
+            "schema": {
+              "title": "Cluster",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "title": "A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "title": "B",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Example Task Sites",
+        "tags": [
+          "demo"
+        ]
+      }
+    },
     "/api/demo/{mode}/{kind}": {
       "get": {
         "operationId": "get_demo_file_api_demo__mode___kind__get",
@@ -4256,6 +4505,86 @@
           }
         },
         "summary": "Get Task Raw Output",
+        "tags": [
+          "results"
+        ]
+      }
+    },
+    "/api/results/{task_id}/sites": {
+      "get": {
+        "description": "Where motifs a and b sit in the promoters of the cluster's genes that have both,\nand how far apart, against the genome.",
+        "operationId": "get_task_sites_api_results__task_id__sites_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cluster",
+            "required": true,
+            "schema": {
+              "title": "Cluster",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "a",
+            "required": true,
+            "schema": {
+              "title": "A",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "b",
+            "required": true,
+            "schema": {
+              "title": "B",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SitesResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Unprocessable Entity"
+          },
+          "4XX": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Client Error"
+          }
+        },
+        "summary": "Get Task Sites",
         "tags": [
           "results"
         ]

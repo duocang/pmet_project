@@ -9,13 +9,13 @@ import { useTranslation } from '@/lib/i18n';
 // and the standalone explorer keeps the visual identity stable for a
 // given cluster across the whole flow.
 const PALETTE = [
-  '#ed3333', // red
-  '#1a94bc', // blue
-  '#40a070', // green
-  '#fc6315', // orange
-  '#f9a633', // mustard
-  '#8b2671', // purple
-  '#2f2f35', // near-black
+  '#ff5a36', // red
+  '#2f5bff', // blue
+  '#12a67a', // green
+  '#9b4dca', // purple
+  '#e89a10', // amber
+  '#d63384', // pink
+  '#4b5563', // grey
 ];
 
 interface ClusterInfo {

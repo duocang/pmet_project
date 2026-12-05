@@ -7,7 +7,10 @@ from itertools import islice
 from typing import Optional
 
 from ...config import config
-from ..models.results import GenesUsedResponse, ResultRowsResponse, ResultSummaryResponse
+import json
+
+from ...services import sites as site_service
+from ..models.results import GenesUsedResponse, ResultRowsResponse, ResultSummaryResponse, SitesResponse
 
 router = APIRouter(prefix="/results", tags=["results"])
 
@@ -213,3 +216,38 @@ async def get_genes_used(task_id: str):
         result["genes_not_found"] = [g for g in genes_not_found_file.read_text().strip().split("\n") if g]
 
     return result
+
+
+def pair_genes(path: Path, cluster: str, a: str, b: str) -> list[str]:
+    """The genes of one cluster that have both motifs, as the result file lists them."""
+    for _, row in _read_rows(path):
+        if len(row) > 10 and row[0] == cluster and {row[1], row[2]} == {a, b}:
+            return [g for g in row[10].split(";") if g]
+    raise HTTPException(status_code=404, detail="This motif pair is not in the result")
+
+
+def sites_response(index_dir: Path, path: Path, cluster: str, a: str, b: str) -> dict:
+    if not (index_dir / "fimohits").is_dir():
+        raise HTTPException(status_code=404, detail="The index of this result is not on the server")
+    genes = pair_genes(path, cluster, a, b)
+    try:
+        return site_service.sites(index_dir, a, b, genes)
+    except FileNotFoundError as error:
+        raise HTTPException(status_code=404, detail=str(error)) from error
+
+
+def _task_index_dir(task_id: str) -> Path:
+    """A built-in index for a task that used one, otherwise the index the task built."""
+    task_file = config.TASKS_DIR / f"{task_id}.json"
+    meta = json.loads(task_file.read_text()) if task_file.is_file() else {}
+    premade = meta.get("premade_index")
+    if premade:
+        return (config.PROJECT_ROOT / premade).resolve()
+    return config.RESULT_DIR / task_id / "indexing"
+
+
+@router.get("/{task_id}/sites", response_model=SitesResponse)
+def get_task_sites(task_id: str, cluster: str, a: str, b: str):
+    """Where motifs a and b sit in the promoters of the cluster's genes that have both,
+    and how far apart, against the genome."""
+    return sites_response(_task_index_dir(task_id), _find_output_file(task_id), cluster, a, b)

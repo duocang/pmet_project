@@ -30,32 +30,35 @@ export interface Heatmap {
 const THEMES = {
   light: {
     clusters: [
-      ['#fac3c3', '#ed3333'],
-      ['#a2d5f5', '#1a94bc'],
-      ['#baeed3', '#40a070'],
-      ['#fda67a', '#fc6315'],
-      ['#f9cb8b', '#f9a633'],
-      ['#bb7fa9', '#8b2671'],
-      ['#47484c', '#2f2f35'],
+      ['#ffc2b3', '#ff5a36'],
+      ['#b9c8ff', '#2f5bff'],
+      ['#a6e3cf', '#12a67a'],
+      ['#dcc0ee', '#9b4dca'],
+      ['#ffd99a', '#e89a10'],
+      ['#f5b3d4', '#d63384'],
+      ['#c3c8d2', '#4b5563'],
     ],
-    overlap: '#000000',
-    empty: '#edf1f6',
+    overlap: '#0b1220',
+    empty: '#f3f6fa',
   },
   dark: {
     clusters: [
-      ['#6b353a', '#ff6b6b'],
-      ['#24546a', '#4db8dc'],
-      ['#285f48', '#5fc793'],
-      ['#6b4228', '#ff8f57'],
-      ['#665029', '#f9b95a'],
-      ['#5f3653', '#d978c0'],
-      ['#4a5d59', '#cfdcd8'],
+      ['#5a2b2a', '#ff7b72'],
+      ['#1f3a55', '#79c0ff'],
+      ['#1f4a2c', '#7ee787'],
+      ['#5a3a1f', '#ffa657'],
+      ['#3d2d5c', '#d2a8ff'],
+      ['#5a2a45', '#ff9bce'],
+      ['#3a414b', '#c9d1d9'],
     ],
     overlap: '#ffffff',
-    empty: '#172e2c',
+    empty: '#161d26',
   },
 };
 export type Theme = keyof typeof THEMES;
+
+/** Cells without a significant pair: drawn faintly, with a thin outline. */
+export const EMPTY = new Set([THEMES.light.empty, THEMES.dark.empty]);
 
 export const overlapColour = (theme: Theme) => THEMES[theme].overlap;
 export const clusterColours = (clusters: string[], cluster: string, theme: Theme) =>
@@ -63,10 +66,14 @@ export const clusterColours = (clusters: string[], cluster: string, theme: Theme
 
 export const logP = (p: number) => -Math.log10(Math.max(p, 1e-300));
 
-export function buildHeatmap(filtered: Record<string, Row[]>, motifsOf: Record<string, string[]>, selected: string): Heatmap | null {
+/** `shown` limits it to some clusters (all when left out); `together` draws them in one panel. */
+export function buildHeatmap(
+  filtered: Record<string, Row[]>,
+  motifsOf: Record<string, string[]>,
+  { shown: only, together = false }: { shown?: string[]; together?: boolean } = {},
+): Heatmap | null {
   const clusters = Object.keys(filtered).sort();
-  const together = selected === 'Overlap';
-  const shown = together || selected === 'All' ? clusters : clusters.filter((c) => c === selected);
+  const shown = only?.length ? clusters.filter((c) => only.includes(c)) : clusters;
   const wanted = new Set(shown.flatMap((c) => motifsOf[c] ?? []));
   const rows = shown.flatMap((c) => filtered[c]).filter((r) => wanted.has(r.motif1) && wanted.has(r.motif2) && r.motif1 !== r.motif2);
   if (rows.length === 0) return null;
@@ -163,7 +170,8 @@ export function savePng(heatmap: Heatmap, heading: string, filename: string) {
     const colours = fills(heatmap, p, 'light');
     for (let row = 1; row < motifs.length; row++) {
       for (let col = 0; col < row; col++) {
-        ctx.fillStyle = colours[cellIndex(row, col)];
+        // On paper, a faint cell needs a little more grey to be seen.
+        ctx.fillStyle = EMPTY.has(colours[cellIndex(row, col)]) ? '#eaeef3' : colours[cellIndex(row, col)];
         ctx.fillRect(col * CELL + 1, (row - 1) * CELL + 1, CELL - 2, CELL - 2);
       }
       text(motifs[row], -8, (row - 0.5) * CELL + 4, '#334155', font(13), 'right');

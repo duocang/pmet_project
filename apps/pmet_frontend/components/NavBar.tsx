@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 import { useAdminStore } from '@/lib/adminStore';
+import { lastResult } from '@/lib/lastResult';
 import { LangToggle } from './LangToggle';
 import { ThemeToggle } from './ThemeToggle';
 import type { TranslationKey } from '@/lib/translations';
@@ -14,8 +15,7 @@ type NavItem = { href: string; key: TranslationKey };
 const NAV_ITEMS: NavItem[] = [
   { href: '/', key: 'nav.home' },
   { href: '/submit', key: 'nav.analysis' },
-  { href: '/tasks', key: 'nav.tasks' },
-  { href: '/visualize', key: 'nav.visualize' },
+  { href: '/tasks', key: 'nav.results' },
   { href: '/data', key: 'nav.data' },
   { href: '/about', key: 'nav.about' },
 ];
@@ -85,13 +85,18 @@ export function NavBar() {
     };
   }, [open]);
 
+  // From another page, "Results" goes back to the result last looked at, in its view.
+  const [resultsHref, setResultsHref] = useState('/tasks');
+  useEffect(() => setResultsHref(lastResult() ?? '/tasks'), [pathname]);
+
   const links = (className: string) =>
     navItems.map((item) => {
       const active = isActive(pathname, item.href);
+      const href = item.href === '/tasks' && !active ? resultsHref : item.href;
       return (
         <Link
           key={item.href}
-          href={item.href}
+          href={href}
           className={`${className} ${linkClass(active)}`}
           aria-current={active ? 'page' : undefined}
         >

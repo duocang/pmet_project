@@ -48,3 +48,35 @@ class GenesUsedResponse(ResponseModel):
     task_id: str
     genes_used: list[str]
     genes_not_found: list[str]
+
+
+class Site(ResponseModel):
+    start: int
+    stop: int
+    strand: str
+    p: float
+
+
+class GeneSites(ResponseModel):
+    gene: str
+    length: int
+    a: list[Site]
+    b: list[Site]
+
+
+class Spacing(ResponseModel):
+    """Shares of hit pairs by how far b sits from a, in bins of `bin` bp from -span to +span."""
+    bin: int
+    span: int
+    genes: list[float]
+    pairs: int
+    background: list[float]
+    background_pairs: int
+    background_genes: int
+
+
+class SitesResponse(ResponseModel):
+    a: str
+    b: str
+    genes: list[GeneSites]
+    spacing: Spacing

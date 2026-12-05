@@ -146,7 +146,7 @@ export function AdminTaskPanel({ taskId, initialNote }: Props) {
             <div>
               <div className="text-xs font-medium text-slate-600">{t('admin.task.debug.stderr')}</div>
               {debug.stderr_tail && debug.stderr_tail.length > 0 ? (
-                <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-[#0c1a1a] px-3 py-2 font-mono text-xs text-[#7fb069]">
+                <pre className="mt-1 max-h-64 overflow-auto rounded-md bg-[#0d1117] px-3 py-2 font-mono text-xs text-[#7ee0c3]">
                   {debug.stderr_tail.join('\n')}
                 </pre>
               ) : (

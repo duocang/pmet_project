@@ -1,7 +1,7 @@
 'use client';
 
-import { useState, useEffect, Fragment } from 'react';
-import { taskApi } from '@/lib/api';
+import { useState, useEffect, Fragment, Suspense } from 'react';
+import { resultsApi, taskApi } from '@/lib/api';
 import { TaskResponse, TaskProgress } from '@/lib/types';
 import TaskStatusBadge from '@/components/TaskStatusBadge';
 import Link from 'next/link';
@@ -9,9 +9,12 @@ import { useTranslation } from '@/lib/i18n';
 import { TranslationKey } from '@/lib/translations';
 import { formatBytes, formatRuntimeRange, humanizeIdentifier, parseTime, summarizeError } from '@/lib/runtime';
 import StageBadge from '@/components/StageBadge';
-import TaskResult from '@/components/TaskResult';
+import ResultWorkspace from '@/components/ResultWorkspace';
+import { MotifResult, parsePmetFile } from '@/lib/pmetFile';
 import FileDrawer from '@/components/FileDrawer';
 import { AdminTaskPanel } from '@/components/admin/AdminTaskPanel';
+import { EXAMPLE_RESULT_URL, EXAMPLE_TASK, EXAMPLE_TASK_ID } from '@/lib/exampleTask';
+import LocalResultPage from '@/components/LocalResultPage';
 
 type PreviewSlot = 'genes' | 'fasta' | 'gff3' | 'meme';
 
@@ -39,13 +42,42 @@ const MODE_KEYS: Record<string, TranslationKey> = {
 };
 
 export default function TaskDetailPage({ params }: PageProps) {
-  const { id } = params;
+  return params.id === 'local' ? (
+    <Suspense>
+      <LocalResultPage />
+    </Suspense>
+  ) : (
+    <TaskDetail id={params.id} />
+  );
+}
+
+function TaskDetail({ id }: { id: string }) {
+  const isExample = id === EXAMPLE_TASK_ID;
   const { t } = useTranslation();
   const [task, setTask] = useState<TaskResponse | null>(null);
   const [progress, setProgress] = useState<TaskProgress | null>(null);
   const [loading, setLoading] = useState(true);
   const [polling, setPolling] = useState(false);
   const [previewSlot, setPreviewSlot] = useState<PreviewSlot | null>(null);
+  const [rows, setRows] = useState<MotifResult[] | null>(null);
+  const [rowsFailed, setRowsFailed] = useState(false);
+  const ready = !!task && (task.status === 'completed' || !!task.partial_result_link);
+
+  // The result is read once and shared by the overview and the other views.
+  useEffect(() => {
+    if (!ready) return;
+    let cancelled = false;
+    const text = isExample
+      ? fetch(EXAMPLE_RESULT_URL).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
+      : resultsApi.raw(id);
+    text.then(
+      (body) => !cancelled && setRows(parsePmetFile(body)),
+      () => !cancelled && setRowsFailed(true),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [ready, id, isExample]);
 
   useEffect(() => {
     fetchTask();
@@ -73,6 +105,11 @@ export default function TaskDetailPage({ params }: PageProps) {
   }, [task?.status, id]);
 
   const fetchTask = async () => {
+    if (isExample) {
+      setTask(EXAMPLE_TASK);
+      setLoading(false);
+      return;
+    }
     try {
       const response = await taskApi.get(id);
       setTask(response);
@@ -115,6 +152,62 @@ export default function TaskDetailPage({ params }: PageProps) {
   // Only worth a look when something is not simply done.
   const showStages = task.stages?.some((stage) => !['completed', 'precomputed'].includes(stage.state));
 
+  const details = (
+        <div className="grid gap-x-12 gap-y-8 border-t border-hairline pt-8 md:grid-cols-2 lg:grid-cols-3">
+          <Section title={t('task.section.analysis')}>
+            <DataRow label={t('task.analysis.mode')} value={t(MODE_KEYS[task.mode])} />
+            <DataRow label={t('task.email')} value={task.email} />
+            {task.started_at && task.completed_at ? (
+              <DataRow label={t('task.duration')} value={formatDuration(task.started_at, task.completed_at)} />
+            ) : (
+              task.runtime_estimate && (
+                <DataRow
+                  label={t('task.analysis.estimated_runtime')}
+                  value={formatRuntimeRange(task.runtime_estimate.lower_seconds, task.runtime_estimate.upper_seconds, t)}
+                />
+              )
+            )}
+            {task.completed_at && <DataRow label={t('task.completed')} value={formatDate(task.completed_at)} />}
+          </Section>
+
+          <Section title={t('task.section.params')}>
+            {(
+              [
+                ['promoter_length', task.mode !== 'intervals' && task.promoter_length != null && `${task.promoter_length} bp`],
+                ['max_match', task.max_match],
+                ['promoter_num', task.promoter_num],
+                ['fimo_threshold', task.fimo_threshold],
+                ['ic_threshold', task.ic_threshold],
+                ['utr5', task.mode !== 'intervals' && task.utr5],
+                ['overlap', task.mode !== 'intervals' && task.promoters_overlap],
+              ] as const
+            ).map(
+              ([key, value]) =>
+                value != null && value !== false && value !== '' && <DataRow key={key} label={t(task.mode === 'intervals' && (key === 'max_match' || key === 'promoter_num') ? `task.param.${key}.intervals` : `task.param.${key}`)} value={String(value)} />,
+            )}
+          </Section>
+
+          {hasInputFiles(task) && (
+            <Section title={t('task.section.inputs')}>
+              {(
+                [
+                  ['genes', task.genes_file],
+                  ['fasta', task.fasta_file],
+                  ['gff3', task.gff3_file],
+                  ['meme', task.meme_file],
+                ] as const
+              ).map(
+                ([slot, path]) =>
+                  path && (
+                    <FileRow key={slot} label={t(task.mode === 'intervals' && (slot === 'genes' || slot === 'fasta') ? `task.file.${slot}.intervals` : `task.file.${slot}`)} path={path} onPreview={() => setPreviewSlot(slot)} previewLabel={t('task.file.preview')} />
+                  ),
+              )}
+              {task.premade_index && <DataRow label={t('task.file.premade')} value={`${species} / ${motifs}`} />}
+            </Section>
+          )}
+        </div>
+  );
+
   return (
     <div className="space-y-10">
       <header>
@@ -134,7 +227,7 @@ export default function TaskDetailPage({ params }: PageProps) {
               <span className="mono">{task.task_id}</span>
             </p>
           </div>
-          {hasMotifOutput && (
+          {hasMotifOutput && !isExample && (
             <div className="flex flex-wrap gap-3">
               {task.status === 'completed' && (
                 <a href={taskApi.downloadResult(task.task_id)} className="btn-secondary">
@@ -144,12 +237,19 @@ export default function TaskDetailPage({ params }: PageProps) {
                   )}
                 </a>
               )}
-              <Link href={`/visualize?task=${task.task_id}`} className="btn-primary">
-                {t('task.open_in_viewer')}
-              </Link>
             </div>
           )}
         </div>
+
+        {isExample && (
+          <div className="mt-6 rounded-lg border border-hairline bg-surface px-4 py-3 text-sm text-slate-600">
+            <p className="font-medium text-slate-900">{t('task.example.title')}</p>
+            <p className="mt-1">
+              {t('task.example.body')}{' '}
+              <Link href="/submit?mode=promoters_pre" className="font-medium text-primary-700 hover:underline">{t('task.example.submit')} →</Link>
+            </p>
+          </div>
+        )}
 
         {task.admin_note && (
           <div className="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
@@ -211,64 +311,18 @@ export default function TaskDetailPage({ params }: PageProps) {
         )}
       </header>
 
-      <AdminTaskPanel taskId={task.task_id} initialNote={task.admin_note ?? null} />
+      {!isExample && <AdminTaskPanel taskId={task.task_id} initialNote={task.admin_note ?? null} />}
 
       {/* Also shown when only a later stage failed: the result table exists then. */}
-      {hasMotifOutput && <TaskResult taskId={task.task_id} />}
-
-      <div className="grid gap-x-12 gap-y-8 border-t border-hairline pt-8 md:grid-cols-2 lg:grid-cols-3">
-        <Section title={t('task.section.analysis')}>
-          <DataRow label={t('task.analysis.mode')} value={t(MODE_KEYS[task.mode])} />
-          <DataRow label={t('task.email')} value={task.email} />
-          {task.started_at && task.completed_at ? (
-            <DataRow label={t('task.duration')} value={formatDuration(task.started_at, task.completed_at)} />
-          ) : (
-            task.runtime_estimate && (
-              <DataRow
-                label={t('task.analysis.estimated_runtime')}
-                value={formatRuntimeRange(task.runtime_estimate.lower_seconds, task.runtime_estimate.upper_seconds, t)}
-              />
-            )
-          )}
-          {task.completed_at && <DataRow label={t('task.completed')} value={formatDate(task.completed_at)} />}
-        </Section>
-
-        <Section title={t('task.section.params')}>
-          {(
-            [
-              ['promoter_length', task.mode !== 'intervals' && task.promoter_length != null && `${task.promoter_length} bp`],
-              ['max_match', task.max_match],
-              ['promoter_num', task.promoter_num],
-              ['fimo_threshold', task.fimo_threshold],
-              ['ic_threshold', task.ic_threshold],
-              ['utr5', task.mode !== 'intervals' && task.utr5],
-              ['overlap', task.mode !== 'intervals' && task.promoters_overlap],
-            ] as const
-          ).map(
-            ([key, value]) =>
-              value != null && value !== false && value !== '' && <DataRow key={key} label={t(`task.param.${key}`)} value={String(value)} />,
-          )}
-        </Section>
-
-        {hasInputFiles(task) && (
-          <Section title={t('task.section.inputs')}>
-            {(
-              [
-                ['genes', task.genes_file],
-                ['fasta', task.fasta_file],
-                ['gff3', task.gff3_file],
-                ['meme', task.meme_file],
-              ] as const
-            ).map(
-              ([slot, path]) =>
-                path && (
-                  <FileRow key={slot} label={t(`task.file.${slot}`)} path={path} onPreview={() => setPreviewSlot(slot)} previewLabel={t('task.file.preview')} />
-                ),
-            )}
-            {task.premade_index && <DataRow label={t('task.file.premade')} value={`${species} / ${motifs}`} />}
-          </Section>
-        )}
-      </div>
+      {hasMotifOutput ? (
+        <Suspense>
+          <ResultWorkspace rows={rows} failed={rowsFailed} name={name(task.genes_file) || task.task_id} taskId={task.task_id}>
+            {details}
+          </ResultWorkspace>
+        </Suspense>
+      ) : (
+        details
+      )}
 
       {previewSlot && (
         <FileDrawer

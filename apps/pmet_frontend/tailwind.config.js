@@ -7,11 +7,14 @@ const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]
 // themes: `text-slate-700` is dark on light, and light on dark.
 const LIGHT = {
   slate: SHADES.map((s) => colors.slate[s]),
-  primary: ['#eef8f6', '#bdded8', '#99f6e4', '#5eead4', '#2dd4bf', '#14b8a6', '#0d9488', '#0f766e', '#115e59', '#134e4a', '#042f2e'],
+  // Cobalt.
+  primary: ['#eef2ff', '#dbe3ff', '#bccbff', '#8fa8ff', '#5f80ff', '#4169ff', '#2f5bff', '#2448e0', '#1d3ab3', '#1a318c', '#111d52'],
 }
 const DARK = {
-  slate: ['#142927', '#193230', '#1f3d3a', '#2c524d', '#7d9790', '#9db3ad', '#b1c4be', '#c8d6d2', '#dbe6e2', '#eef4f1', '#ffffff'],
-  primary: ['#2a2717', '#4a3d1d', '#6b5523', '#8f7029', '#c08f36', '#d9a441', '#f2b84b', '#f2b84b', '#f6c871', '#f9d998', '#fdf0d5'],
+  // Ink greys, from the darkest surface to white.
+  slate: ['#151b23', '#1b232d', '#262f3a', '#30363d', '#6e7681', '#8b949e', '#a3acb6', '#c9d1d9', '#dde3ea', '#e6edf3', '#ffffff'],
+  // Mint.
+  primary: ['#0f2a24', '#133b32', '#1a5446', '#237060', '#3fa58b', '#5cc7a9', '#6fd6b8', '#7ee0c3', '#a3ebd6', '#c8f4e7', '#ecfcf7'],
 }
 // Status colours: the dark theme reads the same scale from the other end.
 for (const name of ['red', 'rose', 'amber', 'emerald', 'sky', 'blue']) {

@@ -6,7 +6,7 @@ Covers A1 (brute-force throttle) and A3 (token rotation).
 Login throttle contract:
   1. /admin/login accepts the configured token → 200 + cookie
   2. Wrong token → 401 (and counter increments)
-  3. 5 failures from the same IP within 5 min → 6th attempt is 429
+  3. 5 failures from the same IP within 15 min → 6th attempt is 429
      regardless of the supplied token (lockout takes priority)
   4. 429 carries a ``Retry-After`` header
   5. A successful login clears the counter for that IP

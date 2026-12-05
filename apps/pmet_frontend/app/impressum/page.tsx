@@ -11,7 +11,7 @@ export default function ImpressumPage() {
   const { locale } = useTranslation();
 
   return (
-    <article className="prose prose-slate mx-auto max-w-3xl py-8">
+    <article className="prose prose-slate max-w-3xl py-8">
       {/* German — always shown, legally binding */}
       <section>
         <h1>Impressum</h1>

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
 import PairPanel from '@/components/PairPanel';
 import PromoterMap, { PairGene } from '@/components/PromoterMap';
@@ -34,20 +34,29 @@ export default function HomePage() {
   const [hovered, setHovered] = useState<Pair | null>(null);
   const [touring, setTouring] = useState(true);
   const [panelOpen, setPanelOpen] = useState(false);
+  const [inView, setInView] = useState(true);
+  const heat = useRef<HTMLDivElement>(null);
   const closePanel = useCallback(() => setPanelOpen(false), []);
   const shown = hovered ?? selected;
   const a = example.motifs[shown.col];
   const b = example.motifs[shown.row];
 
+  // The tour stops while the heatmap is scrolled out of view.
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) => setInView(entry.isIntersecting));
+    if (heat.current) observer.observe(heat.current);
+    return () => observer.disconnect();
+  }, []);
+
   // Walk through the strongest pairs until the visitor picks one.
   useEffect(() => {
-    if (!touring || hovered || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!touring || hovered || !inView || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const timer = setInterval(
       () => setSelected((now) => TOUR[(TOUR.indexOf(now) + 1) % TOUR.length]),
       3000,
     );
     return () => clearInterval(timer);
-  }, [touring, hovered]);
+  }, [touring, hovered, inView]);
 
   // On a computer all of this fits in the window: the heatmap takes the height that is left.
   return (
@@ -67,7 +76,7 @@ export default function HomePage() {
         <PromoterMap a={a} b={b} p={shown.p} genes={shown.genes} />
       </section>
 
-      <section className="grid min-h-[calc(100svh-7rem)] grid-rows-[auto_minmax(15rem,1fr)] gap-6 flat:grid-cols-2 flat:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-10">
+      <section className="grid gap-6 flat:grid-cols-2 flat:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-10">
         <div className="self-center lg:col-span-5">
           <h1 className="whitespace-pre-line text-[clamp(1.75rem,min(7svh,8.2vw),3.375rem)] font-bold flat:text-[1.75rem] leading-[1.15] tracking-tight">
             {t('home.title')}
@@ -75,13 +84,13 @@ export default function HomePage() {
           <p className="mt-4 max-w-md text-lg leading-relaxed flat:mt-2 flat:text-sm text-slate-600">{t('home.subtitle')}</p>
           <div className="mt-6 flex flex-wrap items-center gap-6 flat:mt-4 flat:gap-4">
             <Link href="/submit?mode=promoters_pre" className="btn-primary px-6 py-3 text-base flat:py-2 flat:text-sm">{t('home.start')}</Link>
-            <Link href="/visualize" className="text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900">
+            <Link href="/tasks" className="text-sm font-medium text-slate-600 underline underline-offset-4 hover:text-slate-900">
               {t('home.open')}
             </Link>
           </div>
         </div>
 
-        <div className="relative lg:col-span-7">
+        <div ref={heat} className="relative aspect-square lg:col-span-7 lg:aspect-auto flat:aspect-auto">
           <PairHeatmap
             motifs={example.motifs}
             fills={FILLS}
@@ -108,7 +117,7 @@ export default function HomePage() {
             onClose={closePanel}
           />
           {/* In the empty half of the triangle. */}
-          <div className="mono pointer-events-none absolute right-0 top-0 w-36 text-[11px] leading-snug text-slate-600 sm:w-52 flat:!w-28">
+          <div className="mono pointer-events-none absolute right-0 top-0 w-32 text-[11px] leading-snug text-slate-600 sm:w-52 flat:!w-28">
             <p className="mb-1.5">-log10(p)</p>
             <div className="grid grid-cols-4 gap-px">
               {['0', ...LEVELS.map(String)].map((from, i) => (

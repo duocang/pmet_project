@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 770" role="img" aria-labelledby="wfcn-title wfcn-desc" lang="zh-CN" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', 'PingFang SC', Arial, sans-serif">
   <title id="wfcn-title">PMET — 四种工作流，共用同一索引格式</title>
-  <desc id="wfcn-desc">顶行四个入口：promoter.sh（启动子模式，web /promoters）、intervals.sh（区段/peaks，web /intervals）、elements.sh（GFF3 元件，仅 CLI）、pair.sh（虚线，跳过索引，web /promoters_pre）。前三者各自完成 indexing 后汇入中央的 homotypic index（fimohits/*.bin、binomial_thresholds.txt、IC.txt、universe.txt、promoter_lengths.txt — 由 check_homotypic_contract.py 校验）；pair_only 直接从磁盘读取已有索引。索引 + 用户基因列表共同进入异型 pair test（build/pair_parallel，超几何检验 + BH/Bonferroni），输出 motif_output.txt（11 列，按 adj_p_BH 排序，可选 3 张 R heatmap）。底部注：web 后端 SCRIPT_MAP 把任务派发到对应 .sh。</desc>
+  <desc id="wfcn-desc">顶行四个入口：pmet promoter（启动子模式，web /promoters）、pmet intervals（区段/peaks，web /intervals）、pmet elements（GFF3 元件，仅 CLI）、pmet pair（虚线，跳过索引，web /promoters_pre）。前三者各自完成 indexing 后汇入中央的 homotypic index（fimohits/*.bin、binomial_thresholds.txt、IC.txt、universe.txt、promoter_lengths.txt）；pair_only 直接从磁盘读取已有索引。索引 + 用户基因列表共同进入异型 pair test（pmet_pair，超几何检验 + BH/Bonferroni），输出 motif_output.txt（11 列，按 adj_p_BH 排序，可选 heatmap）。底部注：web 后端 SCRIPT_MAP 把任务派发到对应的流程。</desc>
   <defs>
     <marker id="arrSlate" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
       <polygon points="0 0, 8 3, 0 6" fill="#475569"/>
@@ -21,11 +21,11 @@
   <text x="550" y="34" text-anchor="middle" font-size="22" font-weight="700" fill="#0f172a">PMET — 四种工作流，共用同一索引格式</text>
   <text x="550" y="56" text-anchor="middle" font-size="12" fill="#64748b">每个入口如何汇入同一下游引擎</text>
 
-  <g aria-label="入口 1：promoter.sh — 启动子模式（web /promoters）">
+  <g aria-label="入口 1：pmet promoter — 启动子模式（web /promoters）">
     <rect x="30" y="70" width="248" height="190" rx="8" fill="#ffffff" stroke="#dbe5e8" stroke-width="1"/>
     <rect x="30" y="70" width="248" height="32" rx="8" fill="#bdded8"/>
     <rect x="30" y="98" width="248" height="2" fill="#0f766e"/>
-    <text x="154" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a" font-family="ui-monospace, SF Mono, Menlo, monospace">promoter.sh</text>
+    <text x="154" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a" font-family="ui-monospace, SF Mono, Menlo, monospace">pmet promoter</text>
     <text x="50" y="120" font-size="10" font-weight="700" fill="#0f766e">输入</text>
     <g font-size="9" fill="#334155">
       <text x="50" y="135">· 基因组 FASTA</text>
@@ -35,18 +35,18 @@
     <text x="50" y="180" font-size="10" font-weight="700" fill="#0f766e">索引阶段</text>
     <g font-size="9" fill="#334155">
       <text x="50" y="195">· 提取启动子（~1 kb）</text>
-      <text x="50" y="208">· FIMO + binomial 阈值</text>
+      <text x="50" y="208">· motif 扫描 + binomial 阈值</text>
       <text x="50" y="221">· 每基因 top-k</text>
     </g>
     <rect x="50" y="232" width="120" height="18" rx="3" fill="#eef8f6" stroke="#dbe5e8"/>
     <text x="110" y="245" text-anchor="middle" font-size="9" fill="#0f766e">web: <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">/promoters</tspan></text>
   </g>
 
-  <g aria-label="入口 2：intervals.sh — peak/区段模式（web /intervals）">
+  <g aria-label="入口 2：pmet intervals — peak/区段模式（web /intervals）">
     <rect x="293" y="70" width="248" height="190" rx="8" fill="#ffffff" stroke="#dbe5e8" stroke-width="1"/>
     <rect x="293" y="70" width="248" height="32" rx="8" fill="#d4e3fc"/>
     <rect x="293" y="98" width="248" height="2" fill="#1f6feb"/>
-    <text x="417" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#0d3a8c" font-family="ui-monospace, SF Mono, Menlo, monospace">intervals.sh</text>
+    <text x="417" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#0d3a8c" font-family="ui-monospace, SF Mono, Menlo, monospace">pmet intervals</text>
     <text x="313" y="120" font-size="10" font-weight="700" fill="#1f6feb">输入</text>
     <g font-size="9" fill="#334155">
       <text x="313" y="135">· 区段 FASTA（peaks 等）</text>
@@ -56,18 +56,18 @@
     <text x="313" y="180" font-size="10" font-weight="700" fill="#1f6feb">索引阶段</text>
     <g font-size="9" fill="#334155">
       <text x="313" y="195">· 冒号 sanitize header</text>
-      <text x="313" y="208">· FIMO + binomial 阈值</text>
+      <text x="313" y="208">· motif 扫描 + binomial 阈值</text>
       <text x="313" y="221">· 每区段 top-k</text>
     </g>
     <rect x="313" y="232" width="120" height="18" rx="3" fill="#eef3fd" stroke="#dbe5e8"/>
     <text x="373" y="245" text-anchor="middle" font-size="9" fill="#1f6feb">web: <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">/intervals</tspan></text>
   </g>
 
-  <g aria-label="入口 3：elements.sh — GFF3 元件模式（仅 CLI）">
+  <g aria-label="入口 3：pmet elements — GFF3 元件模式（仅 CLI）">
     <rect x="556" y="70" width="248" height="190" rx="8" fill="#ffffff" stroke="#dbe5e8" stroke-width="1"/>
     <rect x="556" y="70" width="248" height="32" rx="8" fill="#e0d4f0"/>
     <rect x="556" y="98" width="248" height="2" fill="#8a4cbe"/>
-    <text x="680" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#5e2d8c" font-family="ui-monospace, SF Mono, Menlo, monospace">elements.sh</text>
+    <text x="680" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#5e2d8c" font-family="ui-monospace, SF Mono, Menlo, monospace">pmet elements</text>
     <text x="576" y="120" font-size="10" font-weight="700" fill="#8a4cbe">输入</text>
     <g font-size="9" fill="#334155">
       <text x="576" y="135">· 基因组 FASTA + GFF3</text>
@@ -77,18 +77,18 @@
     <text x="576" y="180" font-size="10" font-weight="700" fill="#8a4cbe">索引阶段</text>
     <g font-size="9" fill="#334155">
       <text x="576" y="195">· 按元件 fragment 标记</text>
-      <text x="576" y="208">· FIMO 扫描各 fragment</text>
+      <text x="576" y="208">· motif 扫描各 fragment</text>
       <text x="576" y="221">· collapse 回基因层级</text>
     </g>
     <rect x="576" y="232" width="100" height="18" rx="3" fill="#f6f1fb" stroke="#dbe5e8"/>
     <text x="626" y="245" text-anchor="middle" font-size="9" fill="#8a4cbe">仅 CLI</text>
   </g>
 
-  <g aria-label="入口 4：pair.sh — 跳过索引，复用磁盘已有 index（web /promoters_pre）">
+  <g aria-label="入口 4：pmet pair — 跳过索引，复用磁盘已有 index（web /promoters_pre）">
     <rect x="819" y="70" width="248" height="190" rx="8" fill="#ffffff" stroke="#94a3b8" stroke-width="1" stroke-dasharray="6,3"/>
     <rect x="819" y="70" width="248" height="32" rx="8" fill="#e2e8f0"/>
     <rect x="819" y="98" width="248" height="2" fill="#64748b"/>
-    <text x="943" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#334155" font-family="ui-monospace, SF Mono, Menlo, monospace">pair.sh</text>
+    <text x="943" y="91" text-anchor="middle" font-size="13" font-weight="700" fill="#334155" font-family="ui-monospace, SF Mono, Menlo, monospace">pmet pair</text>
     <text x="839" y="120" font-size="10" font-weight="700" fill="#64748b">输入</text>
     <g font-size="9" fill="#334155">
       <text x="839" y="135">· 已存在的 homotypic 索引</text>
@@ -134,7 +134,7 @@
     <text x="270" y="440">├─ universe.txt              <tspan fill="#94a3b8" font-style="italic" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif">— 基因 / 区段名</tspan></text>
     <text x="270" y="456">└─ promoter_lengths.txt      <tspan fill="#94a3b8" font-style="italic" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', 'Microsoft YaHei', sans-serif">— 每基因 / 区段长度</tspan></text>
   </g>
-  <text x="550" y="476" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">四种工作流共用此格式 — 由 check_homotypic_contract.py 校验</text>
+  <text x="550" y="476" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">四种工作流共用此格式</text>
 
   <line x1="550" y1="490" x2="550" y2="525" stroke="#b7791f" stroke-width="2" marker-end="url(#arrAccent)"/>
   <rect x="585" y="497" width="170" height="20" rx="4" fill="#ffffff" stroke="#dbe5e8"/>
@@ -144,7 +144,7 @@
   <rect x="230" y="530" width="640" height="32" rx="10" fill="#0f766e" opacity="0.18"/>
   <rect x="230" y="560" width="640" height="2" fill="#0f766e"/>
   <text x="550" y="551" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">异型 pair test（共用引擎）</text>
-  <text x="550" y="580" text-anchor="middle" font-size="11" fill="#134e4a">四种工作流都调用 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace" font-weight="700">build/pair_parallel</tspan></text>
+  <text x="550" y="580" text-anchor="middle" font-size="11" fill="#134e4a">四种工作流都调用 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace" font-weight="700">pmet_pair</tspan></text>
   <text x="550" y="600" text-anchor="middle" font-size="11" fill="#134e4a">每 cluster <tspan font-weight="700">超几何检验</tspan>，由 binomial 阈值预先筛选</text>
   <text x="550" y="617" text-anchor="middle" font-size="10" font-style="italic" fill="#0f766e">+ Benjamini–Hochberg / Bonferroni 多重检验校正</text>
 
@@ -154,10 +154,10 @@
   <text x="550" y="689" text-anchor="middle" font-size="13" font-weight="700" fill="#0f172a" font-family="ui-monospace, SF Mono, Menlo, monospace">motif_output.txt</text>
   <text x="550" y="705" text-anchor="middle" font-size="10" fill="#64748b">共 11 列，按 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">adj_p_BH</tspan> 排序</text>
 
-  <text x="550" y="729" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">+ 可选 3 张 heatmap PNG — 需要 Rscript 和 <tspan font-family="ui-monospace, SF Mono, Menlo, monospace">pipeline/setup/install_packages.R</tspan> 列出的 R 包</text>
+  <text x="550" y="729" text-anchor="middle" font-size="9" font-style="italic" fill="#94a3b8">+ 可选 heatmap PNG — 需要 matplotlib 和 pandas</text>
 
   <rect x="20" y="740" width="1060" height="22" rx="6" fill="#f7faf9" stroke="#dbe5e8" stroke-width="1"/>
   <text x="40" y="755" font-size="10" fill="#475569">
-    <tspan font-weight="700" fill="#0f172a">Web 后端 SCRIPT_MAP</tspan>（<tspan font-family="ui-monospace, SF Mono, Menlo, monospace">apps/pmet_backend/services/executor.py</tspan>）：根据用户选择的模式把任务派发到对应 .sh。
+    <tspan font-weight="700" fill="#0f172a">Web 后端 SCRIPT_MAP</tspan>（<tspan font-family="ui-monospace, SF Mono, Menlo, monospace">apps/pmet_backend/services/executor.py</tspan>）：根据用户选择的模式把任务派发到对应的流程。
   </text>
 </svg>
