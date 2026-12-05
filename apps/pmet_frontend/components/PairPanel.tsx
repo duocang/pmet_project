@@ -8,6 +8,8 @@ export interface PanelEntry {
   colour: string;
   p: number;
   genes: string[];
+  /** All genes of the cluster, for the share. */
+  total?: number;
 }
 
 interface Props {
@@ -26,8 +28,8 @@ function PValue({ p }: { p: number }) {
   return (
     <>
       {digits}
-      <span className="text-base font-normal text-slate-600"> × 10</span>
-      <sup className="text-sm font-semibold">{exponent.replace('-', '−')}</sup>
+      <span className="text-sm font-normal text-slate-600">×10</span>
+      <sup className="text-xs font-semibold">{exponent.replace('-', '−')}</sup>
     </>
   );
 }
@@ -96,31 +98,57 @@ export default function PairPanel({ pair, pLabel, onClose }: Props) {
             </svg>
           </button>
         </div>
-        <p className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          {pair.entries.map((entry, i) => (
-            <button
-              key={entry.label}
-              type="button"
-              disabled={pair.entries.length === 1}
-              onClick={() => setTab(i)}
-              aria-pressed={entry === open}
-              className={entry === open ? 'text-slate-700' : 'text-slate-500 hover:text-slate-900'}
-            >
-              <i className={`mr-1.5 inline-block h-2 w-2 rounded-full ${entry === open ? '' : 'opacity-40'}`} style={{ background: entry.colour }} />
-              {entry.label}
-            </button>
-          ))}
-        </p>
+        {pair.entries.length === 1 && (
+          <p className="mt-1 flex items-center gap-1.5 text-xs text-slate-600">
+            <i className="h-2 w-2 rounded-full" style={{ background: open.colour }} />
+            {open.label}
+          </p>
+        )}
+
+
       </header>
 
-      <dl className="grid grid-cols-2 bg-slate-50 px-5 py-3.5">
-        <div className="flex flex-col-reverse">
-          <dt className="text-xs text-slate-600">{t('viz.panel.genes')}</dt>
-          <dd className="mono text-2xl font-semibold leading-tight text-slate-900">{open.genes.length}</dd>
+      {pair.entries.length > 1 && (
+        // Every cluster where the pair is significant, side by side; pick one for its genes.
+        <div className="border-t border-hairline px-3 py-2">
+          <p className="px-2 pb-1 text-[11px] text-slate-500">{t('viz.panel.clusters').replace('{n}', String(pair.entries.length))}</p>
+          {pair.entries.map((entry, i) => {
+            const on = entry === open;
+            return (
+              <button
+                key={entry.label}
+                type="button"
+                onClick={() => setTab(i)}
+                aria-pressed={on}
+                className={`grid w-full grid-cols-[minmax(0,1fr)_3.5rem_3.25rem] items-center gap-2 rounded-md px-2 py-1 text-left text-xs ${on ? 'bg-slate-100 font-semibold text-slate-900' : 'text-slate-600 hover:bg-slate-50'}`}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <i className="h-2 w-2 shrink-0 rounded-full" style={{ background: entry.colour }} />
+                  <span className="truncate">{entry.label}</span>
+                </span>
+                <span className="mono text-right">{entry.total ? `${((100 * entry.genes.length) / entry.total).toFixed(1)}%` : entry.genes.length}</span>
+                <span className="mono text-right">{entry.p.toExponential(1)}</span>
+              </button>
+            );
+          })}
         </div>
-        <div className="flex flex-col-reverse">
-          <dt className="text-xs text-slate-600">{pLabel}</dt>
-          <dd className="mono text-2xl font-semibold leading-tight text-slate-900">
+      )}
+
+      <dl className="grid grid-cols-3 gap-2 bg-slate-50 px-5 py-3.5">
+        <div className="flex min-w-0 flex-col-reverse">
+          <dt className="text-[11px] text-slate-600">{t('viz.panel.genes')}</dt>
+          <dd className="mono whitespace-nowrap text-xl font-semibold leading-tight text-slate-900">
+            {open.genes.length}
+            {open.total ? <span className="text-xs font-normal text-slate-500"> / {open.total}</span> : null}
+          </dd>
+        </div>
+        <div className="flex min-w-0 flex-col-reverse">
+          <dt className="text-[11px] text-slate-600">{t('viz.side.share')}</dt>
+          <dd className="mono text-xl font-semibold leading-tight text-slate-900">{open.total ? `${((100 * open.genes.length) / open.total).toFixed(1)}%` : '–'}</dd>
+        </div>
+        <div className="flex min-w-0 flex-col-reverse">
+          <dt className="text-[11px] text-slate-600">{pLabel}</dt>
+          <dd className="mono whitespace-nowrap text-xl font-semibold leading-tight text-slate-900">
             <PValue p={open.p} />
           </dd>
         </div>
@@ -133,13 +161,29 @@ export default function PairPanel({ pair, pLabel, onClose }: Props) {
               <li key={gene} className="truncate" title={gene}>{gene}</li>
             ))}
           </ul>
-          <button
-            type="button"
-            onClick={() => navigator.clipboard?.writeText(open.genes.join('\n')).then(() => setCopied(true))}
-            className="btn-secondary mt-4 w-full py-2 text-xs"
-          >
-            {t(copied ? 'viz.panel.copied' : 'viz.panel.copy')}
-          </button>
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => navigator.clipboard?.writeText(open.genes.join('\n')).then(() => setCopied(true))}
+              className="btn-secondary py-2 text-xs"
+            >
+              {t(copied ? 'viz.panel.copied' : 'viz.panel.copy')}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const url = URL.createObjectURL(new Blob([open.genes.join('\n') + '\n'], { type: 'text/plain' }));
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${open.label}_${(title ?? '').replace(/ × /, '_')}_genes.txt`;
+                a.click();
+                URL.revokeObjectURL(url);
+              }}
+              className="btn-secondary py-2 text-xs"
+            >
+              {t('viz.side.save')}
+            </button>
+          </div>
         </div>
       )}
     </section>

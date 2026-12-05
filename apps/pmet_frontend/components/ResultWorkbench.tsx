@@ -106,6 +106,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
     return map;
   }, [clusters, theme]);
 
+  // All genes of each cluster, as the engine counted them.
+  const clusterGenes = useMemo(() => new Map(allResults.map((r) => [r.cluster, r.cluster_genes])), [allResults]);
   const visible = useMemo(() => clusters.filter((c) => !hidden.includes(c)), [clusters, hidden]);
   const allVisible = visible.length === clusters.length;
   const heatShown = useMemo(() => (heatOne && clusters.includes(heatOne) ? [heatOne] : clusters), [clusters, heatOne]);
@@ -432,7 +434,7 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
             pair={
               single ? null : clickedCell && {
                 title: `${clickedCell.motif1} × ${clickedCell.motif2}`,
-                entries: clickedCell.entries.map((e) => ({ label: e.cluster, colour: clusterColorMap[e.cluster], p: e.pAdj, genes: e.genes })),
+                entries: clickedCell.entries.map((e) => ({ label: e.cluster, colour: clusterColorMap[e.cluster], p: e.pAdj, genes: e.genes, total: clusterGenes.get(e.cluster) })),
               }
             }
             pLabel={t('viz.modal.metric.padj')}
@@ -494,8 +496,10 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
                           setSideOpen(sideRows.find((r) => pair.includes(r.motif1) && pair.includes(r.motif2)) ?? null);
                           return;
                         }
-                        const entries = cells[cellIndex(row, col)];
-                        setClickedCell(entries ? { motif1: heatmap.motifs[col], motif2: heatmap.motifs[row], entries } : null);
+                        if (!cells[cellIndex(row, col)]) return setClickedCell(null);
+                        // The pair in every panel, so its clusters can be compared.
+                        const entries = heatmap.panels.flatMap((p) => p.cells[cellIndex(row, col)] ?? []);
+                        setClickedCell({ motif1: heatmap.motifs[col], motif2: heatmap.motifs[row], entries });
                       }}
                     />
                   </div>

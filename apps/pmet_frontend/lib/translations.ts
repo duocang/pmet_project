@@ -529,6 +529,10 @@ const en = {
   'viz.help.title': 'What do these do?',
   'viz.side.title': 'Significant pairs',
   'viz.side.sorted': 'by p.adj',
+  'viz.side.stat.pairs': 'significant pairs',
+  'viz.side.stat.motifs': 'motifs in them',
+  'viz.side.stat.share': 'largest share of genes',
+  'viz.side.hint': 'Point at a row to mark its cell; click for its genes.',
   'viz.side.strength': 'Significance',
   'viz.side.back': 'All pairs',
   'viz.side.genes.short': 'shared genes',
@@ -697,6 +701,7 @@ const en = {
   'viz.panel.genes': 'shared genes',
   'viz.panel.copy': 'Copy gene list',
   'viz.panel.copied': 'Copied',
+  'viz.panel.clusters': 'Significant in {n} clusters · share of genes · p.adj',
 
   // table column labels — also reused by the embedded TaskQuickLook
 
@@ -1230,6 +1235,10 @@ const zh: Record<keyof typeof en, string> = {
   'viz.help.title': '参数说明',
   'viz.side.title': '显著的 motif 对',
   'viz.side.sorted': '按 p.adj 排序',
+  'viz.side.stat.pairs': '个显著对',
+  'viz.side.stat.motifs': '个 motif 参与',
+  'viz.side.stat.share': '最高基因占比',
+  'viz.side.hint': '鼠标移到一行上会标出热图里的格子，点一下看基因。',
   'viz.side.strength': '显著性',
   'viz.side.back': '全部 motif 对',
   'viz.side.genes.short': '共有基因',
@@ -1398,6 +1407,7 @@ const zh: Record<keyof typeof en, string> = {
   'viz.panel.genes': '共有基因',
   'viz.panel.copy': '复制基因列表',
   'viz.panel.copied': '已复制',
+  'viz.panel.clusters': '在 {n} 个 cluster 显著 · 基因占比 · p.adj',
 
   // tasks/[id]/visualize
 
