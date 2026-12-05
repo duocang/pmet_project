@@ -7,9 +7,9 @@ import TaskStatusBadge from '@/components/TaskStatusBadge';
 import Link from 'next/link';
 import { useTranslation } from '@/lib/i18n';
 import { TranslationKey } from '@/lib/translations';
-import { formatBytes, formatRuntimeRange, humanizeIdentifier, summarizeError } from '@/lib/runtime';
+import { formatBytes, formatRuntimeRange, humanizeIdentifier, parseTime, summarizeError } from '@/lib/runtime';
 import StageBadge from '@/components/StageBadge';
-import TaskQuickLook from '@/components/TaskQuickLook';
+import TaskResult from '@/components/TaskResult';
 import FileDrawer from '@/components/FileDrawer';
 import { AdminTaskPanel } from '@/components/admin/AdminTaskPanel';
 
@@ -85,7 +85,7 @@ export default function TaskDetailPage({ params }: PageProps) {
 
   if (loading) {
     return (
-      <div className="max-w-5xl text-center py-12 text-slate-500">
+      <div className="py-16 text-center text-slate-600">
         {t('task.loading')}
       </div>
     );
@@ -93,8 +93,8 @@ export default function TaskDetailPage({ params }: PageProps) {
 
   if (!task) {
     return (
-      <div className="max-w-5xl text-center py-12">
-        <p className="text-slate-500">{t('task.not_found')}</p>
+      <div className="py-16 text-center">
+        <p className="text-slate-600">{t('task.not_found')}</p>
         <Link href="/tasks" className="text-primary-700 hover:underline mt-4 inline-block">
           {t('task.back')}
         </Link>
@@ -109,277 +109,166 @@ export default function TaskDetailPage({ params }: PageProps) {
   // viewer + quick-look have something real to show.
   const hasMotifOutput = task.status === 'completed' || !!task.partial_result_link;
 
+  const name = (path: string | null | undefined) => path?.split('/').pop() ?? '';
+  const species = humanizeIdentifier(precomputedInfo.species) || name(task.fasta_file);
+  const motifs = humanizeIdentifier(precomputedInfo.motifDb) || name(task.meme_file);
+  // Only worth a look when something is not simply done.
+  const showStages = task.stages?.some((stage) => !['completed', 'precomputed'].includes(stage.state));
+
   return (
-    <div className="max-w-5xl space-y-6">
-      <Link href="/tasks" className="text-sm text-slate-500 hover:text-slate-700">
-        {t('task.back')}
-      </Link>
-
-      {task.admin_note && (
-        <div className="rounded-md border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900">
-          <div className="font-medium">{t('task.admin_note.title')}</div>
-          <div className="mt-1 whitespace-pre-wrap text-amber-800">{task.admin_note}</div>
-        </div>
-      )}
-
-      <AdminTaskPanel taskId={task.task_id} initialNote={task.admin_note ?? null} />
-
-      {/* Header card: ID + mode + status + action buttons */}
-      <div className="card">
-        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+    <div className="space-y-10">
+      <header>
+        <Link href="/tasks" className="text-sm text-slate-600 hover:text-slate-900">
+          {t('task.back')}
+        </Link>
+        <div className="mt-5 flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
           <div className="min-w-0">
-            <h1 className="break-all font-mono text-xl font-semibold text-slate-950 md:text-2xl">
-              {task.task_id}
+            <h1 className="flex flex-wrap items-center gap-x-4 gap-y-2 break-all text-2xl font-bold tracking-tight md:text-3xl">
+              {name(task.genes_file) || task.task_id}
+              <TaskStatusBadge status={task.effective_status ?? task.status} />
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              {t(MODE_KEYS[task.mode])} · {task.email}
+            <p className="mt-2.5 flex flex-wrap gap-x-5 gap-y-1 text-sm text-slate-600">
+              <span className="italic">{species}</span>
+              <span>{motifs}</span>
+              <span>{formatDate(task.created_at)}</span>
+              <span className="mono">{task.task_id}</span>
             </p>
           </div>
-          <TaskStatusBadge status={task.effective_status ?? task.status} />
+          {hasMotifOutput && (
+            <div className="flex flex-wrap gap-3">
+              {task.status === 'completed' && (
+                <a href={taskApi.downloadResult(task.task_id)} className="btn-secondary">
+                  {t('task.download')}
+                  {task.result_size_bytes != null && (
+                    <span className="ml-1.5 font-normal text-slate-600">{formatBytes(task.result_size_bytes)}</span>
+                  )}
+                </a>
+              )}
+              <Link href={`/visualize?task=${task.task_id}`} className="btn-primary">
+                {t('task.open_in_viewer')}
+              </Link>
+            </div>
+          )}
         </div>
 
-        {task.stages && task.stages.length > 0 && (
-          <div className="mt-5">
-            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">
-              {t('task.stages.heading')}
-            </h3>
-            <div className="flex flex-wrap items-center gap-2">
-              {task.stages.map((stage, idx) => (
-                <Fragment key={stage.name}>
-                  <StageBadge stage={stage} t={t} />
-                  {idx < task.stages!.length - 1 && (
-                    <span aria-hidden className="text-slate-300">→</span>
-                  )}
-                </Fragment>
-              ))}
-            </div>
-            {task.stages.some((s) => s.state === 'empty') && (
-              <p className="mt-3 text-xs text-slate-500">{t('task.stages.heatmap_empty')}</p>
-            )}
-            {task.warnings && task.warnings.length > 0 && (
-              <ul className="mt-3 space-y-1 text-xs text-amber-700">
-                {task.warnings.map((w) => (
-                  <li key={w}>• {w}</li>
-                ))}
-              </ul>
-            )}
+        {task.admin_note && (
+          <div className="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-900">
+            <p className="font-medium">{t('task.admin_note.title')}</p>
+            <p className="mt-1 whitespace-pre-wrap">{task.admin_note}</p>
           </div>
         )}
 
         {polling && (
-          <div className="mt-5 rounded-md bg-blue-50 px-4 py-3 text-sm text-blue-700">
-            <div className="flex items-center gap-2">
-              <div className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
-              <span className="font-medium">
-                {progress?.label ?? t('task.running_msg')}
-              </span>
+          <div className="mt-6 max-w-2xl">
+            <p className="text-sm text-slate-900">
+              {progress?.label ?? t('task.running_msg')}
               {progress?.stage_index && progress?.total_stages ? (
-                <span className="text-blue-500">
-                  · {progress.stage_index} / {progress.total_stages}
-                </span>
+                <span className="mono ml-2 text-slate-600">{progress.stage_index} / {progress.total_stages}</span>
               ) : null}
+            </p>
+            <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-slate-200">
+              <div
+                className="h-full rounded-full bg-primary-700 transition-all duration-500 ease-out"
+                style={{
+                  width: `${progress?.stage_index && progress?.total_stages ? activeStagePercent(progress.stage_index, progress.total_stages) : 5}%`,
+                }}
+              />
             </div>
-            {progress?.stage_index && progress?.total_stages && (
-              <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-blue-100">
-                <div
-                  className="h-full bg-blue-500 transition-all duration-500 ease-out"
-                  style={{
-                    width: `${activeStagePercent(progress.stage_index, progress.total_stages)}%`,
-                  }}
-                />
-              </div>
-            )}
           </div>
         )}
 
+        {showStages && (
+          <div className="mt-6 flex flex-wrap items-center gap-2">
+            {task.stages!.map((stage, idx) => (
+              <Fragment key={stage.name}>
+                {idx > 0 && <span aria-hidden className="text-slate-400">→</span>}
+                <StageBadge stage={stage} t={t} />
+              </Fragment>
+            ))}
+          </div>
+        )}
+        {task.warnings?.map((warning) => (
+          <p key={warning} className="mt-3 text-sm text-amber-700">{warning}</p>
+        ))}
+
         {task.partial_result_link && (
-          <div className="mt-5 rounded-md border border-amber-200 bg-amber-50 px-4 py-3">
-            <h3 className="mb-1 text-sm font-semibold text-amber-800">
-              {t('task.partial_available')}
-            </h3>
-            <p className="mb-2 text-sm text-amber-700">
-              {t('task.download_partial_help')}
-            </p>
-            <a
-              href={task.partial_result_link}
-              download={`${task.task_id}_motif_output.txt`}
-              className="text-sm font-semibold text-amber-800 underline hover:text-amber-900"
-            >
-              {t('task.download_partial')}
-              {task.partial_result_size_bytes != null && (
-                <span className="ml-1 font-mono font-normal text-amber-700">
-                  ({formatBytes(task.partial_result_size_bytes)})
-                </span>
-              )}
+          <div className="mt-6 rounded-lg bg-amber-50 px-4 py-3 text-sm text-amber-800">
+            <p className="font-medium">{t('task.partial_available')}</p>
+            <p className="mt-1">{t('task.download_partial_help')}</p>
+            <a href={task.partial_result_link} download={`${task.task_id}_motif_output.txt`} className="mt-1 inline-block font-medium underline">
+              {t('task.download_partial')} {formatBytes(task.partial_result_size_bytes)}
             </a>
           </div>
         )}
 
         {task.error_message && (
-          <details className="mt-4 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs">
-            <summary className="cursor-pointer select-none font-medium text-slate-600 hover:text-slate-800">
-              <span className="text-red-600">⚠</span>{' '}
-              <span className="text-slate-700">
-                {summarizeError(task.error_message)}
-              </span>
-              <span className="ml-2 text-slate-500">
-                · {t('task.error.show_details')}
-              </span>
+          <details className="mt-6 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-800">
+            <summary className="cursor-pointer">
+              {summarizeError(task.error_message)} <span className="underline">{t('task.error.show_details')}</span>
             </summary>
-            <pre className="mt-2 max-h-60 overflow-auto whitespace-pre-wrap break-all rounded bg-surface p-2 font-mono text-xs leading-snug text-slate-600">
-              {task.error_message}
-            </pre>
+            <pre className="mt-3 max-h-60 overflow-auto whitespace-pre-wrap break-all font-mono text-xs">{task.error_message}</pre>
           </details>
         )}
+      </header>
 
-        {/* Open in Viewer + (when fully completed) Download zip. The viewer
-            CTA is shown whenever motif_output.txt exists — that includes
-            partial_success and any failed-with-output state where the
-            backend has set partial_result_link. The full zip download is
-            only meaningful for the completed case where every artifact
-            (heatmaps, logs, etc.) is bundled. */}
-        {hasMotifOutput && (
-          <div className="mt-5 flex flex-wrap gap-3">
-            {task.status === 'completed' && (
-              <a href={taskApi.downloadResult(task.task_id)} className="btn-primary">
-                {t('task.download')}
-                {task.result_size_bytes != null && (
-                  <span className="ml-1 font-mono font-normal opacity-80">
-                    ({formatBytes(task.result_size_bytes)})
-                  </span>
-                )}
-              </a>
+      <AdminTaskPanel taskId={task.task_id} initialNote={task.admin_note ?? null} />
+
+      {/* Also shown when only a later stage failed: the result table exists then. */}
+      {hasMotifOutput && <TaskResult taskId={task.task_id} />}
+
+      <div className="grid gap-x-12 gap-y-8 border-t border-hairline pt-8 md:grid-cols-2 lg:grid-cols-3">
+        <Section title={t('task.section.analysis')}>
+          <DataRow label={t('task.analysis.mode')} value={t(MODE_KEYS[task.mode])} />
+          <DataRow label={t('task.email')} value={task.email} />
+          {task.started_at && task.completed_at ? (
+            <DataRow label={t('task.duration')} value={formatDuration(task.started_at, task.completed_at)} />
+          ) : (
+            task.runtime_estimate && (
+              <DataRow
+                label={t('task.analysis.estimated_runtime')}
+                value={formatRuntimeRange(task.runtime_estimate.lower_seconds, task.runtime_estimate.upper_seconds, t)}
+              />
+            )
+          )}
+          {task.completed_at && <DataRow label={t('task.completed')} value={formatDate(task.completed_at)} />}
+        </Section>
+
+        <Section title={t('task.section.params')}>
+          {(
+            [
+              ['promoter_length', task.mode !== 'intervals' && task.promoter_length != null && `${task.promoter_length} bp`],
+              ['max_match', task.max_match],
+              ['promoter_num', task.promoter_num],
+              ['fimo_threshold', task.fimo_threshold],
+              ['ic_threshold', task.ic_threshold],
+              ['utr5', task.mode !== 'intervals' && task.utr5],
+              ['overlap', task.mode !== 'intervals' && task.promoters_overlap],
+            ] as const
+          ).map(
+            ([key, value]) =>
+              value != null && value !== false && value !== '' && <DataRow key={key} label={t(`task.param.${key}`)} value={String(value)} />,
+          )}
+        </Section>
+
+        {hasInputFiles(task) && (
+          <Section title={t('task.section.inputs')}>
+            {(
+              [
+                ['genes', task.genes_file],
+                ['fasta', task.fasta_file],
+                ['gff3', task.gff3_file],
+                ['meme', task.meme_file],
+              ] as const
+            ).map(
+              ([slot, path]) =>
+                path && (
+                  <FileRow key={slot} label={t(`task.file.${slot}`)} path={path} onPreview={() => setPreviewSlot(slot)} previewLabel={t('task.file.preview')} />
+                ),
             )}
-            <Link href={`/visualize?task=${task.task_id}`} className="btn-secondary">
-              {t('task.open_in_viewer')}
-            </Link>
-          </div>
+            {task.premade_index && <DataRow label={t('task.file.premade')} value={`${species} / ${motifs}`} />}
+          </Section>
         )}
       </div>
-
-      {/* At-a-glance preview — gated on motif_output.txt existence, not on
-          the strict completed status, so partial_success runs (where pairing
-          finished but a later stage failed) still show their results. The
-          backend's /api/results/{id} endpoint only checks file existence. */}
-      {hasMotifOutput && <TaskQuickLook taskId={task.task_id} />}
-
-      {/* Analysis, timeline + parameters */}
-      <div className="grid gap-6 md:grid-cols-2">
-        <Card title={t('task.section.analysis')}>
-          <DataRow label={t('task.analysis.mode')} value={t(MODE_KEYS[task.mode])} />
-          {task.runtime_estimate && (
-            <DataRow
-              label={t('task.analysis.estimated_runtime')}
-              value={formatRuntimeRange(
-                task.runtime_estimate.lower_seconds,
-                task.runtime_estimate.upper_seconds,
-                t,
-              )}
-            />
-          )}
-          {task.mode === 'promoters_pre' && precomputedInfo.species && (
-            <DataRow
-              label={t('task.analysis.species')}
-              value={humanizeIdentifier(precomputedInfo.species)}
-            />
-          )}
-          {task.mode === 'promoters_pre' && precomputedInfo.motifDb && (
-            <DataRow
-              label={t('task.analysis.motif_db')}
-              value={humanizeIdentifier(precomputedInfo.motifDb)}
-            />
-          )}
-        </Card>
-
-        <Card title={t('task.section.timeline')}>
-          <DataRow label={t('task.created')} value={formatDate(task.created_at)} />
-          {task.started_at && (
-            <DataRow label={t('task.started')} value={formatDate(task.started_at)} />
-          )}
-          {task.completed_at && (
-            <DataRow label={t('task.completed')} value={formatDate(task.completed_at)} />
-          )}
-          {task.started_at && task.completed_at && (
-            <DataRow
-              label={t('task.duration')}
-              value={formatDuration(task.started_at, task.completed_at)}
-            />
-          )}
-        </Card>
-
-        <Card title={t('task.section.params')}>
-          {task.mode !== 'intervals' && task.promoter_length != null && (
-            <DataRow
-              label={t('task.param.promoter_length')}
-              value={`${task.promoter_length} bp`}
-            />
-          )}
-          {task.max_match != null && (
-            <DataRow label={t('task.param.max_match')} value={String(task.max_match)} />
-          )}
-          {task.promoter_num != null && (
-            <DataRow label={t('task.param.promoter_num')} value={String(task.promoter_num)} />
-          )}
-          {task.fimo_threshold != null && (
-            <DataRow label={t('task.param.fimo_threshold')} value={String(task.fimo_threshold)} />
-          )}
-          {task.ic_threshold != null && (
-            <DataRow label={t('task.param.ic_threshold')} value={String(task.ic_threshold)} />
-          )}
-          {task.mode !== 'intervals' && task.utr5 && <DataRow label={t('task.param.utr5')} value={task.utr5} />}
-          {task.mode !== 'intervals' && task.promoters_overlap && (
-            <DataRow label={t('task.param.overlap')} value={task.promoters_overlap} />
-          )}
-          {task.ncpu != null && (
-            <DataRow label={t('task.param.threads')} value={String(task.ncpu)} />
-          )}
-        </Card>
-      </div>
-
-      {/* Input files */}
-      {hasInputFiles(task) && (
-        <Card title={t('task.section.inputs')}>
-          {task.genes_file && (
-            <FileRow
-              label={t('task.file.genes')}
-              path={task.genes_file}
-              slot="genes"
-              onPreview={setPreviewSlot}
-              previewLabel={t('task.file.preview')}
-            />
-          )}
-          {task.fasta_file && (
-            <FileRow
-              label={t('task.file.fasta')}
-              path={task.fasta_file}
-              slot="fasta"
-              onPreview={setPreviewSlot}
-              previewLabel={t('task.file.preview')}
-            />
-          )}
-          {task.gff3_file && (
-            <FileRow
-              label={t('task.file.gff3')}
-              path={task.gff3_file}
-              slot="gff3"
-              onPreview={setPreviewSlot}
-              previewLabel={t('task.file.preview')}
-            />
-          )}
-          {task.meme_file && (
-            <FileRow
-              label={t('task.file.meme')}
-              path={task.meme_file}
-              slot="meme"
-              onPreview={setPreviewSlot}
-              previewLabel={t('task.file.preview')}
-            />
-          )}
-          {task.premade_index && (
-            <FileRow label={t('task.file.premade')} path={task.premade_index} />
-          )}
-        </Card>
-      )}
 
       {previewSlot && (
         <FileDrawer
@@ -394,67 +283,40 @@ export default function TaskDetailPage({ params }: PageProps) {
 
 // ---------- helpers ----------
 
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="card">
-      <h2 className="mb-4 text-sm font-semibold uppercase tracking-wider text-slate-500">
-        {title}
-      </h2>
-      <dl className="space-y-2.5">{children}</dl>
+    <section>
+      <h2 className="mb-4 font-semibold">{title}</h2>
+      <dl className="space-y-2.5 text-sm">{children}</dl>
+    </section>
+  );
+}
+
+function DataRow({ label, value }: { label: string; value: React.ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-6">
+      <dt className="shrink-0 text-slate-600">{label}</dt>
+      <dd className="break-words text-right text-slate-900">{value}</dd>
     </div>
   );
 }
 
-function DataRow({ label, value }: { label: string; value: string }) {
+// Uploaded files can be previewed; the server's own reference data cannot.
+function FileRow({ label, path, onPreview, previewLabel }: { label: string; path: string; onPreview: () => void; previewLabel: string }) {
+  const name = <span className="mono break-all text-[13px]" title={path}>{path.split('/').pop()}</span>;
   return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <dt className="text-sm text-slate-500">{label}</dt>
-      <dd className="text-sm font-medium text-slate-900">{value}</dd>
-    </div>
-  );
-}
-
-function FileRow({
-  label,
-  path,
-  slot,
-  onPreview,
-  previewLabel,
-}: {
-  label: string;
-  path: string;
-  slot?: PreviewSlot;
-  onPreview?: (slot: PreviewSlot) => void;
-  previewLabel?: string;
-}) {
-  // Show only the basename in the prominent slot; full path is shown small
-  // below for debugging — useful when two uploads have the same filename.
-  const basename = path.split('/').pop() ?? path;
-  // Preview is only meaningful for user-uploaded files; the backend
-  // refuses to serve anything else (server-side reference data lives
-  // outside the task's upload dir). For previewable files the basename
-  // itself becomes the click target — clearer affordance than a separate
-  // "Preview →" button next to a static label.
-  const previewable = !!slot && !!onPreview && isUserUpload(path);
-  return (
-    <div className="flex flex-col gap-0.5 sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-      <dt className="text-sm text-slate-500">{label}</dt>
-      <dd className="min-w-0 sm:text-right">
-        {previewable ? (
-          <button
-            type="button"
-            onClick={() => onPreview!(slot!)}
-            title={previewLabel}
-            className="break-all font-mono text-sm font-medium text-primary-700 hover:text-primary-800 hover:underline"
-          >
-            {basename}
+    <DataRow
+      label={label}
+      value={
+        isUserUpload(path) ? (
+          <button type="button" onClick={onPreview} title={previewLabel} className="text-right text-primary-700 hover:underline">
+            {name}
           </button>
         ) : (
-          <span className="break-all font-mono text-sm text-slate-900">{basename}</span>
-        )}
-        <div className="break-all text-xs text-slate-500">{path}</div>
-      </dd>
-    </div>
+          name
+        )
+      }
+    />
   );
 }
 
@@ -487,11 +349,11 @@ function getPrecomputedIndexInfo(t: TaskResponse) {
 }
 
 function formatDate(dateStr: string) {
-  return new Date(dateStr).toLocaleString();
+  return parseTime(dateStr).toLocaleString();
 }
 
 function formatDuration(startStr: string, endStr: string) {
-  const ms = new Date(endStr).getTime() - new Date(startStr).getTime();
+  const ms = parseTime(endStr).getTime() - parseTime(startStr).getTime();
   if (ms < 0) return '—';
   const sec = Math.floor(ms / 1000);
   if (sec < 60) return `${sec}s`;

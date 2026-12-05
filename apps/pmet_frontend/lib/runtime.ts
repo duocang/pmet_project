@@ -15,6 +15,9 @@ export function formatRuntimeRange(loSec: number, hiSec: number, t: Translate): 
   return `${hLo}${sep}${hHi} ${t('submit.estimate.unit.hours')}`;
 }
 
+/** The API sends times in UTC, without saying so. */
+export const parseTime = (time: string) => new Date(/(Z|[+-]\d\d:\d\d)$/.test(time) ? time : `${time}Z`);
+
 export function humanizeIdentifier(value?: string | null): string {
   return (value || '').replace(/_/g, ' ');
 }
