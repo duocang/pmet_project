@@ -48,7 +48,7 @@ done
 read -r -a lengths <<< "${LENGTHS:-50 200 500 1000 1500 2500 5000}"
 read -r -a maxks   <<< "${MAXKS:-1 2 3 4 5 6 7 8 9}"
 read -r -a topns   <<< "${TOPNS:-5000}"
-read -r -a lists   <<< "${GENES:-data/genes/pep1_response.txt data/genes/salt_top300.txt data/genes/heat_top300.txt}"
+read -r -a lists   <<< "${GENES:-data/genes/immune_response.txt data/genes/salt_top300.txt data/genes/heat_top300.txt}"
 same=$(for f in "${lists[@]}"; do basename "$f" .txt; done | sort | uniq -d)
 [[ -z $same ]] || die "gene lists need different file names, results are stored by name: $same"
 

@@ -12,7 +12,7 @@ Inputs
   -s, --genome <file>       genome FASTA, or .gz  [data/reference/TAIR10.fasta]
   -a, --annotation <file>   GFF3 or GTF, or .gz  [data/reference/TAIR10.gff3]
   -m, --motifs <file>       MEME motif library  [data/motifs/Franco-Zorrilla_et_al_2014.meme]
-  -g, --genes <file>        gene list  [data/genes/pep1_response.txt]
+  -g, --genes <file>        gene list  [data/genes/immune_response.txt]
 Promoters
   -i, --gene-id <key>       annotation attribute with the gene name  [gene_id=]
   -F, --gene-features <set> genes to index: all | strict (type "gene" only)  [all]
@@ -37,7 +37,7 @@ EOF
 genome=data/reference/TAIR10.fasta
 anno=data/reference/TAIR10.gff3
 meme=data/motifs/Franco-Zorrilla_et_al_2014.meme
-genes=data/genes/pep1_response.txt
+genes=data/genes/immune_response.txt
 gff_key=gene_id= features=all length=1000 gap=0 overlap=NoOverlap utr=Yes
 maxk=5 topn=5000 fimo=0.05 ic=4 threads=4
 root=results/cli/promoter
