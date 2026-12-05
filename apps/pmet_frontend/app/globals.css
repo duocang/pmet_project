@@ -21,6 +21,9 @@
   --on-motif-b: #ffffff;
   --track: #2f5bff;
   --heat-line: #e2e7ef;
+  /* Under the cells of the triangle, and its outline. */
+  --heat-bed: #e4e9f1;
+  --heat-edge: #cfd7e2;
 }
 
 .dark {
@@ -41,6 +44,8 @@
   --on-motif-b: #0d1117;
   --track: #3fa58b;
   --heat-line: #222b36;
+  --heat-bed: #1d2530;
+  --heat-edge: #2e3946;
 }
 
 body {
