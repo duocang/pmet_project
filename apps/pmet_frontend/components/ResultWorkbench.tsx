@@ -325,22 +325,40 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab 
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 text-sm text-slate-600">
         {/* The heatmap has its cards; the dot plot shows every cluster as a column. */}
         {tab !== 'heatmap' && tab !== 'dots' && (
-          <div className="flex flex-wrap gap-1" role="group" aria-label={t('viz.filter.cluster')}>
-            {['', ...clusters].map((c) => {
-              const on = c ? visible.length === 1 && visible[0] === c : allVisible;
+          // Any number of clusters can be on; at least one stays on.
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label={t('viz.filter.cluster')}>
+            {clusters.map((c) => {
+              const on = !hidden.includes(c);
+              const colour = clusterColorMap[c];
               return (
                 <button
-                  key={c || 'all'}
+                  key={c}
                   type="button"
                   aria-pressed={on}
-                  onClick={() => refilter(() => setHidden(c ? clusters.filter((x) => x !== c) : []))}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 transition-colors ${on ? 'bg-primary-50 font-semibold text-slate-900' : 'hover:text-slate-900'}`}
+                  disabled={on && visible.length === 1}
+                  title={on && visible.length === 1 ? t('viz.cluster.last') : undefined}
+                  onClick={() => refilter(() => setHidden(on ? [...hidden, c] : hidden.filter((x) => x !== c)))}
+                  className={`inline-flex items-center gap-2 rounded-full border py-1 pl-2 pr-3 text-sm transition-colors disabled:cursor-default ${
+                    on ? 'font-medium text-slate-900' : 'border-hairline text-slate-500 hover:border-slate-400 hover:text-slate-700'
+                  }`}
+                  style={on ? { borderColor: colour, background: `${colour}1a` } : undefined}
                 >
-                  {c && <i className="h-2 w-2 rounded-sm" style={{ background: clusterColorMap[c] }} />}
-                  {c || t('viz.cluster.all')}
+                  <span
+                    className="flex h-4 w-4 items-center justify-center rounded text-[10px] font-bold text-white"
+                    style={on ? { background: colour } : { boxShadow: `inset 0 0 0 1.5px ${colour}` }}
+                    aria-hidden="true"
+                  >
+                    {on && '✓'}
+                  </span>
+                  {c}
                 </button>
               );
             })}
+            {!allVisible && (
+              <button type="button" onClick={() => refilter(() => setHidden([]))} className="text-sm font-medium text-primary-700 hover:underline">
+                {t('viz.cluster.all_on')}
+              </button>
+            )}
           </div>
         )}
         <div className="relative ml-auto flex flex-wrap items-center gap-x-5 gap-y-2">
