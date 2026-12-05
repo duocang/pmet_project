@@ -12,6 +12,7 @@ if [[ ${1:-} == -h || ${1:-} == --help ]]; then
 Usage: ./pmet web
 
 Starts the web application at http://localhost:$port; Ctrl-C stops it.
+Uploads have no size limit.
 Needs Python 3.11 or newer, Node 20 or newer and Redis. The first start
 installs the Python packages (build/venv) and the frontend packages.
 
@@ -54,7 +55,7 @@ if [[ -z ${REDIS_URL:-} ]]; then
     export REDIS_URL=redis://localhost:$((port + 2))/0
 fi
 export PATH=$PWD/build/venv/bin:$PATH PYTHONPATH=apps
-export CELERY_BROKER_URL=$REDIS_URL PMET_CORS_ORIGINS=http://localhost:$port PMET_PUBLIC_URL=http://localhost:$port
+export PMET_UPLOAD_LIMITS=off NEXT_PUBLIC_UPLOAD_LIMITS=off CELERY_BROKER_URL=$REDIS_URL PMET_CORS_ORIGINS=http://localhost:$port PMET_PUBLIC_URL=http://localhost:$port
 python -m uvicorn pmet_backend.api.main:app --port $api > $logs/api.log 2>&1 &
 python -m celery -A pmet_backend.worker.celery_app worker > $logs/worker.log 2>&1 &
 (cd apps/pmet_frontend && NEXT_PUBLIC_API_URL=http://localhost:$api exec node node_modules/next/dist/bin/next dev -p "$port") > $logs/frontend.log 2>&1 &

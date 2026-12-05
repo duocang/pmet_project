@@ -3,6 +3,7 @@ from __future__ import annotations
 import gzip
 import os
 import shutil
+import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -391,6 +392,19 @@ class UploadRouteTests(unittest.TestCase):
         self.assertFalse(
             (config.RESULT_DIR / session["session_id"] / "upload" / payload["filename"]).exists()
         )
+
+
+class LimitSwitchTests(unittest.TestCase):
+    def largest_gene_list(self, **env):
+        code = ("from pmet_backend.api import upload_sessions as s; from pmet_backend.api.routes import files as f; "
+                "print(f._raw_cap_for('genes'), s.SESSION_UPLOAD_MAX_BYTES)")
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "apps"), **env}
+        out = subprocess.run([sys.executable, "-c", code], env=env, check=True, capture_output=True, text=True)
+        return [int(n) for n in out.stdout.split()]
+
+    def test_limits_hold_unless_they_are_switched_off(self):
+        self.assertEqual(self.largest_gene_list(PMET_UPLOAD_LIMITS=""), [2 * 1024**2, 5 * 1024**3])
+        self.assertEqual(self.largest_gene_list(PMET_UPLOAD_LIMITS="off"), [sys.maxsize, sys.maxsize])
 
 
 if __name__ == "__main__":

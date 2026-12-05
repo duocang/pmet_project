@@ -6,6 +6,9 @@ import type { paths } from './schema';
 // start the API with PMET_CORS_ORIGINS=http://localhost:3000.
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? '';
 
+/** False in `./pmet web`, which accepts files of any size. */
+export const UPLOAD_LIMITS = process.env.NEXT_PUBLIC_UPLOAD_LIMITS !== 'off';
+
 /** Every failed API call rejects with this. `message` is the server's
  *  `detail` string and is safe to show to the user. */
 export class ApiError extends Error {

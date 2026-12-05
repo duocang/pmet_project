@@ -2,6 +2,7 @@ import gzip
 import json
 import os
 import re
+import sys
 from pathlib import Path
 from typing import Optional
 from fastapi import APIRouter, Form, Header, HTTPException, Request
@@ -13,6 +14,7 @@ from ..models.files import (
     DeleteUploadResponse, FilePreviewResponse, UploadResponse, UploadSessionResponse,
 )
 from ..upload_sessions import (
+    LIMITS_OFF,
     UPLOAD_SESSION_RE,
     issue_upload_session,
     record_session_upload,
@@ -58,6 +60,8 @@ _LINE_COUNT_MAX_BYTES = 5 * 1024 * 1024  # 5 MiB
 _GENOME_RAW_MAX_BYTES = 1024 * 1024 * 1024          # 1 GB
 _GENOME_DECOMPRESSED_MAX_BYTES = 5 * 1024 * 1024 * 1024  # 5 GB
 _SMALL_RAW_MAX_BYTES = 2 * 1024 * 1024              # 2 MB
+if LIMITS_OFF:
+    _GENOME_RAW_MAX_BYTES = _GENOME_DECOMPRESSED_MAX_BYTES = _SMALL_RAW_MAX_BYTES = sys.maxsize
 
 _RAW_MAX_BYTES_BY_TYPE: dict[str, int] = {
     "genes": _SMALL_RAW_MAX_BYTES,

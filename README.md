@@ -31,7 +31,7 @@ Then open **http://localhost:5960**. The first start builds everything and takes
 ./pmet web
 ```
 
-Then open **http://localhost:5961**. `Ctrl-C` stops it. The first start compiles the engines and installs the packages it needs.
+Then open **http://localhost:5961**. `Ctrl-C` stops it. Uploads have no size limit here. The first start compiles the engines and installs the packages it needs.
 
 You need Rust 1.88, Python 3.11, Node 20 and Redis, or newer. On a Mac: `brew install rust python node redis`.
 
@@ -131,7 +131,7 @@ make up
 ./pmet web
 ```
 
-然后打开 **http://localhost:5961**，按 `Ctrl-C` 停止。第一次启动会编译引擎，并安装需要的软件包。
+然后打开 **http://localhost:5961**，按 `Ctrl-C` 停止。这样运行时，上传文件没有大小限制。第一次启动会编译引擎，并安装需要的软件包。
 
 需要 Rust 1.88、Python 3.11、Node 20 和 Redis，或更新的版本。Mac 上可以这样装：`brew install rust python node redis`。
 

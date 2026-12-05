@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import { useDropzone, type FileError, type FileRejection } from 'react-dropzone';
 import toast from 'react-hot-toast';
+import { UPLOAD_LIMITS } from '@/lib/api';
 import { useTranslation } from '@/lib/i18n';
 import { formatBytes } from '@/lib/runtime';
 import FilePreview from './FilePreview';
@@ -464,7 +465,7 @@ export default function FileUpload({
                   {t('fileupload.drop_idle_hint')} <span className="font-mono">{acceptedExtensions.join(' · ')}</span>
                 </p>
               )}
-              {sizeLimitText && (
+              {UPLOAD_LIMITS && sizeLimitText && (
                 <p className="text-xs text-slate-500">{sizeLimitText}</p>
               )}
             </>
