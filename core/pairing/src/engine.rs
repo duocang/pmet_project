@@ -445,6 +445,33 @@ mod tests {
         assert_eq!(row.pvalue, Hypergeometric::new(200).upper_tail(2, 5, 2));
     }
 
+    /// Hits are dropped on the original sets and no other combination is tried:
+    /// both sites could be either motif, so the gene does not count, although
+    /// "a" at 10 and "b" at 100 do not overlap. Deliberate, see spec 3.1.
+    #[test]
+    fn a_gene_whose_sites_all_clash_is_not_rescued_by_crossing_them() {
+        let u = universe();
+        let a = motif_from_text(
+            &u,
+            "a g000 10 13 + 1 1e-6\na g000 100 103 + 1 1e-6\n",
+            &[2.0; 4],
+            1.0,
+        );
+        let b = motif_from_text(
+            &u,
+            "b g000 10 13 + 1 1e-6\nb g000 100 103 + 1 1e-6\n",
+            &[2.0; 4],
+            1.0,
+        );
+        let clusters = Clusters::parse(b"c g000\n", &u).unwrap();
+        let settings = Settings {
+            threads: 1,
+            ic_threshold: 4.0,
+        };
+        let r = run(&u, &clusters, &[a, b], &settings).unwrap();
+        assert_eq!(r.row(0, 1, 0).shared, 0);
+    }
+
     /// Nothing may carry over from one cluster to the next: a cluster without a
     /// shared gene reports 1, whatever its neighbour found.
     #[test]
