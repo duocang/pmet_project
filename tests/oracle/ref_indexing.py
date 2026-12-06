@@ -272,7 +272,7 @@ def read_lengths(path):
 SHARED = {}
 
 
-def write_binary(path, motif_id, top):
+def write_binary(path, motif_id, top, norc):
     """Spec section 6: header, motif name, NUL-terminated name pool, 32-byte hits."""
     pool, records = bytearray(), bytearray()
     count = 0
@@ -283,7 +283,7 @@ def write_binary(path, motif_id, top):
             records += struct.pack("<IIIB3xdd", offset, start, stop, ord(strand), score, pval)
             count += 1
     name = motif_id.encode()
-    header = b"PMETBN01" + struct.pack("<IIII", count, len(pool), len(name), 0)
+    header = b"PMETBN01" + struct.pack("<IIII", count, len(pool), len(name), 1 if norc else 0)
     Path(path).write_bytes(header + name + bytes(pool) + bytes(records))
 
 
@@ -347,7 +347,7 @@ def main():
                 print(f"warning: motif {mid} has no hits", file=sys.stderr)
                 continue
             if a.binary:
-                write_binary(out / "fimohits" / f"{stem}.bin", mid, top)
+                write_binary(out / "fimohits" / f"{stem}.bin", mid, top, a.norc)
             else:
                 with open(out / "fimohits" / f"{stem}.txt", "w") as fh:
                     for _, _, name, kept in top:

@@ -142,3 +142,20 @@ fn zero_probabilities_without_pseudocounts_are_warned_about() {
     let run = index(&seqs, &lengths, &dir.join("default"), &[]);
     assert_eq!(about(&run), 0, "{run:?}");
 }
+
+#[test]
+fn a_single_strand_index_is_marked_in_the_binary_header() {
+    let dir = scratch("strands");
+    let (seqs, lengths) = (golden().join("seqs.fa"), golden().join("lengths.txt"));
+    for (extra, flag) in [(&["--norc"][..], 1u8), (&[][..], 0)] {
+        let out = dir.join(format!("flag{flag}"));
+        let run = index(&seqs, &lengths, &out, extra);
+        assert!(run.status.success(), "{run:?}");
+        let files = snapshot(&out);
+        let hits: Vec<_> = files.iter().filter(|(n, _)| n.ends_with(".bin")).collect();
+        assert!(!hits.is_empty());
+        for (name, bytes) in hits {
+            assert_eq!(bytes[20..24], [flag, 0, 0, 0], "{name}");
+        }
+    }
+}

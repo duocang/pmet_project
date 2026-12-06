@@ -101,7 +101,7 @@ impl Worker {
             self.text.start(&motif.id);
             &mut self.text
         } else {
-            self.binary.start();
+            self.binary.start(!options.both_strands);
             &mut self.binary
         };
         for candidate in &self.candidates {

@@ -25,6 +25,8 @@ pub struct Motif {
     pub name: Vec<u8>,
     pub width: u32,
     pub threshold: f64,
+    /// Strands the index scanned: 2, or 1 for a binary index made with `--norc`.
+    pub strands: u64,
     /// `ic_prefix[k]` is the sum of the first `k` IC values.
     pub ic_prefix: Vec<f64>,
     /// Bit set over gene ids of the genes with at least one hit.
@@ -68,6 +70,7 @@ struct Hit {
 struct HitFile {
     motif: Vec<u8>,
     width: u32,
+    single_strand: bool,
     hits: Vec<Hit>,
 }
 
@@ -151,9 +154,11 @@ fn parse_text(data: &[u8], universe: &Universe) -> Result<HitFile> {
         });
     }
     match (motif, width) {
+        // The text format has no place to say that only one strand was scanned.
         (Some(motif), Some(width)) => Ok(HitFile {
             motif: motif.to_vec(),
             width,
+            single_strand: false,
             hits,
         }),
         _ => Err("no hits".into()),
@@ -161,7 +166,7 @@ fn parse_text(data: &[u8], universe: &Universe) -> Result<HitFile> {
 }
 
 fn parse_binary(data: &[u8], universe: &Universe) -> Result<HitFile> {
-    let header = Header::decode(data).ok_or("truncated header")?;
+    let header = Header::decode(data).ok_or("truncated header, or flags of a newer format")?;
     let count = header.hits as usize;
     let pool_len = header.pool_len as usize;
     let name_len = header.name_len as usize;
@@ -223,6 +228,7 @@ fn parse_binary(data: &[u8], universe: &Universe) -> Result<HitFile> {
     Ok(HitFile {
         motif: motif.to_vec(),
         width: width.ok_or("no hits")?,
+        single_strand: header.single_strand,
         hits,
     })
 }
@@ -236,6 +242,7 @@ fn build_motif(
     let HitFile {
         motif: name,
         width,
+        single_strand,
         mut hits,
     } = file;
     let values = ic
@@ -291,6 +298,7 @@ fn build_motif(
         name,
         width,
         threshold,
+        strands: if single_strand { 1 } else { 2 },
         ic_prefix,
         words,
         rank,
@@ -452,6 +460,25 @@ pub mod tests {
             );
             assert_eq!(m.pvalues, [1e-5, 1e-6, 1e-3]);
         }
+    }
+
+    #[test]
+    fn the_binary_header_says_how_many_strands_were_scanned() {
+        let u = universe();
+        let ic = HashMap::from([(b"m".to_vec(), vec![1.0; 4])]);
+        let t = HashMap::from([(b"m".to_vec(), 0.5)]);
+        let mut bin = binary("m", &["g001"], &[(0, 10, 13, b'+', 1e-3)]);
+        let strands = |bin: &[u8]| {
+            parse_binary(bin, &u)
+                .and_then(|file| build_motif(file, u.len(), &ic, &t))
+                .map(|m| m.strands)
+        };
+        assert_eq!(strands(&bin), Ok(2));
+        bin[20] = 1;
+        assert_eq!(strands(&bin), Ok(1));
+        // Flags this reader does not know could change what the hits mean.
+        bin[20] = 2;
+        assert!(strands(&bin).is_err());
     }
 
     #[test]
