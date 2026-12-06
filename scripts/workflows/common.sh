@@ -65,7 +65,8 @@ check_numbers() {  # <max hits> <top> <p-value> <ic> <threads>
         [[ $n =~ ^[1-9][0-9]*$ ]] || die "-k, -n and -t must be whole numbers above 0, got '$n'"
     done
     awk -v p="$3" 'BEGIN { exit !(p ~ /^[0-9.]+([eE]-?[0-9]+)?$/ && p > 0 && p <= 1) }' || die "-f must be above 0 and at most 1, got '$3'"
-    [[ $4 =~ ^[0-9]+$ ]] || die "-c must be a whole number, got '$4'"
+    # The range of the web form; the engine itself takes any finite number.
+    [[ $4 =~ ^[0-9]{1,2}$ ]] && (( 10#$4 >= 2 && 10#$4 <= 32 )) || die "-c must be a whole number from 2 to 32, got '$4'"
 }
 
 # "Yes" or "No" from the usual spellings; anything else is an error.

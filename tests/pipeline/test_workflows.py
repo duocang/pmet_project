@@ -103,6 +103,15 @@ class DefaultsTests(unittest.TestCase):
         store = (REPO / "apps/pmet_frontend/lib/store.ts").read_text()
         self.assertIn(f"ic_threshold: {web},", store)
 
+    def test_web_and_command_line_share_the_ic_range(self):
+        from pmet_backend.api.models.task import TaskCreate
+        low, high = (next(getattr(m, name) for m in TaskCreate.model_fields["ic_threshold"].metadata
+                          if hasattr(m, name)) for name in ("ge", "le"))
+        for value, accepted in ((low - 1, False), (low, True), (high, True), (high + 1, False), ("2.5", False)):
+            done = subprocess.run(["bash", "-c", 'source scripts/workflows/common.sh; check_numbers "$@"',
+                                   "_", "5", "5000", "0.05", str(value), "4"], cwd=REPO, capture_output=True)
+            self.assertEqual(done.returncode == 0, accepted, value)
+
     def test_web_and_command_line_share_the_utr_choice(self):
         from pmet_backend.api.models.task import TaskCreate
         default = re.search(r"\butr=(Yes|No)\b", (REPO / "scripts/workflows/promoter.sh").read_text()).group(1)

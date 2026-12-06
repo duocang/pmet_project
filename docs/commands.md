@@ -83,7 +83,7 @@ Tests a gene list against an index that already exists. This is the fastest way,
 | `-d`, `--index` | index: a folder, or the name of a pre-computed one (`species/library`) | *required* |
 | `-g`, `--genes` | gene list | *required* |
 | `-o`, `--output` | folder for the results | `results/cli/pair` |
-| `-c`, `--ic` | information content threshold, in bits: where hits of the two motifs overlap, they are dropped if both motifs have more than this in the shared bases | `4` |
+| `-c`, `--ic` | information content threshold, in bits: where hits of the two motifs overlap, they are dropped if both motifs have more than this in the shared bases; a whole number from 2 to 32 | `4` |
 | `-t`, `--threads` | threads | `4` |
 | `-h`, `--help` | show the help | |
 
@@ -331,7 +331,7 @@ heat_up AT5G12020
 | `-d`, `--index` | 索引：目录，或预计算索引的名字（`物种/motif 库`） | 必填 |
 | `-g`, `--genes` | 基因列表 | 必填 |
 | `-o`, `--output` | 结果目录 | `results/cli/pair` |
-| `-c`, `--ic` | 信息量（IC）阈值，单位 bit：两个 motif 的命中位置重叠时，如果重叠部分的信息量在两个 motif 中都超过它，就丢弃这些命中 | `4` |
+| `-c`, `--ic` | 信息量（IC）阈值，单位 bit：两个 motif 的命中位置重叠时，如果重叠部分的信息量在两个 motif 中都超过它，就丢弃这些命中；取 2 到 32 的整数 | `4` |
 | `-t`, `--threads` | 线程数 | `4` |
 | `-h`, `--help` | 显示帮助 | |
 
