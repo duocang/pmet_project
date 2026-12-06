@@ -172,6 +172,17 @@ class GeneFilterTests(unittest.TestCase):
         with self.assertRaises(subprocess.CalledProcessError):
             self.filter("a b\tAT1\na_b\tAT2\n")
 
+    def test_a_cluster_without_an_indexed_gene_is_reported(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "universe").write_text("AT1\nAT2\n")
+        (tmp / "genes").write_text("kept\tAT1\nkept\tNOPE\nlost one\tNOPE\nlost one\tat2\n")
+        done = subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                               f"filter_genes {tmp}/genes {tmp}/universe {tmp}/used {tmp}/missing"],
+                              cwd=REPO, check=True, capture_output=True, text=True)
+        self.assertEqual((tmp / "used").read_text(), "kept\tAT1\n")
+        self.assertIn("lost_one", done.stderr)
+        self.assertNotIn("kept", done.stderr)
+
     def test_empty_middle_tab_column_does_not_produce_empty_cluster(self):
         self.assertEqual(self.filter("AT1\t\tclA\nAT2\t\n")[0], "clA\tAT1\ngenes\tAT2\n")
 

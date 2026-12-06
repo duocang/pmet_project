@@ -174,7 +174,8 @@ gene_match='
     function add(x) { known[x] = 1; alias[bare(x)] = x }
     function indexed(x) { return (x in known) ? x : (bare(x) in alias) ? alias[bare(x)] : x }
 '
-# Two clusters that would be written under one name stop the run.
+# A cluster that loses every gene is named on stderr, and two clusters that
+# would be written under one name stop the run.
 # Split a gene list into rows naming an indexed gene (exact match), written as
 # "cluster<TAB>gene", and the rest. The engine splits at any white space and uses
 # the cluster in a file name. Rows are "cluster gene", "gene<TAB>cluster" or "gene".
@@ -195,7 +196,11 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
         pass == 2 { if (g <= n) later++; else if (n > 1 && (f[1] in known)) first++; next }
         {
             if (n == 1 || first > later) g = 1
-            if (g > n || !(f[g] in known)) { print > missing; next }
+            if (g > n || !(f[g] in known)) {
+                print > missing
+                if (n > 1) { c = first > later ? f[2] : f[1]; gsub(/[ \/]+/, "_", c); if (c != "") lost[c] = 1 }
+                next
+            }
             cluster = ""
             if (g > 1) {
                 for (i = 1; i < g; i++) if (f[i] != "") cluster = cluster == "" ? f[i] : cluster " " f[i]
@@ -216,6 +221,8 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
         }
         END {
             if (failed) exit 1
+            for (c in lost) if (!(c in written))
+                print "warning: no gene of cluster " c " is in the index; it is left out of the results" > "/dev/stderr"
         }
     ' pass=1 "$2" pass=2 "$1" pass=3 "$1"
 }
