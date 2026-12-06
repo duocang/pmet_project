@@ -95,6 +95,16 @@ def pairing(binary):
             done, result = run(directory=copy, out=copy.name + "_out")
             check(label, done.returncode != 0 and not result.exists(), done.stderr)
 
+        forward = work / "forward"
+        shutil.copytree(index, forward)
+        for f in (forward / "fimohits").iterdir():
+            f.write_text("".join(ln + "\n" for ln in f.read_text().splitlines() if ln.split()[4] == "+"))
+        done, result = run(directory=forward, out="forward_out")
+        check("an index with forward hits only runs with a warning",
+              done.returncode == 0 and "--norc" in done.stderr, done.stderr)
+        done, result = run()
+        check("no such warning for a two-strand index", "--norc" not in done.stderr, done.stderr)
+
         hits = sorted(p.name for p in (index / "fimohits").iterdir())[0]
         broken("NUL byte in a hit file", lambda d: (d / "fimohits" / hits).write_bytes(
             (d / "fimohits" / hits).read_bytes().replace(b"\n", b"\n\0", 1)))
@@ -103,6 +113,8 @@ def pairing(binary):
         broken("promoter shorter than its hits", lambda d: (d / "promoter_lengths.txt").write_text(
             "".join(f"{ln.split()[0]} 2\n" for ln in (d / "promoter_lengths.txt").read_text().splitlines() if ln.split())))
         broken("missing IC file", lambda d: (d / "IC.txt").unlink())
+        broken("a single motif leaves no pair to test",
+               lambda d: [f.unlink() for f in sorted((d / "fimohits").iterdir())[1:]])
 
 
 def main():

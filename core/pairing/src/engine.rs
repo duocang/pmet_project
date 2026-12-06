@@ -10,7 +10,6 @@ use crate::hits::Motif;
 use crate::inputs::{Clusters, Universe};
 use crate::overlap::ConflictTable;
 use crate::stats::{self, Hypergeometric};
-use crate::text::show;
 use crate::{parallel, Result};
 
 const BLOCK: usize = 8;
@@ -286,7 +285,6 @@ impl Engine<'_> {
         let (a, b) = (&self.motifs[i], &self.motifs[j]);
         s.table
             .build(&a.ic_prefix, &b.ic_prefix, self.settings.ic_threshold);
-        let widest = a.width.max(b.width);
         let mut shared = 0;
         for (w, (&wa, &wb)) in a.words.iter().zip(&b.words).enumerate() {
             let mut both = wa & wb;
@@ -295,15 +293,6 @@ impl Engine<'_> {
                 both &= both - 1;
                 let gene = w * 64 + bit as usize;
                 let length = self.universe.lengths[gene];
-                if length < widest {
-                    let motif = if a.width > length { a } else { b };
-                    return Err(format!(
-                        "promoter of gene '{}' (length {length}) is shorter than motif '{}' (width {})",
-                        show(&self.universe.names[gene]),
-                        show(&motif.name),
-                        motif.width
-                    ));
-                }
                 if self.keeps(s, i, a.entry(w, bit), j, b.entry(w, bit), length) {
                     shared += 1;
                     for &(cluster, local) in self.clusters.memberships(gene) {
@@ -485,6 +474,33 @@ mod tests {
         }
     }
 
+    /// Hits are dropped on the original sets and no other combination is tried:
+    /// both sites could be either motif, so the gene does not count, although
+    /// "a" at 10 and "b" at 100 do not overlap. Deliberate, see spec 3.1.
+    #[test]
+    fn a_gene_whose_sites_all_clash_is_not_rescued_by_crossing_them() {
+        let u = universe();
+        let a = motif_from_text(
+            &u,
+            "a g000 10 13 + 1 1e-6\na g000 100 103 + 1 1e-6\n",
+            &[2.0; 4],
+            1.0,
+        );
+        let b = motif_from_text(
+            &u,
+            "b g000 10 13 + 1 1e-6\nb g000 100 103 + 1 1e-6\n",
+            &[2.0; 4],
+            1.0,
+        );
+        let clusters = Clusters::parse(b"c g000\n", &u).unwrap();
+        let settings = Settings {
+            threads: 1,
+            ic_threshold: 4.0,
+        };
+        let r = run(&u, &clusters, &[a, b], &settings).unwrap();
+        assert_eq!(r.row(0, 1, 0).shared, 0);
+    }
+
     /// Nothing may carry over from one cluster to the next: a cluster without a
     /// shared gene reports 1, whatever its neighbour found.
     #[test]
@@ -540,18 +556,5 @@ mod tests {
         };
         let r = run(&u, &clusters, &[a, b], &settings).unwrap();
         assert_eq!(r.row(0, 1, 0).shared, 1);
-    }
-
-    #[test]
-    fn short_promoter_is_an_error() {
-        let u = Universe::parse(b"g 3\n").unwrap();
-        let a = motif_from_text(&u, "a g 1 4 + 1 0.1", &[1.0; 4], 1.0);
-        let b = motif_from_text(&u, "b g 1 2 + 1 0.1", &[1.0; 2], 1.0);
-        let clusters = Clusters::parse(b"c g\n", &u).unwrap();
-        let settings = Settings {
-            threads: 1,
-            ic_threshold: 4.0,
-        };
-        assert!(run(&u, &clusters, &[a, b], &settings).is_err());
     }
 }
