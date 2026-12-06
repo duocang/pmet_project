@@ -43,7 +43,7 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
     home: dict[str, str] = {}
     elsewhere: set[str] = set()
     with path.open(encoding="utf-8", errors="replace") as handle:
-        for line in handle:
+        for number, line in enumerate(handle, 1):
             if line.startswith("##sequence-region"):
                 words = line.split()
                 if len(words) == 4 and words[3].isdigit():
@@ -64,7 +64,10 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
                     names[own] = name
             kind = "mRNA" if cols[2] == "transcript" else cols[2]
             if kind in kinds:
-                start, end = sorted((int(cols[3]), int(cols[4])))
+                try:
+                    start, end = sorted((int(cols[3]), int(cols[4])))
+                except ValueError:
+                    sys.exit(f"error: {path}:{number}: start and end must be numbers")
                 for transcript in (own if kind == "mRNA" else parents).split(","):
                     if not transcript:
                         continue
@@ -193,6 +196,8 @@ def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
                     yield name, sequence
                 name, sequence = (line[1:].split() or [b""])[0].decode("utf-8", "replace"), bytearray()
             else:
+                if not line.isascii():
+                    raise SystemExit(f"error: {path}:{number + 1}: the sequence holds bytes that are not text")
                 sequence += line.strip()
     if name is not None:
         yield name, sequence

@@ -296,6 +296,16 @@ class ElementTests(unittest.TestCase):
         self.assertEqual(self.build(rows, "--element", "CDS"),
                          {"Glyma.01G000100": dna(1001, 1100), "Glyma.01G000200": dna(3001, 3100)})
 
+    def test_unreadable_input_is_named_without_a_traceback(self):
+        bad_row = [self.EXON[0], self.EXON[1].replace("1001", "start")]
+        bad_genome = f">1\n{GENOME[:1200]}\xe9{GENOME[1200:]}\n"
+        for rows, genome, where in ((bad_row, "", "a.gff3:3: start and end must be numbers"),
+                                    (self.EXON, bad_genome, "g.fa:2: the sequence holds bytes that are not text")):
+            _, done = self.run_script(rows, "--element", "exon", "--non-coding", genome=genome)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn(where, done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
+
     def test_swapped_ends(self):
         rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})

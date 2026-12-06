@@ -168,6 +168,8 @@ def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
                     yield name, sequence
                 name, sequence = (line[1:].split() or [b""])[0].decode("utf-8", "replace"), bytearray()
             else:
+                if not line.isascii():
+                    raise SystemExit(f"error: {path}:{number + 1}: the sequence holds bytes that are not text")
                 sequence += line.strip()
     if name is not None:
         yield name, sequence

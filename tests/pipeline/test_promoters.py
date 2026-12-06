@@ -306,6 +306,11 @@ class SequenceTests(unittest.TestCase):
         self.assertIn("1 gene(s) without a strand", report.getvalue())
         self.assertNotIn("free, known bases upstream", report.getvalue())
 
+    def test_genome_that_is_not_text_is_named(self):
+        genome = write(">1\n" + "ACGT" * 50 + "\xe9" + "ACGT" * 50 + "\n")
+        with self.assertRaisesRegex(SystemExit, ":2: the sequence holds bytes that are not text"):
+            extract(genome, gff(("1", "gene", 101, 150, "+", "gene_id=g")), Path(tempfile.mkdtemp()), length=50)
+
     def test_annotation_of_another_assembly(self):
         genome, rows = write(">1\n" + "ACGT" * 50 + "\n"), "1\tx\tgene\t101\t150\t.\t+\t.\tgene_id=g\n"
         extract(genome, write("##sequence-region   1 1 200\n" + rows), Path(tempfile.mkdtemp()), length=50)
