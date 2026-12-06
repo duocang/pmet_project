@@ -212,7 +212,30 @@ def binom_tail(m, n, p):
     return max(0.0, 1 - cdf)
 
 
-def best_prefix(hits, k, length, w, norc):
+def segments(seq):
+    """Lengths of the stretches of `seq` without an ambiguous base (-1)."""
+    out, run = [], 0
+    for code in seq:
+        if code == -1:
+            if run:
+                out.append(run)
+            run = 0
+        else:
+            run += 1
+    if run:
+        out.append(run)
+    return out
+
+
+def positions(seq, listed, w):
+    """Window starts on one strand that a scan can score: those of the listed
+    length, less the windows of the sequence over an ambiguous base."""
+    windows = lambda n: max(0, n - w + 1)
+    lost = windows(len(seq)) - sum(windows(s) for s in segments(seq))
+    return max(0, windows(listed) - lost)
+
+
+def best_prefix(hits, k, seq, length, w, norc):
     hits.sort(key=lambda h: (h[0], h[1], h[2] != "+"))
     kept = []
     for h in hits:
@@ -220,7 +243,7 @@ def best_prefix(hits, k, length, w, norc):
             kept.append(h)
             if len(kept) == k:
                 break
-    n = (1 if norc else 2) * (length - w + 1)
+    n = (1 if norc else 2) * positions(seq, length, w)
     if length < w:
         die("a hit lies on a sequence listed as shorter than the motif")
     best, best_m, logsum = None, 0, 0.0
@@ -296,7 +319,7 @@ def run_motif(motif):
         if a.dump_raw:
             raw += [(name, h[1], h[4], h[2], h[3], h[0]) for h in hits]
         if hits:
-            score, kept = best_prefix(hits, a.topk, SHARED["lengths"][name], w, a.norc)
+            score, kept = best_prefix(hits, a.topk, seq, SHARED["lengths"][name], w, a.norc)
             top.append((score, name.encode(), name, kept))
     top.sort(key=lambda t: (t[0], t[1]))
     if len(top) > a.topn:       # sequences tied with the last one kept stay too
@@ -356,6 +379,12 @@ def main():
                         for pval, start, strand, score, stop in kept:
                             fh.write(f"{mid}\t{name}\t{start}\t{stop}\t{strand}\t{score:.10e}\t{pval:.10e}\n")
             thresholds.append(f"{mid}\t{top[-1][0]:.15e}\n")
+    # Sequences with ambiguous bases and something to scan; no table without any.
+    table = [f"{name}\t{len(seq)}\t{','.join(map(str, segments(seq)))}\n"
+             for name, seq in SHARED["seqs"] if segments(seq) not in ([], [len(seq)])]
+    (out / "segments.txt").unlink(missing_ok=True)
+    if table:
+        (out / "segments.txt").write_text("".join(table))
     (out / "binomial_thresholds.txt").write_text("".join(thresholds))
 
 

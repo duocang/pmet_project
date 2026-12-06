@@ -11,6 +11,15 @@ pub struct Universe {
     pub names: Vec<Vec<u8>>,
     pub lengths: Vec<u32>,
     ids: HashMap<Vec<u8>, u32>,
+    /// Genes whose sequence holds ambiguous bases, from `segments.txt`.
+    gaps: HashMap<u32, Gaps>,
+}
+
+/// A sequence with ambiguous bases: its length and the lengths of its
+/// unambiguous stretches.
+struct Gaps {
+    sequence: u32,
+    segments: Vec<u32>,
 }
 
 impl Universe {
@@ -43,7 +52,74 @@ impl Universe {
             names,
             lengths,
             ids,
+            gaps: HashMap::new(),
         })
+    }
+
+    /// Reads `segments.txt` of the index, if it has one: older indexes and
+    /// those of sequences without ambiguous bases do not.
+    pub fn load_segments(&mut self, path: &Path) -> Result<()> {
+        if !path.exists() {
+            return Ok(());
+        }
+        self.parse_segments(&text::read_file(path)?)
+            .map_err(|e| format!("{}: {e}", path.display()))
+    }
+
+    pub fn parse_segments(&mut self, data: &[u8]) -> Result<()> {
+        text::check_text(data)?;
+        for (line_no, line) in records(data) {
+            let at = |message: String| format!("line {line_no}: {message}");
+            let mut f = fields(line);
+            let (Some(name), Some(sequence), Some(list), None) =
+                (f.next(), f.next(), f.next(), f.next())
+            else {
+                return Err(at("expected '<gene> <length> <segment lengths>'".into()));
+            };
+            let gene = self
+                .id(name)
+                .ok_or_else(|| at(format!("gene '{}' has no promoter length", show(name))))?;
+            let number = |field: &[u8]| {
+                text::parse::<u32>(field)
+                    .filter(|&n| n > 0)
+                    .ok_or_else(|| at(format!("invalid length '{}'", show(field))))
+            };
+            let sequence = number(sequence)?;
+            let segments = list
+                .split(|&b| b == b',')
+                .map(number)
+                .collect::<Result<Vec<u32>>>()?;
+            // The stretches and at least one ambiguous base between any two.
+            let covered: u64 = segments.iter().map(|&s| u64::from(s)).sum();
+            if covered + segments.len() as u64 - 1 > u64::from(sequence) {
+                return Err(at("segments are longer than the sequence".into()));
+            }
+            if sequence > self.lengths[gene as usize] {
+                return Err(at(format!(
+                    "sequence of gene '{}' is longer than its promoter length",
+                    show(name)
+                )));
+            }
+            if self.gaps.insert(gene, Gaps { sequence, segments }).is_some() {
+                return Err(at(format!("duplicate gene '{}'", show(name))));
+            }
+        }
+        Ok(())
+    }
+
+    /// Start positions of a `width` wide window on one strand of `gene` that
+    /// the index scanned (indexing spec, section 5): those of its promoter
+    /// length, less the windows over an ambiguous base.
+    pub fn positions(&self, gene: usize, width: u32) -> u64 {
+        let windows = |len: u32| (u64::from(len) + 1).saturating_sub(u64::from(width));
+        let all = windows(self.lengths[gene]);
+        match self.gaps.get(&(gene as u32)) {
+            None => all,
+            Some(gaps) => {
+                let scanned: u64 = gaps.segments.iter().map(|&s| windows(s)).sum();
+                all.saturating_sub(windows(gaps.sequence).saturating_sub(scanned))
+            }
+        }
     }
 
     pub fn len(&self) -> usize {
@@ -192,6 +268,32 @@ mod tests {
         assert_eq!(u.names, [b"B".to_vec(), b"a".to_vec(), b"b".to_vec()]);
         assert_eq!(u.lengths, [5, 20, 10]);
         assert_eq!(u.id(b"b"), Some(2));
+    }
+
+    #[test]
+    fn positions_leave_out_windows_over_ambiguous_bases() {
+        let mut u = Universe::parse(b"whole 104\npieces 104\nlisted 120\n").unwrap();
+        u.parse_segments(b"pieces\t104\t20,20,20,20,20\nlisted 104 20,20,20,20,20\n")
+            .unwrap();
+        let id = |name: &[u8]| u.id(name).unwrap() as usize;
+        assert_eq!(u.positions(id(b"whole"), 8), 97);
+        assert_eq!(u.positions(id(b"pieces"), 8), 65);
+        // A listed length beyond the sequence adds its positions, as before.
+        assert_eq!(u.positions(id(b"listed"), 8), 65 + 16);
+        // No piece holds a window of 21.
+        assert_eq!(u.positions(id(b"pieces"), 21), 0);
+        for bad in [
+            &b"pieces 104"[..],
+            b"pieces 104 20 20",
+            b"unknown 104 20,20",
+            b"whole 104 60,60",
+            b"whole 104 0,20",
+            b"whole 104 20,x",
+            b"whole 200 20,20",
+            b"pieces 104 20,20",
+        ] {
+            assert!(u.parse_segments(bad).is_err(), "{}", show(bad));
+        }
     }
 
     #[test]

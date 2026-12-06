@@ -99,6 +99,7 @@ def run(command, out, flags, meme, fasta, lengths, background, threads):
 
 def digest(out):
     files = [out / "binomial_thresholds.txt", *sorted((out / "fimohits").iterdir())]
+    files += [f for f in [out / "segments.txt"] if f.exists()]
     return {f.relative_to(out).as_posix(): hashlib.sha256(f.read_bytes()).hexdigest() for f in files}
 
 

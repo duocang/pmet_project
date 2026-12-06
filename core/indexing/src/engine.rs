@@ -158,7 +158,9 @@ impl Worker {
           motif.id
         )));
             }
-            let sites = strands * (length - width as u64 + 1);
+            // Windows over an ambiguous base are never scanned, so they are no
+            // sites either. A sequence with a hit has at least one.
+            let sites = strands * inputs.sequences.positions(record, length, width as u64);
             select::non_overlapping(&mut self.keys, width, options.top_k, &mut self.chosen);
             let model = &self.model;
             if self

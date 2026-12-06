@@ -52,6 +52,45 @@ pub struct Sequences {
     pub duplicates: usize,
 }
 
+impl Sequences {
+    /// Start positions of a `width` wide window on one strand of `record`
+    /// that a scan can score: those of a sequence of the `listed` length,
+    /// less the windows of the record that hold an ambiguous base.
+    pub fn positions(&self, record: &Record, listed: u64, width: u64) -> u64 {
+        let windows = |len: u64| (len + 1).saturating_sub(width);
+        let scanned: u64 = self.segments[record.segments.clone()]
+            .iter()
+            .map(|s| windows(u64::from(s.len)))
+            .sum();
+        let lost = windows(u64::from(record.len)) - scanned;
+        windows(listed).saturating_sub(lost)
+    }
+
+    /// The table of `segments.txt`: a line for every record with an ambiguous
+    /// base and something to scan, as `name`, its length and the lengths of
+    /// its unambiguous stretches.
+    pub fn segment_table(&self) -> Vec<u8> {
+        let mut out = Vec::new();
+        for record in &self.records {
+            let segments = &self.segments[record.segments.clone()];
+            let whole = segments.len() == 1 && segments[0].len == record.len;
+            if whole || segments.is_empty() {
+                continue;
+            }
+            out.extend_from_slice(&record.name);
+            out.extend_from_slice(format!("\t{}\t", record.len).as_bytes());
+            for (i, segment) in segments.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                out.extend_from_slice(segment.len.to_string().as_bytes());
+            }
+            out.push(b'\n');
+        }
+        out
+    }
+}
+
 pub fn read(path: &Path) -> Result<Sequences> {
     parse(&text::read_file(path)?, path)
 }

@@ -18,6 +18,7 @@ Usage: pmet_pair [options]
   -o DIR   output directory (default ./); writes DIR/temp_results.txt
   -s FILE  accepted and ignored
   -h       this help
+DIR/segments.txt of the index, if there, lists the sequences with ambiguous bases.
 ";
 
 #[derive(Debug)]
