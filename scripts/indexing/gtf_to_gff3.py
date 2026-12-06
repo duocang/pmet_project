@@ -9,7 +9,7 @@ gene and transcript rows are made from the rows below them. A gene with copies i
 several places gets a row for each, not one row spanning everything between them.
 
 A transcript id may stand for several alignments (RefSeq). Rows on another sequence,
-or an exon_number seen before, start a new copy: it gets its own gene row, which
+an exon_number seen before, or a second transcript row start a new copy: it gets its own gene row, which
 limits the promoters of its neighbours, and nothing else, as only the first place
 of a name is indexed. Two copies on one sequence without exon_number look like one
 transcript with a long intron and stay together.
@@ -26,7 +26,7 @@ ATTRIBUTE = re.compile(r'(\w+)\s+(?:"([^"]*)"|([^\s;]+))')
 
 def convert(path: Path, out) -> None:
     spans: dict[tuple, list] = {}    # (gene, transcript, chrom, copy): [start, end, strand, attributes]
-    copy_of: dict[str, list] = {}    # transcript: [chrom, exon numbers seen, copy]
+    copy_of: dict[str, list] = {}    # transcript: [chrom, exon numbers seen, copy, transcript row seen]
     written: set[tuple[str, str]] = set()
     coding: dict[str, list] = {}                # transcript: [chrom, strand, [(start, end)]]
     out.write("##gff-version 3\n")
@@ -44,11 +44,13 @@ def convert(path: Path, out) -> None:
             copy = 0
             if transcript:
                 number = attrs.get("exon_number") if kind == "exon" else None
-                state = copy_of.setdefault(transcript, [cols[0], set(), 0])
-                if state[0] != cols[0] or number in state[1]:
-                    state[:] = [cols[0], set(), state[2] + 1]
+                state = copy_of.setdefault(transcript, [cols[0], set(), 0, False])
+                # A second transcript row is a second alignment too: it has no exon_number.
+                if state[0] != cols[0] or number in state[1] or (kind == "transcript" and state[3]):
+                    state[:] = [cols[0], set(), state[2] + 1, False]
                 if number:
                     state[1].add(number)
+                state[3] = state[3] or kind == "transcript"
                 copy = state[2]
             # A gene row without a transcript must not widen the rows made here.
             if transcript or kind != "gene":

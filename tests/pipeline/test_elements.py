@@ -189,6 +189,22 @@ class ElementTests(unittest.TestCase):
                 self.assertEqual(parts, [("1", 1001), ("1", 1001), ("1", 1151), ("1", 1151)])
                 self.assertIn("NM_1", done.stderr)
 
+    def test_gtf_transcript_rows_of_two_alignments_start_two_copies(self):
+        # UCSC style: each alignment has its own transcript row, which carries no exon_number.
+        def copy(start):
+            ids = 'gene_id "A"; transcript_id "NM_1";'
+            return [f"1\tx\ttranscript\t{start}\t{start + 99}\t.\t+\t.\t{ids}",
+                    f"1\tx\texon\t{start}\t{start + 99}\t.\t+\t.\t{ids} exon_number \"1\";",
+                    f"1\tx\tCDS\t{start}\t{start + 99}\t.\t+\t.\t{ids} exon_number \"1\";"]
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text("\n".join(copy(1001) + copy(6001)) + "\n")
+        done = subprocess.run([sys.executable, "scripts/indexing/gtf_to_gff3.py", str(path)],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        rows = [line.split("\t") for line in done.stdout.splitlines() if not line.startswith("#")]
+        self.assertEqual(sorted((int(r[3]), int(r[4])) for r in rows if r[2] == "gene"), [(1001, 1100), (6001, 6100)])
+        self.assertEqual([(int(r[3]), int(r[4])) for r in rows if r[2] == "transcript"], [(1001, 1100)])
+        self.assertEqual(self.build(done.stdout.splitlines(), "--element", "mRNA", "--keep-utr"), {"A": dna(1001, 1100)})
+
     def test_a_name_used_in_two_places_is_not_joined_into_one_sequence(self):
         rows = (transcript("A", "A.1", "+", (1001, 1100), CDS=[(1001, 1100)])
                 + [r.replace("1\tx", "2\tx", 1) for r in transcript("A", "A.2", "-", (201, 400), CDS=[(201, 400)])])
