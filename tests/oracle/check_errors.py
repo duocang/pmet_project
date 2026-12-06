@@ -95,6 +95,8 @@ def pairing(binary):
             done, result = run(directory=copy, out=copy.name + "_out")
             check(label, done.returncode != 0 and not result.exists(), done.stderr)
 
+        broken("segment table naming an unknown gene", lambda d: (d / "segments.txt").write_text("nobody\t10\t4,4\n"))
+
         forward = work / "forward"
         shutil.copytree(index, forward)
         for f in (forward / "fimohits").iterdir():

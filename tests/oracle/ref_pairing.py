@@ -98,8 +98,18 @@ def binom_tail(m, n, p):
     return max(0.0, 1 - c)
 
 
-def best_score(pvals, length, w, strands):
-    n = strands * (length - w + 1)
+def positions(g, w):
+    """Window starts on one strand of gene `g` that the index scanned."""
+    windows = lambda n: max(0, n - w + 1)
+    everywhere = windows(G["lengths"][g])
+    if g not in G["gaps"]:
+        return everywhere
+    sequence, segments = G["gaps"][g]
+    return max(0, everywhere - (windows(sequence) - sum(windows(s) for s in segments)))
+
+
+def best_score(pvals, sites, strands):
+    n = strands * sites
     best, logsum = math.inf, 0.0
     for m, p in enumerate(sorted(pvals), 1):
         logsum += math.log(p)
@@ -144,6 +154,8 @@ def pairs_of(i):
             length = G["lengths"][g]
             if length < m1["w"] or length < m2["w"]:
                 die("promoter shorter than a motif")
+            if not positions(g, m1["w"]) or not positions(g, m2["w"]):
+                die("a gene has hits but no stretch as long as the motif")
             bad1, bad2 = set(), set()
             for x, p in enumerate(h1):
                 for y, q in enumerate(h2):
@@ -154,7 +166,7 @@ def pairs_of(i):
                 continue
             if bad1 or bad2:
                 ok = all(
-                    not bad or best_score([h[3] for t, h in enumerate(hits) if t not in bad], length, m["w"], m["strands"])
+                    not bad or best_score([h[3] for t, h in enumerate(hits) if t not in bad], positions(g, m["w"]), m["strands"])
                     <= m["threshold"] * (1 + 1e-12)
                     for m, hits, bad in ((m1, h1, bad1), (m2, h2, bad2)))
                 if not ok:
@@ -236,7 +248,12 @@ def main():
         motifs.append({"name": name, "w": w, "hits": hits, "prefix": prefix, "threshold": thresholds[name],
                        "strands": 1 if name in SINGLE_STRAND else 2})
 
-    G.update(args=a, motifs=motifs, lengths=lengths)
+    gaps = {}
+    if (root / "segments.txt").exists():        # only indexes of sequences with ambiguous bases
+        for line in (root / "segments.txt").read_text().splitlines():
+            name, sequence, listed = line.split()
+            gaps[gene_id[name]] = (int(sequence), [int(s) for s in listed.split(",")])
+    G.update(args=a, motifs=motifs, lengths=lengths, gaps=gaps)
     with multiprocessing.get_context("fork").Pool(a.t) as pool:
         results = [r for chunk in pool.map(pairs_of, range(len(motifs)), chunksize=1) for r in chunk]
 

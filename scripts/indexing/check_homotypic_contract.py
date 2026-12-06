@@ -179,6 +179,27 @@ def parse_promoter_lengths(
     return genes
 
 
+def check_segments(path: Path, prom_genes: set[str], violations: list[str]) -> None:
+    """The optional table of sequences with ambiguous bases (indexing spec, section 6)."""
+    if not path.is_file():
+        return
+    seen: set[str] = set()
+    for lineno, line in enumerate(path.read_text().splitlines(), 1):
+        cols = line.split("\t")
+        ok = len(cols) == 3 and cols[1].isdigit() and all(s.isdigit() and int(s) > 0 for s in cols[2].split(","))
+        if not ok:
+            fail(violations, f"{path.name}:{lineno}: expected gene, length and comma-separated segment lengths")
+            continue
+        gene, length, parts = cols[0], int(cols[1]), [int(s) for s in cols[2].split(",")]
+        if gene in seen:
+            fail(violations, f"{path.name}: duplicate gene '{gene}'")
+        seen.add(gene)
+        if gene not in prom_genes:
+            fail(violations, f"{path.name}:{lineno}: gene '{gene}' not in promoter_lengths.txt")
+        if sum(parts) + len(parts) - 1 > length:
+            fail(violations, f"{path.name}:{lineno}: segments are longer than the sequence")
+
+
 def check_fimohits_motifs(
     fimohits_dir: Path,
     expected_motifs: set[str],
@@ -281,6 +302,8 @@ def main() -> int:
             f"promoter_lengths.txt has {len(prom_genes - universe)} gene(s) "
             f"not in universe.txt; first: {missing}"
         )
+
+    check_segments(root / "segments.txt", prom_genes, violations)
 
     check_fimohits_motifs(
         root / "fimohits", set(motifs_thr), universe, violations

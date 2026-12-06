@@ -32,7 +32,7 @@ Goal: for each motif, build a small artifact recording "which promoters contain 
 3. **Motif scan.** `pmet_index` scans `promoter.fa` for each motif in the MEME library, following the FIMO method. One (motif, promoter) pair yields multiple "hits" with positions and per-hit p-values.
 4. **Per-promoter score (binomial threshold).** For each (motif, promoter):
    - Order hits by p-value (ties: position, then `+` strand) and keep, greedily, up to `maxk` hits that do not overlap each other. Take these best (lowest-p) hits (default `-k 5`). Compute their geometric-mean p-value `p_geo`.
-   - The number of possible motif start positions is `possibleLocations = 2 * (promoter_length - motif_length + 1)` (×2 for both strands).
+   - The number of possible motif start positions is `possibleLocations = 2 * (promoter_length - motif_length + 1)` (×2 for both strands). Windows that hold an ambiguous base (an N, such as the one joining two exons of an element) are never scanned and are left out of this number.
    - For each `n` from 1 to the number kept, compute the binomial tail probability `P(X ≥ n)` of seeing at least `n` hits with success rate `p_geo` over `possibleLocations` trials.
    - Take the **smallest** `P(X ≥ n)` as the promoter's score for this motif. This rewards "few but extreme hits" and "many moderate hits" symmetrically.
    - The score ranks promoters; it is not a calibrated p-value. The test takes `p_geo` as the success rate although the weakest of the `n` hits has a larger p-value, and the smallest of up to `maxk` tails is taken without correction. A weak hit beside a strong one can therefore improve the score: with 2000 locations, hits of p = 1e-8 and 1e-4 score 2e-6, a single hit of 1e-8 scores 2e-5, yet one hit of p ≤ 1e-4 is expected by chance in every fifth promoter of that size. Longer promoters gain more from this. It is the score of the original PMET and is kept so that results stay comparable.
@@ -104,7 +104,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
 3. **motif 扫描。** `pmet_index` 按 FIMO 的方法在 `promoter.fa` 上扫描 MEME 库里的每一个 motif。一个 (motif, 启动子) 对会得到多个 "hit"，带位置和单 hit 的 p 值。
 4. **per-promoter 打分（binomial 阈值）。** 对每个 (motif, 启动子)：
    - 按 p 值排序（并列时按位置，再按 `+` 链优先），贪心保留至多 `maxk` 个互不重叠的 hit。对这些最好（p 最小）的 hit（默认 `-k 5`）。算它们的几何平均 p 值 `p_geo`。
-   - 可能的 motif 起始位置数 `possibleLocations = 2 * (promoter_length - motif_length + 1)`（×2 是因为两条链都要扫）。
+   - 可能的 motif 起始位置数 `possibleLocations = 2 * (promoter_length - motif_length + 1)`（×2 是因为两条链都要扫）。含歧义碱基（N，例如元件流程里连接两个外显子的那个）的窗口从不扫描，不计入这个数。
    - 对 `n` 从 1 到保留个数，算二项尾概率 `P(X ≥ n)`，即在 `possibleLocations` 次试验里、成功率 `p_geo`、看到至少 `n` 次命中的概率。
    - 取**最小**的 `P(X ≥ n)` 作为这个启动子在这个 motif 下的得分。这种打分对"少而极强的 hit"和"多而中等的 hit"都给好分，对称友好。
    - 这个得分用来给启动子排序，不是校准过的 p 值。检验把 `p_geo` 当作成功率，而 `n` 个 hit 里最弱的那个 p 值比它大；对至多 `maxk` 个尾概率取最小值也没有校正。所以强 hit 旁边的一个弱 hit 能让得分变好：2000 个位置时，p = 1e-8 和 1e-4 两个 hit 得 2e-6，单独一个 1e-8 的 hit 得 2e-5，而这样长的启动子每五个就有一个会随机出现一个 p ≤ 1e-4 的 hit。启动子越长，得益越多。这是原版 PMET 的打分，为了结果可比而保留。

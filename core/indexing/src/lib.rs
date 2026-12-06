@@ -106,6 +106,7 @@ pub fn run(options: &Options) -> Result<()> {
         ));
     }
 
+    let segment_table = sequences.segment_table();
     let kmers = scan::kmer_codes(&sequences.codes);
     let name_ranks = engine::name_ranks(&sequences);
     let mut inputs = engine::Inputs {
@@ -122,11 +123,14 @@ pub fn run(options: &Options) -> Result<()> {
     // them is complete; those of an earlier run must not survive a failure, nor
     // should stale hit files from an earlier run remain for 0-hit motifs.
     let threshold_path = options.output.join("binomial_thresholds.txt");
-    match std::fs::remove_file(&threshold_path) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
-            return Err(Error::io("remove", &threshold_path, e))
+    let segment_path = options.output.join("segments.txt");
+    for path in [&threshold_path, &segment_path] {
+        match std::fs::remove_file(path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => {
+                return Err(Error::io("remove", path, e))
+            }
+            _ => {}
         }
-        _ => {}
     }
     if let Ok(entries) = std::fs::read_dir(&directory) {
         for entry in entries {
@@ -151,6 +155,11 @@ pub fn run(options: &Options) -> Result<()> {
             }
             None => say(format_args!("warning: motif '{}' has no hits", motif.id)),
         }
+    }
+    // Pairing rescores with the same site counts, so it needs to know which
+    // sequences hold ambiguous bases. Without any, there is no table.
+    if !segment_table.is_empty() {
+        output::write_file(&segment_path, &[&segment_table])?;
     }
     let partial = options.output.join("binomial_thresholds.txt.partial");
     output::write_file(&partial, &[&table])?;

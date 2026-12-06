@@ -88,7 +88,7 @@ class BackgroundTests(unittest.TestCase):
 
 
 class ContractTests(unittest.TestCase):
-    def check(self, motif: str, stem: str) -> subprocess.CompletedProcess:
+    def check(self, motif: str, stem: str, segments: str = "") -> subprocess.CompletedProcess:
         root = Path(tempfile.mkdtemp())
         (root / "fimohits").mkdir()
         (root / "fimohits" / f"{stem}.bin").write_bytes(b"PMETBN01")
@@ -96,12 +96,19 @@ class ContractTests(unittest.TestCase):
         (root / "IC.txt").write_text(f"{motif} 2.0 2.0\n")
         (root / "universe.txt").write_text("g\n")
         (root / "promoter_lengths.txt").write_text("g\t30\n")
+        if segments:
+            (root / "segments.txt").write_text(segments)
         return subprocess.run([sys.executable, str(REPO / "scripts/indexing/check_homotypic_contract.py"), str(root)],
                               capture_output=True, text=True)
 
     def test_a_hit_file_is_named_without_the_leading_plus_of_its_motif(self):
         done = self.check("+ABC", "ABC")
         self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_the_table_of_sequences_with_ambiguous_bases_is_checked(self):
+        self.assertEqual(self.check("ABC", "ABC", "g\t30\t10,19\n").returncode, 0)
+        for bad in ("h\t30\t10,19\n", "g\t30\t10,20\n", "g\t30\n", "g\t30\t10,x\n", "g\t30\t9\ng\t30\t9\n"):
+            self.assertEqual(self.check("ABC", "ABC", bad).returncode, 1, bad)
 
     def test_a_hit_file_of_another_motif_fails(self):
         self.assertEqual(self.check("ABC", "ABD").returncode, 1)
