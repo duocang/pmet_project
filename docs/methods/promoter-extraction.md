@@ -14,7 +14,7 @@ The TSS is the 5' end of the gene row: its start on the `+` strand, its end on t
 2. the end of the chromosome,
 3. another gene (`-v NoOverlap`, the default).
 
-It never resumes on the far side of that gene. Fewer than 20 bases, not counting `N`, is no promoter, and the gene is left out of the universe; genes of yours that are missing are listed in `genes_not_found.txt`.
+It never resumes on the far side of that gene. Fewer than 20 bases, not counting `N` and other ambiguous letters, is no promoter, and the gene is left out of the universe; genes of yours that are missing are listed in `genes_not_found.txt`.
 
 | Neighbour | `NoOverlap` promoter |
 |---|---|
@@ -47,7 +47,7 @@ TSS 是 gene 行的 5' 端：`+` 链取 start，`−` 链取 end。启动子从 
 2. 到达染色体末端；
 3. 碰到另一个基因（`-v NoOverlap`，默认）。
 
-停下后不会越过那个基因继续取。不足 20 bp（不计 `N`）视为没有启动子，该基因不进入 universe；你的基因列表里缺失的基因会写入 `genes_not_found.txt`。
+停下后不会越过那个基因继续取。不足 20 bp（不计 `N` 和其他歧义碱基）视为没有启动子，该基因不进入 universe；你的基因列表里缺失的基因会写入 `genes_not_found.txt`。
 
 | 邻近基因的位置 | `NoOverlap` 下的启动子 |
 |---|---|

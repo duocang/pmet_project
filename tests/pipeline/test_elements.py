@@ -338,6 +338,11 @@ class ElementTests(unittest.TestCase):
         genome = f">1\n{GENOME[:1000]}{'N' * 400}{GENOME[1400:]}\n"
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", genome=genome), {"B": dna(3001, 3100)})
 
+    def test_ambiguous_letters_other_than_n_are_not_sequence_either(self):
+        rows = self.EXON + transcript("B", "B.1", "+", (3001, 3100), exon=[(3001, 3100)])
+        genome = f">1\n{GENOME[:1000]}{'R' * 380}{GENOME[1380:]}\n"
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", genome=genome), {"B": dna(3001, 3100)})
+
     def test_gene_names_in_other_annotation_styles(self):
         def rows(gene, rna, attrs):
             return [f"1\tx\tgene\t1001\t1400\t.\t+\t.\tID={gene};{attrs}",

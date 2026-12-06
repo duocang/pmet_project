@@ -4,8 +4,9 @@
     interval_lengths.py <input.fasta> <usable.fasta> <lengths.tsv>
 
 The id is the header up to the first whitespace. Repeated ids keep the first
-record. Sequences with fewer than 20 known bases are left out: hardly any motif
-fits, so they would only pad the background.
+record. Sequences with fewer than 20 known bases (A, C, G, T or U; the scan
+skips every other letter) are left out: hardly any motif fits, so they would
+only pad the background.
 """
 
 from __future__ import annotations
@@ -46,7 +47,7 @@ def main() -> int:
     kept, dropped = 0, []
     with open(sys.argv[2], "w") as fasta, open(sys.argv[3], "w") as lengths:
         for name, sequence in records(Path(sys.argv[1])):
-            if len(sequence) - sequence.upper().count("N") < MIN_KNOWN:
+            if sum(sequence.count(base) for base in "ACGTUacgtu") < MIN_KNOWN:
                 dropped.append(name)
                 continue
             fasta.write(f">{name}\n{sequence}\n")

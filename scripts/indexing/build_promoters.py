@@ -193,8 +193,8 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
             found = promoters(rows, len(sequence), length, gap, overlap, utr)
             for gene, start, end in sorted(found, key=lambda item: (item[1], item[2], item[0].name)):
                 piece = sequence[start:end].decode("ascii")
-                if len(piece) - piece.upper().count("N") < MIN_LENGTH:
-                    continue  # assembly gap
+                if sum(piece.count(base) for base in "ACGTUacgtu") < MIN_LENGTH:
+                    continue  # assembly gap: the scan skips every other letter
                 if gene.strand == "-":
                     piece = piece.translate(COMPLEMENT)[::-1]
                 bed.write(f"{chrom}\t{start}\t{end}\t{gene.name}\t1\t{gene.strand}\n")

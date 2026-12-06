@@ -311,6 +311,13 @@ class SequenceTests(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, ":2: the sequence holds bytes that are not text"):
             extract(genome, gff(("1", "gene", 101, 150, "+", "gene_id=g")), Path(tempfile.mkdtemp()), length=50)
 
+    def test_ambiguous_letters_other_than_n_are_not_a_promoter_either(self):
+        out = Path(tempfile.mkdtemp())
+        genome = write(">1\n" + "R" * 81 + "A" * 19 + "C" * 100 + "y" * 80 + "A" * 20 + "C" * 100 + "\n")
+        path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
+        extract(genome, path, out, length=100)
+        self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+
     def test_annotation_of_another_assembly(self):
         genome, rows = write(">1\n" + "ACGT" * 50 + "\n"), "1\tx\tgene\t101\t150\t.\t+\t.\tgene_id=g\n"
         extract(genome, write("##sequence-region   1 1 200\n" + rows), Path(tempfile.mkdtemp()), length=50)

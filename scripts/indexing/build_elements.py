@@ -204,7 +204,8 @@ def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
 
 
 def known(piece: str) -> int:
-    return len(piece) - piece.upper().count("N")
+    """Bases the scan can read: it skips N and every other ambiguous letter."""
+    return sum(piece.count(base) for base in "ACGTUacgtu")
 
 
 def sequences(genome: Path, chosen: dict[str, list[Interval]], declared: dict[str, int]) -> tuple[dict[str, str], dict]:
