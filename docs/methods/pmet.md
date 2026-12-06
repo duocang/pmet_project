@@ -35,7 +35,7 @@ Goal: for each motif, build a small artifact recording "which promoters contain 
    - The number of possible motif start positions is `possibleLocations = 2 * (promoter_length - motif_length + 1)` (×2 for both strands).
    - For each `n` from 1 to the number kept, compute the binomial tail probability `P(X ≥ n)` of seeing at least `n` hits with success rate `p_geo` over `possibleLocations` trials.
    - Take the **smallest** `P(X ≥ n)` as the promoter's score for this motif. This rewards "few but extreme hits" and "many moderate hits" symmetrically.
-5. **Top-N filter.** For each motif, keep only the `topn` promoters (default `-n 5000`) with the smallest binomial scores. Write the score to `binomial_thresholds.txt` and the per-motif promoter list to `fimohits/<motif>.txt`.
+5. **Top-N filter.** For each motif, keep only the `topn` promoters (default `-n 5000`) with the smallest binomial scores, together with any that score exactly like the last of them: a promoter's name never decides whether it is kept, so a motif can keep more than `topn`. Write the score to `binomial_thresholds.txt` and the per-motif promoter list to `fimohits/<motif>.txt`.
 
 The artifacts written by this stage form the **homotypic contract** — see [`homotypic-contract.md`](homotypic-contract.md).
 
@@ -106,7 +106,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
    - 可能的 motif 起始位置数 `possibleLocations = 2 * (promoter_length - motif_length + 1)`（×2 是因为两条链都要扫）。
    - 对 `n` 从 1 到保留个数，算二项尾概率 `P(X ≥ n)`，即在 `possibleLocations` 次试验里、成功率 `p_geo`、看到至少 `n` 次命中的概率。
    - 取**最小**的 `P(X ≥ n)` 作为这个启动子在这个 motif 下的得分。这种打分对"少而极强的 hit"和"多而中等的 hit"都给好分，对称友好。
-5. **Top-N 过滤。** 每个 motif 只留打分最低（最显著）的 `topn` 个启动子（默认 `-n 5000`）。打分写入 `binomial_thresholds.txt`，per-motif 启动子清单写入 `fimohits/<motif>.txt`。
+5. **Top-N 过滤。** 每个 motif 只留打分最低（最显著）的 `topn` 个启动子（默认 `-n 5000`），与其中最后一个得分完全相同的也一并保留：启动子的名字不决定去留，所以保留数可以超过 `topn`。打分写入 `binomial_thresholds.txt`，per-motif 启动子清单写入 `fimohits/<motif>.txt`。
 
 这一阶段写出来的文件构成 **homotypic 契约** —— 见 [`homotypic-contract.md`](homotypic-contract.md)。
 

@@ -10,7 +10,7 @@ pub const USAGE: &str =
   --bgfile F | --bfile F   0-order background file (required)
   --thresh F               site p-value threshold (default 1e-4)
   --topk K                 non-overlapping hits kept per promoter (default 5)
-  --topn N                 promoters kept per motif (default 5000)
+  --topn N                 promoters kept per motif (default 5000), and those tied with the last
   --motif-pseudo F         pseudocount (default 0.1)
   --oc DIR | --o DIR       output directory (default fimo_out)
   --text-output            write text fimohits instead of binary

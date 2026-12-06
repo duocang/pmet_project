@@ -89,9 +89,13 @@ impl Worker {
             return Ok(None);
         }
         if self.candidates.len() > options.top_n {
-            self.candidates
+            // Sequences that score like the last one kept stay too: their names
+            // must not decide which of them the index holds.
+            let (_, last, _) = self
+                .candidates
                 .select_nth_unstable_by(options.top_n - 1, candidate_order);
-            self.candidates.truncate(options.top_n);
+            let cut = last.score;
+            self.candidates.retain(|c| c.score <= cut);
         }
         self.candidates.sort_unstable_by(candidate_order);
 

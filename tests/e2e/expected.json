@@ -1,10 +1,10 @@
 {
   "elements/indexing/universe.txt": "d67559e58c5df3c1444961aac8e12f56606548c73fd6b386654126e7a912b29f",
-  "elements/pairing/salt_top300/motif_output.txt": "311cb7f00ed32cfcc10ce5995d4a314794f091df6121a4d997d610c5834fbc49",
+  "elements/pairing/salt_top300/motif_output.txt": "89f29f3a110aa4f532746d8f7278fd421c2c2dad26abf77997c484e907db51b3",
   "intervals/indexing/IC.txt": "588043f919c7fa0527d5b4590e4c978c616fed9628dd3a5f1b38ed97b886cfa2",
-  "intervals/pairing/motif_output.txt": "33d278f647bbc7a5b45d189588c29001f2aa6ca056864a293185581789863328",
+  "intervals/pairing/motif_output.txt": "c5ab923e5c6ab1e9a8f85824fbc36827ab6bff9bb5886212e869b2bdf6a208d2",
   "pair/motif_output.txt": "350c531253b7b564d30b013d339fa6b7c918dd67855331132041ba82fb909414",
   "promoter/indexing/binomial_thresholds.txt": "5cb5e6ad1fa2254cd73d3321e4c03f7387452b7ca26948e8728afa8a83fd87be",
   "promoter/indexing/universe.txt": "e683078b2e97a2bd97ad5485bbd35b165254b77ac932707da202cd41bbfbb4c3",
-  "promoter/pairing/motif_output.txt": "0a35662b49a1fa9ab2bb584880a844e17617ac0c6f102815397bb9b796f3fd93"
+  "promoter/pairing/motif_output.txt": "58509eaf8d6e51dbcfc2ad0a3373f19edfdf191801975c7dc23d542bbb24b9ef"
 }

@@ -299,7 +299,9 @@ def run_motif(motif):
             score, kept = best_prefix(hits, a.topk, SHARED["lengths"][name], w, a.norc)
             top.append((score, name.encode(), name, kept))
     top.sort(key=lambda t: (t[0], t[1]))
-    top = top[:a.topn]
+    if len(top) > a.topn:       # sequences tied with the last one kept stay too
+        cut = top[a.topn - 1][0]
+        top = [t for t in top if t[0] <= cut]
     return motif["id"], top, raw
 
 
