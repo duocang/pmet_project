@@ -246,6 +246,21 @@ class ElementTests(unittest.TestCase):
                 self.assertEqual((tmp / "promoter.fa").read_text(), f">A\n{dna(1001, 1100)}\n")
                 self.assertRegex(done.stdout, r"1 gene\(s\) annotated in more than one place.*: A")
 
+    def test_a_name_used_twice_on_one_sequence_keeps_its_first_place(self):
+        def locus(gene, rna, start, end):
+            return [f"1\tx\tgene\t{start}\t{end}\t.\t+\t.\tID={gene};gene_id=D",
+                    f"1\tx\tmRNA\t{start}\t{end}\t.\t+\t.\tID={rna};Parent={gene}",
+                    f"1\tx\tCDS\t{start}\t{end}\t.\t+\t.\tParent={rna}"]
+        apart = locus("g1", "t1", 1001, 1100) + locus("g2", "t2", 5001, 5900)
+        overlapping = locus("g1", "t1", 1001, 1100) + locus("g2", "t2", 1051, 1300)
+        for strategy in ("longest", "merged"):
+            with self.subTest(strategy):
+                tmp, done = self.run_script(apart, "--element", "CDS", "--strategy", strategy)
+                self.assertEqual((tmp / "promoter.fa").read_text(), f">D\n{dna(1001, 1100)}\n")
+                self.assertRegex(done.stdout, r"1 gene\(s\) annotated in more than one place.*: D")
+        # Overlapping rows of one name are one gene, as for promoters.
+        self.assertEqual(self.build(overlapping, "--element", "CDS", "--strategy", "merged"), {"D": dna(1001, 1300)})
+
     def test_genes_left_out_are_counted_by_reason(self):
         rows = (transcript("OK", "OK.1", "+", (1001, 1100), CDS=[(1001, 1100)])
                 + transcript("SHORT", "S.1", "+", (2001, 2025), CDS=[(2001, 2025)])

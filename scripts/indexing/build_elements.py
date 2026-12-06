@@ -74,17 +74,22 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
                         continue
                     found[kind][transcript].add((cols[0], start - 1, end, cols[6]))
 
-    def gene_of(transcript: str) -> str:
+    def top_of(transcript: str) -> str:
         top, seen = transcript, set()
         while top in parent_of and top not in seen:
             seen.add(top)
             top = parent_of[top]
+        return top
+
+    def gene_of(transcript: str) -> str:
+        top = top_of(transcript)
         if top in names:
             return names[top]
         plain = re.sub(r"^(gene|transcript|rna)[:-]", "", top)
         # A transcript without a gene row: drop its isoform number, not the dots of the name.
         return re.sub(r"\.\d+$", "", plain) if top == transcript else plain
 
+    gene_of.top = top_of
     return found, declared, gene_of, home, elsewhere
 
 
@@ -124,11 +129,13 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
     genes left out because their parts lie on both strands (trans-splicing): the
     order of such parts is not in the annotation.
 
-    Such a gene keeps the transcripts on the sequence of its first one, as a
-    promoter is only made for the first gene row of a name.
+    Such a gene keeps the transcripts at the place of its first one, as a promoter
+    is only made for the first gene row of a name: those on the same sequence that
+    are below the same top row or, like gene rows of one name, overlap it.
     """
     isoforms: dict[str, list[str]] = defaultdict(list)
     repeated: set[str] = set()
+    place: dict[str, list] = {}     # gene: [top row, strand, start, end]
     for transcript in found[element]:
         if non_coding or transcript in found["CDS"]:
             gene = gene_of(transcript)
@@ -137,6 +144,14 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
             if isoforms[gene] and home[isoforms[gene][0]] != home[transcript]:
                 repeated.add(gene)
                 continue
+            parts = found[element][transcript] | found["CDS"].get(transcript, set())
+            top, strand = gene_of.top(transcript), next(iter(parts))[3]
+            start, end = min(i[1] for i in parts), max(i[2] for i in parts)
+            first = place.setdefault(gene, [top, strand, start, end])
+            if top != first[0] and not (strand == first[1] and start < first[3] and first[2] < end):
+                repeated.add(gene)
+                continue
+            first[2:] = min(first[2], start), max(first[3], end)
             isoforms[gene].append(transcript)
 
     def strands(parts: Iterable[Interval]) -> int:
