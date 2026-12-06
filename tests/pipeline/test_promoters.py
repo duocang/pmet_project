@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import gzip
+import io
 import json
 import os
 import random
@@ -294,6 +296,15 @@ class SequenceTests(unittest.TestCase):
         path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
         extract(genome, path, out, length=100)
         self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+
+    def test_genes_without_a_strand_are_reported_as_such(self):
+        genome = write(">1\n" + "ACGT" * 100 + "\n")
+        path = gff(("1", "gene", 101, 150, "+", "gene_id=ok"), ("1", "gene", 301, 350, ".", "gene_id=flat"))
+        report = io.StringIO()
+        with contextlib.redirect_stdout(report):
+            extract(genome, path, Path(tempfile.mkdtemp()), length=50)
+        self.assertIn("1 gene(s) without a strand", report.getvalue())
+        self.assertNotIn("free, known bases upstream", report.getvalue())
 
     def test_annotation_of_another_assembly(self):
         genome, rows = write(">1\n" + "ACGT" * 50 + "\n"), "1\tx\tgene\t101\t150\t.\t+\t.\tgene_id=g\n"

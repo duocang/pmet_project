@@ -179,7 +179,7 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
     genes = read_genes(gff3, id_key, strict)
     declared = declared_lengths(gff3)
     total = sum(g.name is not None for rows in genes.values() for g in rows)
-    kept = 0
+    kept = unstranded = 0
     with (out / "promoters.bed").open("w") as bed, (out / "promoters.fa").open("w") as fasta, \
             (out / "promoter_lengths.txt").open("w") as lengths, (out / "universe.txt").open("w") as universe:
         for chrom, sequence in read_fasta(genome):
@@ -187,6 +187,7 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
                 raise SystemExit(f"error: sequence {chrom} has {len(sequence)} bases, but {declared[chrom]} in the "
                                  "annotation: use a FASTA and a GFF3 of the same assembly")
             rows = genes.pop(chrom, [])
+            unstranded += sum(g.name is not None and g.strand not in ("+", "-") for g in rows)
             found = promoters(rows, len(sequence), length, gap, overlap, utr)
             for gene, start, end in sorted(found, key=lambda item: (item[1], item[2], item[0].name)):
                 piece = sequence[start:end].decode("ascii")
@@ -204,8 +205,10 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
     print(f"        {total} genes, {kept} with a promoter")
     if absent:
         print(f"        {absent} gene(s) on sequences missing from the FASTA: {', '.join(sorted(genes)[:5])}")
-    if total - absent - kept:
-        print(f"        {total - absent - kept} gene(s) without {MIN_LENGTH} free, known bases upstream"
+    if unstranded:
+        print(f"        {unstranded} gene(s) without a strand: they have no upstream side")
+    if total - absent - kept - unstranded:
+        print(f"        {total - absent - kept - unstranded} gene(s) without {MIN_LENGTH} free, known bases upstream"
               + ("" if overlap else "; AllowOverlap keeps most of them"))
     if not kept:
         raise SystemExit("error: no promoter found; check the gene id key, chromosome names and length")
