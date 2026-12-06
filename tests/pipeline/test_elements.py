@@ -259,6 +259,20 @@ class ElementTests(unittest.TestCase):
         self.assertRegex(done.stdout, r"1 gene\(s\) beyond the end of their sequence")
         self.assertRegex(done.stdout, r"1 gene\(s\) with fewer than 30 known bases")
 
+    def test_gene_with_parts_on_both_strands_is_left_out(self):
+        # Trans-spliced (rps12, nad1): the annotation does not say in which order the parts are read.
+        rows = transcript("OK", "OK.1", "+", (3001, 3100), CDS=[(3001, 3100)])
+        rows += transcript("T", "T.1", "+", (1001, 1100), CDS=[(1001, 1100)])
+        rows += [rows[-1].replace("1001\t1100\t.\t+", "2001\t2100\t.\t-")]
+        rows += transcript("M", "M.1", "+", (5001, 5100), CDS=[(5001, 5100)])
+        rows += transcript("M", "M.2", "-", (5051, 5200), CDS=[(5051, 5200)])
+        for strategy, left_out in (("longest", "T"), ("merged", "M, T")):
+            tmp, done = self.run_script(rows, "--element", "CDS", "--strategy", strategy)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertNotIn("T", (tmp / "universe.txt").read_text().split())
+            self.assertIn("3 genes,", done.stdout)
+            self.assertIn(f"gene(s) with parts on both strands left out: {left_out}", done.stdout)
+
     def test_swapped_ends(self):
         rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})

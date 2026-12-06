@@ -118,8 +118,10 @@ def add_utrs(found: dict, element: str) -> None:
 
 def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, strategy: str,
                    body_only: bool, non_coding: bool, home: dict[str, str],
-                   elsewhere: set[str]) -> tuple[dict[str, list[Interval]], list[str]]:
-    """The intervals of each gene, and the genes named in more than one place.
+                   elsewhere: set[str]) -> tuple[dict[str, list[Interval]], list[str], list[str]]:
+    """The intervals of each gene, the genes named in more than one place, and the
+    genes left out because their parts lie on both strands (trans-splicing): the
+    order of such parts is not in the annotation.
 
     Such a gene keeps the transcripts on the sequence of its first one, as a
     promoter is only made for the first gene row of a name.
@@ -136,10 +138,16 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
                 continue
             isoforms[gene].append(transcript)
 
+    def strands(parts: Iterable[Interval]) -> int:
+        return len({strand for *_, strand in parts})
+
+    def joined(parts: Iterable[Interval]) -> list[Interval]:
+        return union(parts) if strands(parts) == 1 else sorted(parts)    # a union would hide the second strand
+
     chosen: dict[str, list[Interval]] = {}
     for gene, transcripts in isoforms.items():
         if strategy == "merged":
-            chosen[gene] = union([i for t in transcripts for i in found[element][t]])
+            chosen[gene] = joined([i for t in transcripts for i in found[element][t]])
             continue
         # What is compared is what is written: without its UTRs, an mRNA is its coding span.
         def size(t: str) -> int:
@@ -147,11 +155,14 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
                 return max(i[2] for i in found["CDS"][t]) - min(i[1] for i in found["CDS"][t])
             return total(union(found[element][t]))
         best = min(transcripts, key=lambda t: (-size(t), t))
-        chosen[gene] = union(found[element][best])      # rows of one transcript may overlap (ribosomal slippage)
+        chosen[gene] = joined(found[element][best])     # rows of one transcript may overlap (ribosomal slippage)
         if body_only:
             cds = sorted(found["CDS"][best])
             chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])]
-    return chosen, sorted(repeated)
+    mixed = sorted(gene for gene, intervals in chosen.items() if strands(intervals) > 1)
+    for gene in mixed:
+        del chosen[gene]
+    return chosen, sorted(repeated), mixed
 
 
 def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
@@ -229,12 +240,14 @@ def main() -> int:
         add_utrs(features, args.element)
     if not features[args.element]:
         sys.exit(f"error: no {args.element} in {args.gff3}")
-    chosen, repeated = gene_intervals(features, gene_of, args.element, args.strategy, body_only, args.non_coding,
+    chosen, repeated, mixed = gene_intervals(features, gene_of, args.element, args.strategy, body_only, args.non_coding,
                                       home, elsewhere)
-    if not chosen:
+    if not chosen and not mixed:
         sys.exit(f"error: no transcript in {args.gff3} has both {args.element} and CDS rows")
     found, left_out = sequences(args.genome, chosen, declared)
-    print(f"        {len(chosen)} genes, {len(found)} with a sequence")
+    print(f"        {len(chosen) + len(mixed)} genes, {len(found)} with a sequence")
+    if mixed:
+        print(f"        {len(mixed)} gene(s) with parts on both strands left out: {', '.join(mixed[:5])}")
     absent, names = left_out["absent"]
     if absent:
         print(f"        {len(absent)} gene(s) on sequences missing from the FASTA: {', '.join(names[:5])}")
