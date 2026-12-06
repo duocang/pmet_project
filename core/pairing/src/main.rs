@@ -26,7 +26,8 @@ fn run(opts: &cli::Options) -> Result<()> {
     let start = Instant::now();
     output::remove_previous(&opts.out_dir)?;
     let in_index = |name: &std::path::Path| opts.index_dir.join(name);
-    let universe = inputs::Universe::load(&in_index(&opts.promoter_name))?;
+    let mut universe = inputs::Universe::load(&in_index(&opts.promoter_name))?;
+    universe.load_segments(&opts.index_dir.join("segments.txt"))?;
     let thresholds = inputs::load_thresholds(&in_index(&opts.threshold_name))?;
     let ic = inputs::load_ic(&in_index(&opts.ic_name))?;
     let clusters = inputs::Clusters::load(&opts.genes_file, &universe)?;

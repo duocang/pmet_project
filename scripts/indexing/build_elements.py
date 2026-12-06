@@ -3,7 +3,8 @@
 
 A gene's intervals are joined in transcript order with one N between them. The
 scanner skips any window holding an N, so no motif hit spans a junction and each
-gene is scored once, however many fragments it has.
+gene is scored once, however many fragments it has. Those windows are no sites
+of the score either: pmet_index lists the fragment lengths in segments.txt.
 
 Only transcripts with a CDS count; --non-coding also takes the exons of others.
 

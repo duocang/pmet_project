@@ -177,16 +177,16 @@ impl Engine<'_> {
     fn score_passes(
         &self,
         motif: &Motif,
-        length: u32,
+        gene: usize,
         survivors: impl Iterator<Item = f64>,
     ) -> bool {
-        let sites = motif.strands * (u64::from(length - motif.width) + 1);
+        let sites = motif.strands * self.universe.positions(gene, motif.width);
         let limit = motif.threshold * (1.0 + 1e-12);
         stats::score_within(survivors, sites, limit)
     }
 
     /// `score_passes` for the hits of a gene selected by `mask`, memoised.
-    fn masked_passes(&self, m: usize, entry: usize, length: u32, mask: u64) -> bool {
+    fn masked_passes(&self, m: usize, entry: usize, gene: usize, mask: u64) -> bool {
         let motif = &self.motifs[m];
         let pvalues = &motif.pvalues[motif.hit_range(entry)];
         let selected = || {
@@ -197,14 +197,14 @@ impl Engine<'_> {
                 .map(|(_, &p)| p)
         };
         if pvalues.len() > CACHED_HITS {
-            return self.score_passes(motif, length, selected());
+            return self.score_passes(motif, gene, selected());
         }
         // The verdict is a pure function of the key, so racing writers agree.
         let word = &self.verdicts[m][entry];
         let shift = 2 * mask;
         match word.load(Ordering::Relaxed) >> shift & 3 {
             0 => {
-                let pass = self.score_passes(motif, length, selected());
+                let pass = self.score_passes(motif, gene, selected());
                 word.fetch_or((2 | u64::from(pass)) << shift, Ordering::Relaxed);
                 pass
             }
@@ -221,13 +221,13 @@ impl Engine<'_> {
         ei: usize,
         j: usize,
         ej: usize,
-        length: u32,
+        gene: usize,
     ) -> bool {
         let (a, b) = (&self.motifs[i], &self.motifs[j]);
         let (ra, rb) = (a.hit_range(ei), b.hit_range(ej));
         let (hits_a, hits_b) = (&a.positions[ra], &b.positions[rb]);
         if hits_a.len() > 64 || hits_b.len() > 64 {
-            return self.keeps_many(s, i, ei, j, ej, length);
+            return self.keeps_many(s, i, ei, j, ej, gene);
         }
         let (drop_a, drop_b) = s.table.dropped(hits_a, hits_b);
         if drop_a | drop_b == 0 {
@@ -238,8 +238,8 @@ impl Engine<'_> {
         let left_b = all(hits_b.len()) & !drop_b;
         left_a != 0
             && left_b != 0
-            && (drop_a == 0 || self.masked_passes(i, ei, length, left_a))
-            && (drop_b == 0 || self.masked_passes(j, ej, length, left_b))
+            && (drop_a == 0 || self.masked_passes(i, ei, gene, left_a))
+            && (drop_b == 0 || self.masked_passes(j, ej, gene, left_b))
     }
 
     #[cold]
@@ -250,7 +250,7 @@ impl Engine<'_> {
         ei: usize,
         j: usize,
         ej: usize,
-        length: u32,
+        gene: usize,
     ) -> bool {
         let (a, b) = (&self.motifs[i], &self.motifs[j]);
         let (ra, rb) = (a.hit_range(ei), b.hit_range(ej));
@@ -276,7 +276,7 @@ impl Engine<'_> {
                     .filter(|(_, &d)| !d)
                     .map(|(&p, _)| p),
             );
-            self.score_passes(motif, length, s.survivors.iter().copied())
+            self.score_passes(motif, gene, s.survivors.iter().copied())
         })
     }
 
@@ -304,7 +304,19 @@ impl Engine<'_> {
                         motif.width
                     ));
                 }
-                if self.keeps(s, i, a.entry(w, bit), j, b.entry(w, bit), length) {
+                // A gene with hits has a place for them: anything else means
+                // that the hits and the segment table are not of one index.
+                for motif in [a, b] {
+                    if self.universe.positions(gene, motif.width) == 0 {
+                        return Err(format!(
+                            "gene '{}' has hits of motif '{}' (width {}) but no stretch of its sequence is that long",
+                            show(&self.universe.names[gene]),
+                            show(&motif.name),
+                            motif.width
+                        ));
+                    }
+                }
+                if self.keeps(s, i, a.entry(w, bit), j, b.entry(w, bit), gene) {
                     shared += 1;
                     for &(cluster, local) in self.clusters.memberships(gene) {
                         s.found[cluster as usize].push(local);
@@ -483,6 +495,43 @@ mod tests {
             let r = run(&u, &clusters, &[a, b], &settings).unwrap();
             assert_eq!(r.row(0, 1, 0).shared, shared, "{strands} strand(s)");
         }
+    }
+
+    /// As above with both strands: the surviving hit of "a", p = 1e-3, scores
+    /// 0.63 among the 994 sites of a whole promoter of 500, and 0.18 among the
+    /// 202 left when its sequence is a hundred stretches of 4 joined by N.
+    #[test]
+    fn windows_over_ambiguous_bases_are_no_sites() {
+        let clusters_of = |u: &Universe| Clusters::parse(b"c g000\n", u).unwrap();
+        let settings = Settings {
+            threads: 1,
+            ic_threshold: 4.0,
+        };
+        let pieces = format!("g000\t499\t{}\n", vec!["4"; 100].join(","));
+        for (segments, shared) in [(pieces.as_str(), 1), ("", 0)] {
+            let mut u = universe();
+            u.parse_segments(segments.as_bytes()).unwrap();
+            let a = motif_from_text(
+                &u,
+                "a g000 10 13 + 1 1e-6\na g000 100 103 + 1 1e-3\n",
+                &[2.0; 4],
+                0.5,
+            );
+            let b = motif_from_text(
+                &u,
+                "b g000 10 13 + 1 1e-6\nb g000 200 203 + 1 1e-6\n",
+                &[2.0; 4],
+                0.5,
+            );
+            let r = run(&u, &clusters_of(&u), &[a, b], &settings).unwrap();
+            assert_eq!(r.row(0, 1, 0).shared, shared);
+        }
+        // Hits on a gene without a stretch as long as the motif: not one index.
+        let mut u = universe();
+        u.parse_segments(b"g000\t500\t2,2\n").unwrap();
+        let a = motif_from_text(&u, "a g000 10 13 + 1 1e-6\n", &[2.0; 4], 0.5);
+        let b = motif_from_text(&u, "b g000 50 53 + 1 1e-6\n", &[2.0; 4], 0.5);
+        assert!(run(&u, &clusters_of(&u), &[a, b], &settings).is_err());
     }
 
     /// Nothing may carry over from one cluster to the next: a cluster without a

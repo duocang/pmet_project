@@ -76,7 +76,7 @@
 
 1. 排序：按 `(pval 升序, start 升序, strand '+' 在前)`。这是全序。
 2. 去重叠：按序贪心，保留与所有已保留 hit 都不重叠的 hit（闭区间 `[start, stop]` 有公共坐标即重叠，与链无关），保留满 K 个即停。没有任何 hit 的序列不参与。
-3. 位点总数：`n = 2 × (L − w + 1)`（`--norc` 时为 `L − w + 1`），L 取 promoter_lengths。
+3. 位点总数：只算扫描得到的窗口。记 `win(x) = max(0, x − w + 1)`，L 为 promoter_lengths 给出的长度，ℓ 为序列实际长度，s₁…s_k 为序列中不含歧义碱基的各段长度，则每条链的位点数 `pos = win(L) − (win(ℓ) − Σ win(s_i))`，`n = 2 × pos`（`--norc` 时 `n = pos`）。没有歧义碱基时 `pos = L − w + 1`。覆盖歧义碱基的窗口从不打分，把它们算作位点会压低含 N 的序列（例如用 N 拼接的多外显子基因）的得分。
 4. 对前缀长度 m = 1..保留数：`gm = round10(exp((Σ_{j<=m} ln pval_j) / m))`（累加顺序即排序顺序）；`P_m = round10(tail(m, n, gm))`。
 5. 取最小的 `P_m`，并列时取最短前缀。该值为序列得分；只输出这个最佳前缀内的 hit。
 
@@ -102,6 +102,8 @@
 ```
 <motif_id>\t<seq_name>\t<start>\t<stop>\t<strand>\t<score %.10e>\t<pval %.10e>\n
 ```
+
+`segments.txt`：供 pairing 用同样的位点数重新打分。按 FASTA 记录顺序，每条含歧义碱基且至少有一段可扫描的序列一行：`<name>\t<序列实际长度>\t<各无歧义段长度，逗号分隔>\n`。没有这样的序列时不写该文件；开始时先删除目录里已有的 `segments.txt`，并在 `binomial_thresholds.txt` 之前写出。
 
 `binomial_thresholds.txt`：按 motif 在 MEME 文件中的顺序，每行 `<motif_id>\t<阈值 %.15e>\n`。
 

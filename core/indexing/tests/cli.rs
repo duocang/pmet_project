@@ -206,3 +206,58 @@ fn sequences_tied_at_the_top_n_cut_are_all_kept() {
     assert_eq!((three, threshold_three), (two, threshold_two));
     assert_eq!(names("1").0, ["best"]);
 }
+
+/// The same site on 104 bases, once whole and once in five pieces of 20 joined
+/// by N. A window of 8 fits 97 times in the first and 5 * 13 = 65 times in the
+/// second, so the second scores better and is the one a top one keeps.
+#[test]
+fn only_windows_that_can_be_scanned_count_as_sites() {
+    let dir = scratch("sites");
+    let t = "T".repeat(20);
+    let piece = format!("TTTTTACGTACGT{}", "T".repeat(7));
+    std::fs::write(
+        dir.join("m.meme"),
+        "MOTIF M\nletter-probability matrix: alength= 4 w= 8\n\
+         1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n",
+    )
+    .unwrap();
+    std::fs::write(
+        dir.join("s.fa"),
+        format!(">whole\n{piece}{t}{t}{t}{t}TTTT\n>pieces\n{piece}N{t}N{t}N{t}N{t}\n"),
+    )
+    .unwrap();
+    std::fs::write(dir.join("s.len"), "whole 104\npieces 104\n").unwrap();
+    std::fs::write(dir.join("bg"), "A 0.25\nC 0.25\nG 0.25\nT 0.25\n").unwrap();
+    let out = dir.join("out");
+    let run = Command::new(env!("CARGO_BIN_EXE_pmet_index"))
+        .args(["--text-output", "--topn", "1", "--bgfile"])
+        .arg(dir.join("bg"))
+        .arg("--oc")
+        .arg(&out)
+        .args([dir.join("m.meme"), dir.join("s.fa"), dir.join("s.len")])
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+    let hits = std::fs::read_to_string(out.join("fimohits/M.txt")).unwrap();
+    assert!(hits.starts_with("M\tpieces\t6\t13\t+"), "{hits}");
+    assert_eq!(hits.lines().count(), 1);
+    // 1 - (1 - p)^130 for the reported p = 1.525878906e-05, to ten digits.
+    let threshold = std::fs::read_to_string(out.join("binomial_thresholds.txt")).unwrap();
+    assert_eq!(threshold, "M\t1.981691563000000e-03\n");
+    // Only the sequence with ambiguous bases is listed.
+    let segments = std::fs::read_to_string(out.join("segments.txt")).unwrap();
+    assert_eq!(segments, "pieces\t104\t20,20,20,20,20\n");
+    // A rerun on sequences without ambiguous bases leaves no stale table.
+    std::fs::write(dir.join("s.fa"), format!(">whole\n{piece}{t}{t}{t}{t}TTTT\n")).unwrap();
+    std::fs::write(dir.join("s.len"), "whole 104\n").unwrap();
+    let run = Command::new(env!("CARGO_BIN_EXE_pmet_index"))
+        .arg("--bgfile")
+        .arg(dir.join("bg"))
+        .arg("--oc")
+        .arg(&out)
+        .args([dir.join("m.meme"), dir.join("s.fa"), dir.join("s.len")])
+        .output()
+        .unwrap();
+    assert!(run.status.success(), "{run:?}");
+    assert!(!out.join("segments.txt").exists());
+}

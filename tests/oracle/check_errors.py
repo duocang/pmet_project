@@ -95,6 +95,8 @@ def pairing(binary):
             done, result = run(directory=copy, out=copy.name + "_out")
             check(label, done.returncode != 0 and not result.exists(), done.stderr)
 
+        broken("segment table naming an unknown gene", lambda d: (d / "segments.txt").write_text("nobody\t10\t4,4\n"))
+
         hits = sorted(p.name for p in (index / "fimohits").iterdir())[0]
         broken("NUL byte in a hit file", lambda d: (d / "fimohits" / hits).write_bytes(
             (d / "fimohits" / hits).read_bytes().replace(b"\n", b"\n\0", 1)))

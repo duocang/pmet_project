@@ -36,7 +36,7 @@ Codifying the contract here gives three concrete things:
 2. **A fail-fast validator**: [`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) runs at the end of every indexing pipeline and crashes immediately if the shape is wrong — rather than passing a bad index downstream and waiting for pairing to misbehave.
 3. **A reference** for downstream consumers (the Python audit code, anyone reading an index manually with `head` / `awk`).
 
-The contract is **flat**: only the four top-level files + `fimohits/` are part of it. Pipelines may write other intermediate files (`memefiles/`, `genome_stripped.fa`, etc.) but **nothing outside the producing pipeline may rely on them** — they're scratch and could disappear in a refactor without warning.
+The contract is **flat**: only the four top-level files, the optional `segments.txt` and `fimohits/` are part of it. Pipelines may write other intermediate files (`memefiles/`, `genome_stripped.fa`, etc.) but **nothing outside the producing pipeline may rely on them** — they're scratch and could disappear in a refactor without warning.
 
 <a id="en-2"></a>
 
@@ -48,6 +48,7 @@ $homotypic_output/
 ├── binomial_thresholds.txt    required, deterministic
 ├── IC.txt                     required, deterministic
 ├── universe.txt               required, deterministic
+├── segments.txt               only if a sequence holds ambiguous bases
 └── fimohits/
     └── <motif>.bin            required, one file per motif with a hit (older indexes: .txt)
 ```
@@ -87,6 +88,13 @@ $homotypic_output/
 - Format: one gene ID per line, no header, ASCII.
 - Lines: unique gene IDs that survived the indexing universe filter (length ≥ minimum, valid coordinates, etc.).
 - Used by: the workflows, to drop genes of the user's list that the index does not hold (exact match).
+
+### `segments.txt` (optional)
+
+- Written by `pmet_index` when a sequence holds ambiguous bases (N), such as the N that joins the fragments of an element; absent otherwise, and absent from indexes made before it existed.
+- Columns (TAB-separated, **no header**): `gene_id`; the length of its sequence; the lengths of its stretches without ambiguous bases, comma-separated.
+- One line per such gene; every gene must be in `promoter_lengths.txt`.
+- Used by: pairing, which reads it from the index directory to count the same scannable sites as indexing did. Without the file every gene counts `length − width + 1` positions per strand.
 
 ### `fimohits/<motif>.bin` (older indexes: `.txt`)
 
@@ -165,7 +173,7 @@ pairing 二进制（`build/pmet_pair`）假定一个固定形态：顶层 4 个�
 2. **一份 fail-fast validator**：[`scripts/indexing/check_homotypic_contract.py`](../../scripts/indexing/check_homotypic_contract.py) 在每条 indexing pipeline 末尾跑一次，形态不对立刻挂 —— 而不是把坏索引传到下游、等 pairing 出怪事。
 3. **一份参考**：给下游消费者（Python 审计代码、用 `head` / `awk` 手翻索引的人）。
 
-契约是**扁平**的：只有那 4 个顶层文件 + `fimohits/` 算契约的一部分。Pipeline 写其它中间文件（`memefiles/`、`genome_stripped.fa` 等）随意，但**写它们的那条 pipeline 之外，谁都不能依赖** —— 那些是 scratch，下次重构可能不打招呼就消失。
+契约是**扁平**的：只有那 4 个顶层文件、可选的 `segments.txt` 和 `fimohits/` 算契约的一部分。Pipeline 写其它中间文件（`memefiles/`、`genome_stripped.fa` 等）随意，但**写它们的那条 pipeline 之外，谁都不能依赖** —— 那些是 scratch，下次重构可能不打招呼就消失。
 
 <a id="cn-2"></a>
 
@@ -177,6 +185,7 @@ $homotypic_output/
 ├── binomial_thresholds.txt    必需，确定性
 ├── IC.txt                     必需，确定性
 ├── universe.txt               必需，确定性
+├── segments.txt               仅当有序列含歧义碱基时存在
 └── fimohits/
     └── <motif>.bin            必需，每个有命中的 motif 一份（旧索引为 .txt）
 ```
@@ -216,6 +225,13 @@ $homotypic_output/
 - 格式：每行一个 gene ID，无表头，ASCII。
 - 行：indexing universe 过滤后留下的、唯一的 gene ID（长度 ≥ 最小值、坐标合法等）。
 - 谁用：各流程在配对之前用它去掉基因列表里索引没有的基因（完全匹配）。
+
+### `segments.txt`（可选）
+
+- 有序列含歧义碱基（N，例如元件流程里连接各片段的 N）时由 `pmet_index` 写出；否则不存在，旧索引里也没有。
+- 列（TAB 分隔，**无表头**）：`gene_id`；序列长度；各无歧义段的长度，逗号分隔。
+- 每个这样的基因一行；基因必须在 `promoter_lengths.txt` 里。
+- 谁用：pairing 从索引目录读取它，按与 indexing 相同的可扫描位点数重新打分。没有该文件时，每个基因每条链按 `length − width + 1` 个位置计算。
 
 ### `fimohits/<motif>.bin`（旧索引为 `.txt`）
 
