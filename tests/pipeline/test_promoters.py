@@ -214,6 +214,10 @@ class AnnotationTests(unittest.TestCase):
         path = gff(("1", "gene", 2001, 2500, "+", "ID=g"), ("1", "gene", 1951, 2400, "+", "ID=g"))
         self.assertEqual(read_genes(path, "ID=")["1"], [Gene("g", 1950, 2500, "+", None)])
 
+    def test_overlapping_rows_of_one_name_on_two_strands_are_one_gene(self):
+        path = gff(("1", "gene", 2001, 2500, "+", "ID=x1;gene_id=A"), ("1", "gene", 1901, 2100, "-", "ID=x2;gene_id=A"))
+        self.assertEqual(read_genes(path, "gene_id=")["1"], [Gene("A", 1900, 2500, "+", None)])
+
     def test_one_gene_listed_by_two_sources(self):
         path = gff(("1", "gene", 2001, 2500, "+", "ID=x1;gene_id=A"), ("1", "gene", 1951, 2400, "+", "ID=x2;gene_id=A"),
                    ("1", "exon", 1951, 2000, "+", "Parent=x2"), ("1", "CDS", 2101, 2200, "+", "Parent=x1"))

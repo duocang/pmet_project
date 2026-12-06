@@ -81,10 +81,11 @@ def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[
     rows = [row for row in rows if not gene_ids.intersection(row[6].get("Parent", "").split(","))]
     names = [name_of(row[5], row[6]) for row in rows]
     tops = {row[6]["ID"]: name for row, name in zip(rows, names) if "ID" in row[6]}
-    # Overlapping rows with one name are one gene.
+    # Overlapping rows with one name are one gene, on the strand of the first: a
+    # row on the other strand would cover its namesake's TSS and take its promoter.
     merged: dict[tuple, int] = {}
     for i, row in enumerate(rows):
-        key = (row[0], row[3], names[i] or i)
+        key = (row[0], names[i] or i)
         first = rows[merged.setdefault(key, i)]
         if first is not row and row[1] < first[2] and first[1] < row[2]:
             rows[merged[key]] = (first[0], min(first[1], row[1]), max(first[2], row[2]), *first[3:])
