@@ -1,6 +1,6 @@
 # PMET — Paired Motif Enrichment Tool
 
-**[English](#en) · [漢字](#Hanzi)**
+**[English](#en) · [漢字](#hanzi)**
 
 <a id="en"></a>
 
