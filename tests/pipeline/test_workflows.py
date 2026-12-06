@@ -168,6 +168,10 @@ class GeneFilterTests(unittest.TestCase):
         self.assertEqual(self.filter("guard cell\tAT1\nguard cell AT2\na/b\tAT1\n")[0],
                          "guard_cell\tAT1\nguard_cell\tAT2\na_b\tAT1\n")
 
+    def test_clusters_that_would_share_a_name_are_rejected(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.filter("a b\tAT1\na_b\tAT2\n")
+
     def test_empty_middle_tab_column_does_not_produce_empty_cluster(self):
         self.assertEqual(self.filter("AT1\t\tclA\nAT2\t\n")[0], "clA\tAT1\ngenes\tAT2\n")
 

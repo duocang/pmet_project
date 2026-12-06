@@ -174,6 +174,7 @@ gene_match='
     function add(x) { known[x] = 1; alias[bare(x)] = x }
     function indexed(x) { return (x in known) ? x : (bare(x) in alias) ? alias[bare(x)] : x }
 '
+# Two clusters that would be written under one name stop the run.
 # Split a gene list into rows naming an indexed gene (exact match), written as
 # "cluster<TAB>gene", and the rest. The engine splits at any white space and uses
 # the cluster in a file name. Rows are "cluster gene", "gene<TAB>cluster" or "gene".
@@ -202,8 +203,19 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
                 for (i = 2; i <= n && cluster == ""; i++) if (f[i] != "") cluster = f[i]
             }
             if (cluster == "") cluster = "genes"
+            given = cluster
             gsub(/[ \/]+/, "_", cluster)
+            if ((cluster in written) && written[cluster] != given) {
+                printf "error: clusters \"%s\" and \"%s\" would both be written as \"%s\"; rename one\n",
+                    written[cluster], given, cluster > "/dev/stderr"
+                failed = 1
+                exit
+            }
+            written[cluster] = given
             print cluster "\t" f[g] > used
+        }
+        END {
+            if (failed) exit 1
         }
     ' pass=1 "$2" pass=2 "$1" pass=3 "$1"
 }
