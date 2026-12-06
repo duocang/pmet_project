@@ -35,6 +35,7 @@ Goal: for each motif, build a small artifact recording "which promoters contain 
    - The number of possible motif start positions is `possibleLocations = 2 * (promoter_length - motif_length + 1)` (×2 for both strands).
    - For each `n` from 1 to the number kept, compute the binomial tail probability `P(X ≥ n)` of seeing at least `n` hits with success rate `p_geo` over `possibleLocations` trials.
    - Take the **smallest** `P(X ≥ n)` as the promoter's score for this motif. This rewards "few but extreme hits" and "many moderate hits" symmetrically.
+   - The score ranks promoters; it is not a calibrated p-value. The test takes `p_geo` as the success rate although the weakest of the `n` hits has a larger p-value, and the smallest of up to `maxk` tails is taken without correction. A weak hit beside a strong one can therefore improve the score: with 2000 locations, hits of p = 1e-8 and 1e-4 score 2e-6, a single hit of 1e-8 scores 2e-5, yet one hit of p ≤ 1e-4 is expected by chance in every fifth promoter of that size. Longer promoters gain more from this. It is the score of the original PMET and is kept so that results stay comparable.
 5. **Top-N filter.** For each motif, keep only the `topn` promoters (default `-n 5000`) with the smallest binomial scores, together with any that score exactly like the last of them: a promoter's name never decides whether it is kept, so a motif can keep more than `topn`. Write the score to `binomial_thresholds.txt` and the per-motif promoter list to `fimohits/<motif>.txt`.
 
 The artifacts written by this stage form the **homotypic contract** — see [`homotypic-contract.md`](homotypic-contract.md).
@@ -106,6 +107,7 @@ PMET 回答：*在某个目标基因集合的启动子里，哪些转录因子 m
    - 可能的 motif 起始位置数 `possibleLocations = 2 * (promoter_length - motif_length + 1)`（×2 是因为两条链都要扫）。
    - 对 `n` 从 1 到保留个数，算二项尾概率 `P(X ≥ n)`，即在 `possibleLocations` 次试验里、成功率 `p_geo`、看到至少 `n` 次命中的概率。
    - 取**最小**的 `P(X ≥ n)` 作为这个启动子在这个 motif 下的得分。这种打分对"少而极强的 hit"和"多而中等的 hit"都给好分，对称友好。
+   - 这个得分用来给启动子排序，不是校准过的 p 值。检验把 `p_geo` 当作成功率，而 `n` 个 hit 里最弱的那个 p 值比它大；对至多 `maxk` 个尾概率取最小值也没有校正。所以强 hit 旁边的一个弱 hit 能让得分变好：2000 个位置时，p = 1e-8 和 1e-4 两个 hit 得 2e-6，单独一个 1e-8 的 hit 得 2e-5，而这样长的启动子每五个就有一个会随机出现一个 p ≤ 1e-4 的 hit。启动子越长，得益越多。这是原版 PMET 的打分，为了结果可比而保留。
 5. **Top-N 过滤。** 每个 motif 只留打分最低（最显著）的 `topn` 个启动子（默认 `-n 5000`），与其中最后一个得分完全相同的也一并保留：启动子的名字不决定去留，所以保留数可以超过 `topn`。打分写入 `binomial_thresholds.txt`，per-motif 启动子清单写入 `fimohits/<motif>.txt`。
 
 这一阶段写出来的文件构成 **homotypic 契约** —— 见 [`homotypic-contract.md`](homotypic-contract.md)。
