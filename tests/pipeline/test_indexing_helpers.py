@@ -55,5 +55,25 @@ class BackgroundTests(unittest.TestCase):
                          ["3.495e-01", "1.505e-01", "1.505e-01", "3.495e-01"])
 
 
+class ContractTests(unittest.TestCase):
+    def check(self, motif: str, stem: str) -> subprocess.CompletedProcess:
+        root = Path(tempfile.mkdtemp())
+        (root / "fimohits").mkdir()
+        (root / "fimohits" / f"{stem}.bin").write_bytes(b"PMETBN01")
+        (root / "binomial_thresholds.txt").write_text(f"{motif}\t1e-3\n")
+        (root / "IC.txt").write_text(f"{motif} 2.0 2.0\n")
+        (root / "universe.txt").write_text("g\n")
+        (root / "promoter_lengths.txt").write_text("g\t30\n")
+        return subprocess.run([sys.executable, str(REPO / "scripts/indexing/check_homotypic_contract.py"), str(root)],
+                              capture_output=True, text=True)
+
+    def test_a_hit_file_is_named_without_the_leading_plus_of_its_motif(self):
+        done = self.check("+ABC", "ABC")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_hit_file_of_another_motif_fails(self):
+        self.assertEqual(self.check("ABC", "ABD").returncode, 1)
+
+
 if __name__ == "__main__":
     unittest.main()
