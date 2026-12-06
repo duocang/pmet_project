@@ -93,6 +93,16 @@ def pairing(binary):
             done, result = run(directory=copy, out=copy.name + "_out")
             check(label, done.returncode != 0 and not result.exists(), done.stderr)
 
+        forward = work / "forward"
+        shutil.copytree(index, forward)
+        for f in (forward / "fimohits").iterdir():
+            f.write_text("".join(ln + "\n" for ln in f.read_text().splitlines() if ln.split()[4] == "+"))
+        done, result = run(directory=forward, out="forward_out")
+        check("an index with forward hits only runs with a warning",
+              done.returncode == 0 and "--norc" in done.stderr, done.stderr)
+        done, result = run()
+        check("no such warning for a two-strand index", "--norc" not in done.stderr, done.stderr)
+
         hits = sorted(p.name for p in (index / "fimohits").iterdir())[0]
         broken("NUL byte in a hit file", lambda d: (d / "fimohits" / hits).write_bytes(
             (d / "fimohits" / hits).read_bytes().replace(b"\n", b"\n\0", 1)))
