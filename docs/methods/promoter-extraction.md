@@ -14,7 +14,7 @@ The TSS is the 5' end of the gene row: its start on the `+` strand, its end on t
 2. the end of the chromosome,
 3. another gene (`-v NoOverlap`, the default).
 
-It never resumes on the far side of that gene. Fewer than 20 bases, not counting `N`, is no promoter, and the gene is left out of the universe; genes of yours that are missing are listed in `genes_not_found.txt`.
+It never resumes on the far side of that gene. Fewer than 20 bases, not counting `N` and other ambiguous letters, is no promoter, and the gene is left out of the universe; genes of yours that are missing are listed in `genes_not_found.txt`.
 
 | Neighbour | `NoOverlap` promoter |
 |---|---|
@@ -35,7 +35,7 @@ It never resumes on the far side of that gene. Fewer than 20 bases, not counting
 
 **Gene names.** `-i` names the GFF3 attribute (`gene_id=` for Ensembl, `locus_tag=` for NCBI). Rows without it, or with a value containing spaces, use `ID`, minus a `gene:` or `gene-` prefix. Overlapping rows with the same name are one gene; otherwise the first row is indexed.
 
-**Sequences.** `−` strand promoters are reverse-complemented. Names that differ only in style (`chr1`, `Chr01`, `1`; `ChrM`, `MT`; `ChrC`, `Pt`) are matched automatically. Genes on sequences missing from the FASTA are reported and skipped; if most of the annotation is missing, or it describes a longer sequence than the FASTA holds (another assembly), the run stops. Circular sequences are treated as linear.
+**Sequences.** `−` strand promoters are reverse-complemented. Names that differ only in style (`chr1`, `Chr01`, `1`; `ChrM`, `MT`; `ChrC`, `Pt`) are matched automatically. Genes on sequences missing from the FASTA, or with a TSS past the end of their sequence, are reported and skipped; if most of the annotation is missing, or it describes a longer sequence than the FASTA holds (another assembly), the run stops. Circular sequences are treated as linear.
 
 <a id="cn"></a>
 
@@ -47,7 +47,7 @@ TSS 是 gene 行的 5' 端：`+` 链取 start，`−` 链取 end。启动子从 
 2. 到达染色体末端；
 3. 碰到另一个基因（`-v NoOverlap`，默认）。
 
-停下后不会越过那个基因继续取。不足 20 bp（不计 `N`）视为没有启动子，该基因不进入 universe；你的基因列表里缺失的基因会写入 `genes_not_found.txt`。
+停下后不会越过那个基因继续取。不足 20 bp（不计 `N` 和其他歧义碱基）视为没有启动子，该基因不进入 universe；你的基因列表里缺失的基因会写入 `genes_not_found.txt`。
 
 | 邻近基因的位置 | `NoOverlap` 下的启动子 |
 |---|---|
@@ -68,4 +68,4 @@ TSS 是 gene 行的 5' 端：`+` 链取 start，`−` 链取 end。启动子从 
 
 **基因名。** `-i` 指定 GFF3 属性（Ensembl 用 `gene_id=`，NCBI 用 `locus_tag=`）。没有该属性或值里有空格的行用 `ID`，并去掉 `gene:` 或 `gene-` 前缀。同名且重叠的行算同一个基因，不重叠时只索引第一行。
 
-**序列。** `−` 链启动子取反向互补。只是写法不同的名字（`chr1`、`Chr01`、`1`；`ChrM`、`MT`；`ChrC`、`Pt`）会自动对应。所在序列不在 FASTA 中的基因会报告并跳过；如果大部分注释都对不上，或注释声明的序列比 FASTA 里的长（基因组版本不同），流程会停止。环状序列按线性处理。
+**序列。** `−` 链启动子取反向互补。只是写法不同的名字（`chr1`、`Chr01`、`1`；`ChrM`、`MT`；`ChrC`、`Pt`）会自动对应。所在序列不在 FASTA 中、或 TSS 超出序列末端的基因会报告并跳过；如果大部分注释都对不上，或注释声明的序列比 FASTA 里的长（基因组版本不同），流程会停止。环状序列按线性处理。
