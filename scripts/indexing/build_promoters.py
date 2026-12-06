@@ -130,6 +130,11 @@ def read_genes(gff3: Path, id_key: str, strict: bool = False) -> dict[str, list[
     return genes
 
 
+def past_end(gene: Gene, size: int) -> bool:
+    """Whether the TSS lies beyond a sequence of `size` bases: another assembly."""
+    return gene.start >= size if gene.strand == "+" else gene.end > size
+
+
 def promoters(genes: list[Gene], size: int, length: int, gap: int = 0,
               overlap: bool = False, utr: bool = False) -> Iterator[tuple[Gene, int, int]]:
     """Yield (gene, start, end) for one chromosome of `size` bases."""
@@ -140,7 +145,7 @@ def promoters(genes: list[Gene], size: int, length: int, gap: int = 0,
         reach = list(accumulate((e for _, e in spans), max))  # furthest end so far
         for g in genes:
             tss = g.start if sign > 0 else -g.end
-            if g.name is None or g.strand != strand or not floor <= tss <= floor + size:
+            if g.name is None or g.strand != strand or past_end(g, size):
                 continue
             here = bisect_left(starts, tss)      # genes before `here` start upstream
             low, high = max(floor, tss - length), tss - gap
@@ -181,7 +186,7 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
     genes = read_genes(gff3, id_key, strict)
     declared = declared_lengths(gff3)
     total = sum(g.name is not None for rows in genes.values() for g in rows)
-    kept = unstranded = 0
+    kept = unstranded = beyond = 0
     with (out / "promoters.bed").open("w") as bed, (out / "promoters.fa").open("w") as fasta, \
             (out / "promoter_lengths.txt").open("w") as lengths, (out / "universe.txt").open("w") as universe:
         for chrom, sequence in read_fasta(genome):
@@ -190,6 +195,7 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
                                  "annotation: use a FASTA and a GFF3 of the same assembly")
             rows = genes.pop(chrom, [])
             unstranded += sum(g.name is not None and g.strand not in ("+", "-") for g in rows)
+            beyond += sum(g.name is not None and g.strand in ("+", "-") and past_end(g, len(sequence)) for g in rows)
             found = promoters(rows, len(sequence), length, gap, overlap, utr)
             for gene, start, end in sorted(found, key=lambda item: (item[1], item[2], item[0].name)):
                 piece = sequence[start:end].decode("ascii")
@@ -209,8 +215,10 @@ def extract(genome: Path, gff3: Path, out: Path, length: int, gap: int = 0, over
         print(f"        {absent} gene(s) on sequences missing from the FASTA: {', '.join(sorted(genes)[:5])}")
     if unstranded:
         print(f"        {unstranded} gene(s) without a strand: they have no upstream side")
-    if total - absent - kept - unstranded:
-        print(f"        {total - absent - kept - unstranded} gene(s) without {MIN_LENGTH} free, known bases upstream"
+    if beyond:
+        print(f"        {beyond} gene(s) with a TSS beyond the end of their sequence: is the annotation of this assembly?")
+    if total - absent - kept - unstranded - beyond:
+        print(f"        {total - absent - kept - unstranded - beyond} gene(s) without {MIN_LENGTH} free, known bases upstream"
               + ("" if overlap else "; AllowOverlap keeps most of them"))
     if not kept:
         raise SystemExit("error: no promoter found; check the gene id key, chromosome names and length")

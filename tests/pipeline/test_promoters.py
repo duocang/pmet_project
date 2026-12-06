@@ -97,6 +97,7 @@ class EdgeTests(unittest.TestCase):
 
     def test_gene_beyond_the_sequence(self):
         self.assertEqual(cut(gene("a", 4000, 5100, "-"), gene("b", 5200, 5300)), {})
+        self.assertEqual(cut(gene("a", 5000, 5100, "+")), {})      # starts right after the last base
 
     def test_gap_is_taken_out_of_the_window(self):
         self.assertEqual(cut(gene("a", 2000, 2500), gap=100), {"a": (1000, 1900)})
@@ -317,6 +318,17 @@ class SequenceTests(unittest.TestCase):
         path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
         extract(genome, path, out, length=100)
         self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+
+    def test_genes_beyond_the_end_are_reported_as_such(self):
+        # A GTF declares no sequence lengths: this is the only sign of another assembly.
+        genome = write(">1\n" + "ACGT" * 100 + "\n")
+        path = gff(("1", "gene", 101, 150, "+", "gene_id=ok"), ("1", "gene", 401, 450, "+", "gene_id=past"))
+        report, out = io.StringIO(), Path(tempfile.mkdtemp())
+        with contextlib.redirect_stdout(report):
+            extract(genome, path, out, length=50)
+        self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+        self.assertIn("1 gene(s) with a TSS beyond the end of their sequence", report.getvalue())
+        self.assertNotIn("free, known bases upstream", report.getvalue())
 
     def test_annotation_of_another_assembly(self):
         genome, rows = write(">1\n" + "ACGT" * 50 + "\n"), "1\tx\tgene\t101\t150\t.\t+\t.\tgene_id=g\n"
