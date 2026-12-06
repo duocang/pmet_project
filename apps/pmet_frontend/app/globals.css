@@ -235,3 +235,23 @@ body {
     scroll-behavior: auto !important;
   }
 }
+
+/* The mark above an empty page: the gene lines come in one by one, then the pair is linked. */
+.start-mark > g {
+  animation: start-mark-in 500ms ease-out both;
+}
+.start-mark-arc {
+  stroke-dasharray: 1;
+  animation: start-mark-arc 700ms ease-in-out 700ms both;
+}
+@keyframes start-mark-in {
+  from { opacity: 0; transform: translateY(3px); }
+}
+@keyframes start-mark-arc {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .start-mark > g,
+  .start-mark-arc { animation: none; }
+}
