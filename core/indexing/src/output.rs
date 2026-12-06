@@ -95,13 +95,16 @@ pub struct BinaryFile {
     names: Vec<u8>,
     records: Vec<u8>,
     too_large: bool,
+    single_strand: bool,
 }
 
 impl BinaryFile {
-    pub fn start(&mut self) {
+    /// `single_strand`: the hits come from a scan of the forward strand only.
+    pub fn start(&mut self, single_strand: bool) {
         self.names.clear();
         self.records.clear();
         self.too_large = false;
+        self.single_strand = single_strand;
     }
 }
 
@@ -144,6 +147,7 @@ impl HitFile for BinaryFile {
             hits,
             pool_len: pool,
             name_len,
+            single_strand: self.single_strand,
         };
         write_file(
             path,
@@ -239,7 +243,7 @@ mod tests {
     fn binary_layout() {
         let path = std::env::temp_dir().join(format!("pmet_index_layout_{}", std::process::id()));
         let mut file = BinaryFile::default();
-        file.start();
+        file.start(false);
         let hit = Hit {
             start: 2,
             stop: 9,

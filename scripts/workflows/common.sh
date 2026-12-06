@@ -165,8 +165,14 @@ stop_fimo_monitor() {  # <pid>; 0 or empty is a no-op
     wait "$1" 2>/dev/null || true
 }
 
+# A motif starts at a line whose first word is MOTIF, as pmet_index reads it.
 count_motifs() {  # <meme_file>
-    if [[ -f $1 ]]; then grep -c '^MOTIF' "$1" || true; else echo 0; fi
+    if [[ -f $1 ]]; then awk '$1 == "MOTIF" { n++ } END { print n + 0 }' "$1"; else echo 0; fi
+}
+
+# Motif ids join IC.txt, binomial_thresholds.txt and fimohits/, so all are upper-cased.
+upper_motif_ids() {  # <meme_file> <copy>
+    awk '$1 == "MOTIF" { $0 = toupper($0) } { print }' "$1" > "$2"
 }
 
 # ---- pairing ------------------------------------------------------------------

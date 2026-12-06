@@ -179,7 +179,7 @@ impl Engine<'_> {
         length: u32,
         survivors: impl Iterator<Item = f64>,
     ) -> bool {
-        let sites = 2 * (u64::from(length - motif.width) + 1);
+        let sites = motif.strands * (u64::from(length - motif.width) + 1);
         let limit = motif.threshold * (1.0 + 1e-12);
         stats::score_within(survivors, sites, limit)
     }
@@ -443,6 +443,35 @@ mod tests {
         row.genes.for_each(|g| genes.push(g));
         assert_eq!((row.shared, genes), (2, vec![0, 2]));
         assert_eq!(row.pvalue, Hypergeometric::new(200).upper_tail(2, 5, 2));
+    }
+
+    /// One hit of "a" clashes and the other, p = 1e-3, scores 0.39 among the 497
+    /// sites of one strand and 0.63 among the 994 of both.
+    #[test]
+    fn a_single_strand_index_counts_one_site_per_position() {
+        let u = universe();
+        let clusters = Clusters::parse(b"c g000\n", &u).unwrap();
+        let settings = Settings {
+            threads: 1,
+            ic_threshold: 4.0,
+        };
+        for (strands, shared) in [(1, 1), (2, 0)] {
+            let mut a = motif_from_text(
+                &u,
+                "a g000 10 13 + 1 1e-6\na g000 100 103 + 1 1e-3\n",
+                &[2.0; 4],
+                0.5,
+            );
+            a.strands = strands;
+            let b = motif_from_text(
+                &u,
+                "b g000 10 13 + 1 1e-6\nb g000 200 203 + 1 1e-6\n",
+                &[2.0; 4],
+                0.5,
+            );
+            let r = run(&u, &clusters, &[a, b], &settings).unwrap();
+            assert_eq!(r.row(0, 1, 0).shared, shared, "{strands} strand(s)");
+        }
     }
 
     /// Hits are dropped on the original sets and no other combination is tried:

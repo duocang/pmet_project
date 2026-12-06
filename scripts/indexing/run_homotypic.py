@@ -127,7 +127,7 @@ def main() -> int:
     nummotifs = 0
     with args.meme.open() as src, meme_upper.open("w") as dst:
         for line in src:
-            if line.startswith("MOTIF"):
+            if line.split()[:1] == ["MOTIF"]:       # the first word, as pmet_index reads it
                 nummotifs += 1
                 dst.write(line.upper())
             else:

@@ -37,6 +37,16 @@ class RecordTests(unittest.TestCase):
             self.assertEqual([(n, bytes(s)) for n, s in module.read_fasta(source)],
                              [("a", b"ACGT"), ("b", b"AC")], module.__name__)
 
+    def test_a_sequence_with_a_character_outside_ascii_is_named(self):
+        # The scan counts bytes, so the listed length would fall short of it.
+        source = write(">ok\n" + "ACGT" * 6 + "\n>bad\n" + "ACGT" * 5 + "\u00e9ACGT\n")
+        out = Path(tempfile.mkdtemp())
+        done = subprocess.run([sys.executable, str(REPO / "scripts/indexing/interval_lengths.py"), str(source),
+                               str(out / "usable.fa"), str(out / "lengths.tsv")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("'bad'", done.stderr)
+        self.assertIn("ASCII", done.stderr)
+
     def test_chromosome_names_are_read_behind_a_byte_order_mark(self):
         fasta = write("\ufeff>Chr1\nACGT\n>Chr2\nACGT\n")
         gff = write("1\t.\tgene\t1\t4\t.\t+\t.\tID=a\n2\t.\tgene\t1\t4\t.\t+\t.\tID=b\n")
@@ -65,6 +75,36 @@ class BackgroundTests(unittest.TestCase):
         source = write(">a ACGT\nAAAAAcgNN\n>b\nTTC\n")
         self.assertEqual([f"{v:.3e}" for v in frequencies(source).values()],
                          ["3.495e-01", "1.505e-01", "1.505e-01", "3.495e-01"])
+
+    def test_the_printed_frequencies_keep_seven_digits(self):
+        # Four digits moved a p-value by up to 0.2 percent for a 20-column motif.
+        source = write(">a\n" + "A" * 3419 + "C" * 1581 + "G" * 1582 + "T" * 3421 + "\n")
+        done = subprocess.run([sys.executable, str(REPO / "scripts/indexing/background.py"), str(source)],
+                              capture_output=True, text=True, check=True)
+        printed = dict(line.split() for line in done.stdout.splitlines() if not line.startswith("#"))
+        for base, value in frequencies(source).items():
+            self.assertEqual(printed[base], f"{value:.6e}")
+            self.assertLess(abs(float(printed[base]) / value - 1), 1e-6)
+
+
+class ContractTests(unittest.TestCase):
+    def check(self, motif: str, stem: str) -> subprocess.CompletedProcess:
+        root = Path(tempfile.mkdtemp())
+        (root / "fimohits").mkdir()
+        (root / "fimohits" / f"{stem}.bin").write_bytes(b"PMETBN01")
+        (root / "binomial_thresholds.txt").write_text(f"{motif}\t1e-3\n")
+        (root / "IC.txt").write_text(f"{motif} 2.0 2.0\n")
+        (root / "universe.txt").write_text("g\n")
+        (root / "promoter_lengths.txt").write_text("g\t30\n")
+        return subprocess.run([sys.executable, str(REPO / "scripts/indexing/check_homotypic_contract.py"), str(root)],
+                              capture_output=True, text=True)
+
+    def test_a_hit_file_is_named_without_the_leading_plus_of_its_motif(self):
+        done = self.check("+ABC", "ABC")
+        self.assertEqual(done.returncode, 0, done.stderr)
+
+    def test_a_hit_file_of_another_motif_fails(self):
+        self.assertEqual(self.check("ABC", "ABD").returncode, 1)
 
 
 if __name__ == "__main__":

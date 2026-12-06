@@ -219,6 +219,35 @@ class MotifTests(unittest.TestCase):
             self.assertNotEqual(done.returncode, 0)
             self.assertIn(message, done.stderr.splitlines()[-1])
 
+    def test_an_indented_motif_line_is_read_as_the_scan_reads_it(self):
+        # pmet_index takes the first word of a line, so the helpers must too.
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "m.meme").write_text("  MOTIF abc alt\nletter-probability matrix: alength= 4 w= 1\n1 0 0 0\n"
+                                    "MOTIFS are not motifs\n")
+        done = subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                               f"count_motifs {tmp}/m.meme; upper_motif_ids {tmp}/m.meme {tmp}/up.meme"],
+                              cwd=REPO, capture_output=True, text=True)
+        self.assertEqual((done.returncode, done.stdout.strip()), (0, "1"), done.stderr)
+        self.assertEqual((tmp / "up.meme").read_text().splitlines()[0].split(), ["MOTIF", "ABC", "ALT"])
+        self.assertEqual((tmp / "up.meme").read_text().splitlines()[3], "MOTIFS are not motifs")
+        done = subprocess.run(
+            [sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"), str(tmp / "IC.txt")],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((tmp / "IC.txt").read_text().strip(), "ABC 2.0")
+
+    def test_a_file_without_motifs_is_an_error_not_an_empty_ic_table(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "m.meme").write_text("MEME version 4\n\nALPHABET= ACGT\n")
+        done = subprocess.run(
+            [sys.executable, "scripts/indexing/calculate_ic_from_meme.py", str(tmp / "m.meme"), str(tmp / "IC.txt")],
+            cwd=REPO, capture_output=True, text=True,
+        )
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("no motifs", done.stderr)
+        self.assertFalse((tmp / "IC.txt").exists())
+
     def test_ic_parser_handles_blank_lines_and_missing_width(self):
         tmp = Path(tempfile.mkdtemp())
         (tmp / "m.meme").write_text(

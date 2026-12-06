@@ -56,8 +56,27 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
     // Set once a matrix without `w=` has ended, until the next motif: a row
     // from here on was meant for that matrix and would be lost.
     let mut ended_by_content = false;
+    // Line and core symbols of an alphabet definition that is being read.
+    let mut alphabet: Option<(usize, Vec<u8>)> = None;
 
     for (number, line) in text::lines(data) {
+        if let Some((_, cores)) = alphabet.as_mut() {
+            let line = without_quotes_and_comment(line);
+            if text::tokens(&line).eq([&b"END"[..], b"ALPHABET"]) {
+                check_cores(cores, path, number)?;
+                alphabet = None;
+            } else if !line.contains(&b'=') {
+                // Core symbols; a complement follows a '~'. Lines with '=' name
+                // ambiguous symbols, which are no matrix columns.
+                for part in line.split(|&b| b == b'~') {
+                    cores.extend(text::tokens(part).next().map(|symbol| match symbol {
+                        [one] => *one,
+                        _ => b'?',
+                    }));
+                }
+            }
+            continue;
+        }
         if let Some(open) = matrix.as_mut() {
             let row = numeric_row(line);
             ended_by_content = open.declared_width.is_none();
@@ -124,7 +143,9 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
                  state w= or remove the line that interrupts the matrix",
             ));
         }
-        if first.starts_with(b"ALPHABET") {
+        if first == b"ALPHABET" && !line.contains(&b'=') {
+            alphabet = Some((number, Vec::new()));
+        } else if first.starts_with(b"ALPHABET") {
             check_alphabet(line, path, number)?;
         } else if first == b"MOTIF" {
             ended_by_content = false;
@@ -188,6 +209,13 @@ pub fn parse(data: &[u8], path: &Path) -> Result<Vec<Motif>> {
             }
         }
     }
+    if let Some((line, _)) = alphabet {
+        return Err(Error::at(
+            path,
+            line,
+            "alphabet definition without an 'END ALPHABET' line",
+        ));
+    }
     close_matrix(&mut matrix, &mut pending, path)?;
     finish_motif(pending, &mut motifs, path)?;
 
@@ -211,6 +239,36 @@ fn check_alphabet(line: &[u8], path: &Path, number: usize) -> Result<()> {
             path,
             number,
             "only the DNA/RNA alphabet 'ALPHABET= ACGT' or 'ALPHABET= ACGU' is supported",
+        ))
+    }
+}
+
+/// `line` up to a `#`, without the names in double quotes.
+fn without_quotes_and_comment(line: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(line.len());
+    let mut quoted = false;
+    for &b in line {
+        match b {
+            b'"' => quoted = !quoted,
+            b'#' if !quoted => break,
+            _ if !quoted => out.push(b),
+            _ => {}
+        }
+    }
+    out
+}
+
+/// The core symbols of an alphabet definition must be those of DNA or RNA: the
+/// matrix columns follow them in alphabetical order.
+fn check_cores(cores: &mut [u8], path: &Path, number: usize) -> Result<()> {
+    cores.sort_unstable();
+    if *cores == *b"ACGT" || *cores == *b"ACGU" {
+        Ok(())
+    } else {
+        Err(Error::at(
+            path,
+            number,
+            "only an alphabet with the core symbols A, C, G and T (or U) is supported",
         ))
     }
 }
@@ -454,5 +512,26 @@ mod tests {
         assert!(parse_str(&format!("ALPHABET= ACDEFGHIKLMNPQRSTVWY\nMOTIF a\n{hdr}{row}{row}")).is_err());
         assert!(parse_str(&format!("ALPHABET= ACGU\nMOTIF a\n{hdr}{row}{row}")).is_ok());
         assert!(parse_str(&format!("MOTIF a\n{hdr}{row}{row}")).is_ok());
+    }
+
+    #[test]
+    fn reads_an_alphabet_definition_of_dna_or_rna() {
+        let motif = "MOTIF a\nletter-probability matrix: alength= 4 w= 1\n.1 .2 .3 .4\n";
+        let dna = "ALPHABET \"DNA\" DNA-LIKE\nA \"Adenine\" CC0000 ~ T \"Thymine\" 008000\n\
+                   C \"Cytosine\" 0000CC ~ G \"Guanine\" FFB300\nU = T # an alias\n\
+                   N \"Any = base\" = ACGT\nEND ALPHABET\n";
+        let m = parse_str(&format!("MEME version 5\n\n{dna}\n{motif}")).unwrap();
+        assert_eq!(m[0].rows, vec![[0.1, 0.2, 0.3, 0.4]]);
+        let rna = "ALPHABET \"Basic RNA\" RNA-LIKE\nA\nC\nG\nU\nN = ACGU\nEND ALPHABET\n";
+        assert!(parse_str(&format!("{rna}{motif}")).is_ok());
+        for bad in [
+            // A fifth core symbol, a missing one, a block that never ends.
+            "ALPHABET \"x\" DNA-LIKE\nA ~ T\nC ~ G\nm\nEND ALPHABET\n",
+            "ALPHABET\nA ~ T\nC\nEND ALPHABET\n",
+            "ALPHABET \"DNA\" DNA-LIKE\nA ~ T\nC ~ G\n",
+            "ALPHABET \"p\" PROTEIN-LIKE\nA\nC\nD\nE\nEND ALPHABET\n",
+        ] {
+            assert!(parse_str(&format!("{bad}{motif}")).is_err(), "{bad:?}");
+        }
     }
 }

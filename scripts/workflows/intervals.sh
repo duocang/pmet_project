@@ -64,7 +64,7 @@ fresh_dir "$out" "$fasta" "$meme" "$genes"
 mkdir -p "$index/fimohits"
 
 # Motif ids must match IC.txt, which is upper-cased.
-awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$tmp/motifs.meme"
+upper_motif_ids "$meme" "$tmp/motifs.meme"
 
 python3 scripts/indexing/interval_lengths.py "$sequences" "$tmp/intervals.fa" "$index/promoter_lengths.txt"
 cut -f1 "$index/promoter_lengths.txt" > "$index/universe.txt"

@@ -32,12 +32,19 @@ def table(path, what):
     return out
 
 
+SINGLE_STRAND = set()     # motifs of a binary index made with --norc
+
+
 def read_hits(path):
     data = path.read_bytes()
     if data.startswith(b"PMETBN01"):
-        n, pool, name_len, _ = struct.unpack_from("<IIII", data, 8)
+        n, pool, name_len, flags = struct.unpack_from("<IIII", data, 8)
+        if flags > 1:
+            die(f"{path}: flags of a newer format")
         name = data[24:24 + name_len].decode()
         names = data[24 + name_len:24 + name_len + pool]
+        if flags:
+            SINGLE_STRAND.add(name)
         rows = []
         for off, start, stop, strand, _, pval in struct.iter_unpack("<IIIB3xdd", data[24 + name_len + pool:][:32 * n]):
             gene = names[off:names.index(b"\0", off)].decode()
@@ -91,8 +98,8 @@ def binom_tail(m, n, p):
     return max(0.0, 1 - c)
 
 
-def best_score(pvals, length, w):
-    n = 2 * (length - w + 1)
+def best_score(pvals, length, w, strands):
+    n = strands * (length - w + 1)
     best, logsum = math.inf, 0.0
     for m, p in enumerate(sorted(pvals), 1):
         logsum += math.log(p)
@@ -147,7 +154,7 @@ def pairs_of(i):
                 continue
             if bad1 or bad2:
                 ok = all(
-                    not bad or best_score([h[3] for t, h in enumerate(hits) if t not in bad], length, m["w"])
+                    not bad or best_score([h[3] for t, h in enumerate(hits) if t not in bad], length, m["w"], m["strands"])
                     <= m["threshold"] * (1 + 1e-12)
                     for m, hits, bad in ((m1, h1, bad1), (m2, h2, bad2)))
                 if not ok:
@@ -226,7 +233,8 @@ def main():
             prefix.append(prefix[-1] + v)
         if len(ic[name]) != w:
             die(f"IC length mismatch for {name}")
-        motifs.append({"name": name, "w": w, "hits": hits, "prefix": prefix, "threshold": thresholds[name]})
+        motifs.append({"name": name, "w": w, "hits": hits, "prefix": prefix, "threshold": thresholds[name],
+                       "strands": 1 if name in SINGLE_STRAND else 2})
 
     G.update(args=a, motifs=motifs, lengths=lengths)
     with multiprocessing.get_context("fork").Pool(a.t) as pool:

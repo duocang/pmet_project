@@ -28,6 +28,12 @@ def read_meme(path):
     i = 0
     while i < len(lines):
         tok = lines[i].split()
+        if tok[:1] == ["ALPHABET"] and "=" not in lines[i]:
+            # An alphabet definition: the engine checks its core symbols.
+            while i < len(lines) and lines[i].split() != ["END", "ALPHABET"]:
+                i += 1
+            i += 1
+            continue
         if lines[i].startswith("ALPHABET") and "ACGT" not in lines[i]:
             die("only the DNA alphabet is supported")
         if tok[:1] == ["MOTIF"]:
@@ -83,6 +89,8 @@ def read_background(path, norc=False):
     if sorted(freq) != sorted(BASES):
         die("background needs A, C, G and T")
     f = [freq[b] for b in BASES]
+    if sum(f) <= 0:
+        die("background frequencies are all zero")
     if not norc:
         at, cg = (f[0] + f[3]) / 2.0, (f[1] + f[2]) / 2.0
         f = [at, cg, cg, at]
@@ -264,7 +272,7 @@ def read_lengths(path):
 SHARED = {}
 
 
-def write_binary(path, motif_id, top):
+def write_binary(path, motif_id, top, norc):
     """Spec section 6: header, motif name, NUL-terminated name pool, 32-byte hits."""
     pool, records = bytearray(), bytearray()
     count = 0
@@ -275,7 +283,7 @@ def write_binary(path, motif_id, top):
             records += struct.pack("<IIIB3xdd", offset, start, stop, ord(strand), score, pval)
             count += 1
     name = motif_id.encode()
-    header = b"PMETBN01" + struct.pack("<IIII", count, len(pool), len(name), 0)
+    header = b"PMETBN01" + struct.pack("<IIII", count, len(pool), len(name), 1 if norc else 0)
     Path(path).write_bytes(header + name + bytes(pool) + bytes(records))
 
 
@@ -291,7 +299,9 @@ def run_motif(motif):
             score, kept = best_prefix(hits, a.topk, SHARED["lengths"][name], w, a.norc)
             top.append((score, name.encode(), name, kept))
     top.sort(key=lambda t: (t[0], t[1]))
-    top = top[:a.topn]
+    if len(top) > a.topn:       # sequences tied with the last one kept stay too
+        cut = top[a.topn - 1][0]
+        top = [t for t in top if t[0] <= cut]
     return motif["id"], top, raw
 
 
@@ -339,7 +349,7 @@ def main():
                 print(f"warning: motif {mid} has no hits", file=sys.stderr)
                 continue
             if a.binary:
-                write_binary(out / "fimohits" / f"{stem}.bin", mid, top)
+                write_binary(out / "fimohits" / f"{stem}.bin", mid, top, a.norc)
             else:
                 with open(out / "fimohits" / f"{stem}.txt", "w") as fh:
                     for _, _, name, kept in top:

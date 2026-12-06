@@ -79,6 +79,19 @@ pub fn run(options: &Options) -> Result<()> {
         .filter(|m| options.selected.is_empty() || options.selected.contains(&m.id))
         .collect();
 
+    if options.pseudo == 0.0 {
+        let zeros = chosen
+            .iter()
+            .filter(|m| m.rows.iter().flatten().any(|&p| p == 0.0))
+            .count();
+        if zeros > 0 {
+            say(format_args!(
+                "warning: {zeros} motif(s) hold a probability of 0 and --motif-pseudo is 0: \
+                 a base such a motif never shows scores 0, above one it shows rarely"
+            ));
+        }
+    }
+
     let directory = options.output.join("fimohits");
     std::fs::create_dir_all(&directory)
         .map_err(|e| Error::io("create directory", &directory, e))?;

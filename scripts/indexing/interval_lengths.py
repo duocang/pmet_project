@@ -49,6 +49,10 @@ def main() -> int:
     kept, dropped = 0, []
     with open(sys.argv[2], "w") as fasta, open(sys.argv[3], "w") as lengths:
         for name, sequence in records(Path(sys.argv[1])):
+            if not sequence.isascii():
+                # pmet_index counts bytes: the length listed here would fall short of it.
+                print(f"error: interval '{name}' has a character that is not ASCII", file=sys.stderr)
+                return 1
             if sum(sequence.count(base) for base in "ACGTUacgtu") < MIN_KNOWN:
                 dropped.append(name)
                 continue

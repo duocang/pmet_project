@@ -201,8 +201,12 @@ def check_fimohits_motifs(
                 )
             found_files[motif_name] = entry
 
-    missing = expected_motifs - found_files.keys()
-    extra = found_files.keys() - expected_motifs
+    # pmet_index names a hit file after the motif id in ASCII upper case,
+    # without leading '+' (docs/methods/indexing-spec.md, section 6).
+    lower_to_upper = {c: c - 32 for c in range(ord("a"), ord("z") + 1)}
+    expected_stems = {m.lstrip("+").translate(lower_to_upper) for m in expected_motifs}
+    missing = expected_stems - found_files.keys()
+    extra = found_files.keys() - expected_stems
     if missing:
         sample = sorted(missing)[:5]
         fail(

@@ -125,3 +125,84 @@ fn failures_exit_with_a_message() {
         assert!(message.contains("error: "), "{message}");
     }
 }
+
+#[test]
+fn zero_probabilities_without_pseudocounts_are_warned_about() {
+    let dir = scratch("pseudo");
+    let (seqs, lengths) = (golden().join("seqs.fa"), golden().join("lengths.txt"));
+    let about = |run: &Output| {
+        String::from_utf8_lossy(&run.stderr)
+            .lines()
+            .filter(|l| l.contains("--motif-pseudo"))
+            .count()
+    };
+    let run = index(&seqs, &lengths, &dir.join("zero"), &["--motif-pseudo", "0"]);
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(about(&run), 1, "{run:?}");
+    let run = index(&seqs, &lengths, &dir.join("default"), &[]);
+    assert_eq!(about(&run), 0, "{run:?}");
+}
+
+#[test]
+fn a_single_strand_index_is_marked_in_the_binary_header() {
+    let dir = scratch("strands");
+    let (seqs, lengths) = (golden().join("seqs.fa"), golden().join("lengths.txt"));
+    for (extra, flag) in [(&["--norc"][..], 1u8), (&[][..], 0)] {
+        let out = dir.join(format!("flag{flag}"));
+        let run = index(&seqs, &lengths, &out, extra);
+        assert!(run.status.success(), "{run:?}");
+        let files = snapshot(&out);
+        let hits: Vec<_> = files.iter().filter(|(n, _)| n.ends_with(".bin")).collect();
+        assert!(!hits.is_empty());
+        for (name, bytes) in hits {
+            assert_eq!(bytes[20..24], [flag, 0, 0, 0], "{name}");
+        }
+    }
+}
+
+/// Three sequences with the same hit and length score the same: the name must
+/// not decide which of them a top two keeps.
+#[test]
+fn sequences_tied_at_the_top_n_cut_are_all_kept() {
+    let dir = scratch("ties");
+    let site = "TTTTTACGTACGTTTTTTTTTTTTTTTTTT";
+    std::fs::write(
+        dir.join("m.meme"),
+        "MOTIF M\nletter-probability matrix: alength= 4 w= 8\n\
+         1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n1 0 0 0\n0 1 0 0\n0 0 1 0\n0 0 0 1\n",
+    )
+    .unwrap();
+    // "best" has two sites and scores better than the three tied ones.
+    std::fs::write(
+        dir.join("s.fa"),
+        format!(">c\n{site}\n>a\n{site}\n>best\n{site}{site}\n>b\n{site}\n"),
+    )
+    .unwrap();
+    std::fs::write(dir.join("s.len"), "a 30\nb 30\nc 30\nbest 60\n").unwrap();
+    std::fs::write(dir.join("bg"), "A 0.25\nC 0.25\nG 0.25\nT 0.25\n").unwrap();
+    let names = |top_n: &str| {
+        let out = dir.join(format!("top{top_n}"));
+        let run = Command::new(env!("CARGO_BIN_EXE_pmet_index"))
+            .args(["--text-output", "--topn", top_n, "--bgfile"])
+            .arg(dir.join("bg"))
+            .arg("--oc")
+            .arg(&out)
+            .args([dir.join("m.meme"), dir.join("s.fa"), dir.join("s.len")])
+            .output()
+            .unwrap();
+        assert!(run.status.success(), "{run:?}");
+        let hits = std::fs::read_to_string(out.join("fimohits/M.txt")).unwrap();
+        let mut names: Vec<String> = hits
+            .lines()
+            .map(|l| l.split('\t').nth(1).unwrap().to_string())
+            .collect();
+        names.dedup();
+        (names, std::fs::read_to_string(out.join("binomial_thresholds.txt")).unwrap())
+    };
+    let (two, threshold_two) = names("2");
+    assert_eq!(two, ["best", "a", "b", "c"]);
+    // The cut falls inside the tie either way, so the threshold is the same.
+    let (three, threshold_three) = names("3");
+    assert_eq!((three, threshold_three), (two, threshold_two));
+    assert_eq!(names("1").0, ["best"]);
+}

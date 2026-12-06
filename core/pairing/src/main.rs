@@ -43,15 +43,13 @@ fn run(opts: &cli::Options) -> Result<()> {
             motifs.len()
         ));
     }
-    // The index does not record how it was scanned, and rescoring counts
-    // sites on both strands.
-    let forward_only = motifs
-        .iter()
-        .all(|m| m.positions.iter().all(|&p| p & hits::MINUS_STRAND == 0));
-    if forward_only {
+    // A binary index says when it was scanned with --norc and is rescored over
+    // one strand. A text index, or a binary one of an older pmet_index, cannot
+    // say so and is rescored over both.
+    if hits::forward_only_but_unmarked(&motifs) {
         report(format_args!(
-            "warning: every hit is on the + strand; an index built with --norc is not supported \
-             and gives wrong results"
+            "warning: every hit is on the + strand, but the index is not marked as built with \
+             --norc; such an index is not supported and gives wrong results"
         ));
     }
     let pairs = motifs.len() * (motifs.len() - 1) / 2;
