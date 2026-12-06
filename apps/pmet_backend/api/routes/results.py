@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException, Query
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pathlib import Path
 import heapq
 from functools import lru_cache
@@ -115,8 +115,41 @@ def _summarize(path: Path, mtime: int) -> dict:
     }
 
 
+@lru_cache(maxsize=16)
+def _significant(path: Path, mtime: int) -> tuple[bytes, dict[str, int]]:
+    """The header and the rows with a Bonferroni p.adj below 1, and the genes of each cluster.
+
+    A row at 1 can never pass the page's p.adj filter, and is most of a large file. The page
+    still needs, for its 5% gene filter, how many genes each cluster has in all the rows.
+    """
+    kept: list[str] = []
+    genes: dict[str, set[str]] = {}
+    with open(path) as f:
+        kept.append(next(f, ""))
+        for line in f:
+            row = line.rstrip("\n").split("\t")
+            if len(row) < 8:
+                continue
+            if len(row) > 10:
+                genes.setdefault(row[0], set()).update(g for g in row[10].strip().split(";") if g)
+            try:
+                bonf = float(row[8]) if len(row) > 8 else 1.0
+            except ValueError:
+                continue
+            if bonf < 1:
+                kept.append(line if line.endswith("\n") else line + "\n")
+    return "".join(kept).encode(), {cluster: len(found) for cluster, found in genes.items()}
+
+
 @router.get("/{task_id}/raw", response_class=FileResponse, responses={200: {"content": {"text/tab-separated-values": {}}}})
-async def get_task_raw_output(task_id: str):
+async def get_task_raw_output(
+    task_id: str,
+    significant: bool = Query(
+        False,
+        description="Only the rows with a Bonferroni p.adj below 1; X-Cluster-Genes then gives each "
+        "cluster's number of genes over all rows, as JSON.",
+    ),
+):
     """Return the task's motif_output.txt as a plain text/tab-separated
     file, with no row cap and no server-side filtering.
 
@@ -137,6 +170,13 @@ async def get_task_raw_output(task_id: str):
     feeds — single source of truth, no truncation, no parser drift.
     """
     output_file = _find_output_file(task_id)
+    if significant:
+        body, cluster_genes = _significant(output_file, output_file.stat().st_mtime_ns)
+        return Response(
+            body,
+            media_type="text/tab-separated-values",
+            headers={"X-Content-Size": str(len(body)), "X-Cluster-Genes": json.dumps(cluster_genes)},
+        )
     return FileResponse(
         output_file,
         media_type="text/tab-separated-values",

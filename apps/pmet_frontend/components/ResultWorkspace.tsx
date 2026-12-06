@@ -14,6 +14,8 @@ const ALL_VIEWS: View[] = ['overview', 'heatmap', 'dots', 'network', 'genes', 's
 interface Props {
   /** Null while it loads. */
   rows: MotifResult[] | null;
+  /** Genes of each cluster over all its rows, when `rows` are only the ones that can pass the filters. */
+  clusterGenes?: Record<string, number> | null;
   failed?: boolean;
   /** Bytes of the result downloaded so far, and of all of it (0 when unknown). */
   received?: [number, number] | null;
@@ -27,7 +29,7 @@ interface Props {
 }
 
 /** One result in four views. The view is in the address (?view=heatmap), so each can be linked to. */
-export default function ResultWorkspace({ rows, failed, received, onRetry, name, taskId, children }: Props) {
+export default function ResultWorkspace({ rows, clusterGenes, failed, received, onRetry, name, taskId, children }: Props) {
   const { t } = useTranslation();
   const router = useRouter();
   const pathname = usePathname();
@@ -136,11 +138,11 @@ export default function ResultWorkspace({ rows, failed, received, onRetry, name,
       <div key={view} className="view-in pt-6">
         {view === 'overview' ? (
           <div className="space-y-10">
-            {body ?? <TaskResult rows={rows!} onShowAll={() => show('data')} />}
+            {body ?? <TaskResult rows={rows!} clusterGenes={clusterGenes} onShowAll={() => show('data')} />}
             {children}
           </div>
         ) : (
-          body ?? <ResultWorkbench rows={rows!} name={name} tab={view} taskId={taskId} />
+          body ?? <ResultWorkbench rows={rows!} clusterGenes={clusterGenes} name={name} tab={view} taskId={taskId} />
         )}
       </div>
     </div>

@@ -11,11 +11,6 @@ export const resultsApi = {
   summary: (taskId: string) =>
     unwrap(client.GET('/api/results/{task_id}/summary', { params: { path: { task_id: taskId } } })),
 
-  genesUsed: (taskId: string) =>
-    unwrap(client.GET('/api/results/{task_id}/genes-used', { params: { path: { task_id: taskId } } })),
-
-  // The whole motif_output.txt, unfiltered, so /visualize?task=<id> parses
-  // the same bytes as an uploaded file.
   /** Where two motifs sit in the promoters of a cluster's genes. The example task has its own route. */
   sites: (taskId: string, query: { cluster: string; a: string; b: string }) =>
     taskId === 'example'
@@ -23,11 +18,16 @@ export const resultsApi = {
       : unwrap(client.GET('/api/results/{task_id}/sites', { params: { path: { task_id: taskId }, query } })),
 
   /**
-   * The whole motif_output.txt. It can be several MB on a slow link, so the
-   * bytes are counted as they come (`onProgress(received, total)`, total 0
-   * when unknown) and a stalled download is given up after `stall` ms.
+   * The rows of motif_output.txt that can pass the page's filters (Bonferroni p.adj below 1),
+   * and each cluster's number of genes over all its rows. A large result is mostly rows at 1.
+   * It can still be MB on a slow link, so the bytes are counted as they come
+   * (`onProgress(received, total)`, total 0 when unknown) and a stalled download is given up after `stall` ms.
    */
-  raw: async (taskId: string, onProgress?: (received: number, total: number) => void, stall = 30000): Promise<string> => {
+  significant: async (
+    taskId: string,
+    onProgress?: (received: number, total: number) => void,
+    stall = 30000,
+  ): Promise<{ text: string; clusterGenes: Record<string, number> | null }> => {
     const abort = new AbortController();
     let timer = setTimeout(() => abort.abort(), stall);
     const alive = () => {
@@ -35,10 +35,16 @@ export const resultsApi = {
       timer = setTimeout(() => abort.abort(), stall);
     };
     try {
-      const res = await fetch(`${API_URL}/api/results/${encodeURIComponent(taskId)}/raw`, { credentials: 'include', signal: abort.signal });
+      const res = await fetch(`${API_URL}/api/results/${encodeURIComponent(taskId)}/raw?significant=true`, { credentials: 'include', signal: abort.signal });
       if (!res.ok) throw toApiError(res.status, await res.json().catch(() => null));
       const total = Number(res.headers.get('x-content-size')) || 0;
-      if (!res.body) return await res.text();
+      let clusterGenes: Record<string, number> | null = null;
+      try {
+        clusterGenes = JSON.parse(res.headers.get('x-cluster-genes') ?? 'null');
+      } catch {
+        // Counted from the rows instead.
+      }
+      if (!res.body) return { text: await res.text(), clusterGenes };
       const reader = res.body.getReader();
       const parts: Uint8Array[] = [];
       let received = 0;
@@ -56,7 +62,7 @@ export const resultsApi = {
         all.set(part, at);
         at += part.length;
       }
-      return new TextDecoder().decode(all);
+      return { text: new TextDecoder().decode(all), clusterGenes };
     } finally {
       clearTimeout(timer);
     }

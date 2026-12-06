@@ -3,7 +3,7 @@
 // from TODO §"管理员特性". The whole suite assumes:
 //
 //   - dev server up on $PMET_E2E_BASE_URL (default localhost:3000)
-//   - docker backend stack up on :5960 (the frontend axios baseURL)
+//   - docker backend stack up on :5960 (the frontend API base URL)
 //   - PMET_E2E_ADMIN_TOKEN env var carries the current admin token —
 //     never hard-coded in tree because tokens rotate
 //
@@ -33,7 +33,7 @@ async function login(page: Page, token = ADMIN_TOKEN): Promise<void> {
 }
 
 async function logoutViaApi(page: Page): Promise<void> {
-  // Use the page's axios baseURL (cross-origin /api → :5960). We can't
+  // Use the page's API base URL (cross-origin /api → :5960). We can't
   // call fetch('/api/...') from :3000 — same-origin would 404 onto Next.
   await page.evaluate(async () => {
     // @ts-ignore — adminApi is exported off the bundle root in dev mode

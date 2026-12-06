@@ -23,7 +23,7 @@ interface FileUploadProps {
   accept?: string;
   /**
    * Caller does the actual upload. The optional onProgress callback is
-   * forwarded all the way down to axios's onUploadProgress so the box
+   * forwarded all the way down to the upload's progress events so the box
    * fill reflects real bytes-on-wire instead of a fake animation.
    */
   onUpload: (file: File, onProgress?: (pct: number) => void) => Promise<void>;

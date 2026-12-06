@@ -147,23 +147,6 @@ body {
 }
 }
 
-/* Plotly charts follow the theme. Saved images keep Plotly's own colours. */
-.js-plotly-plot .main-svg {
-  background: transparent !important;
-}
-.js-plotly-plot .bglayer .bg {
-  fill: transparent !important;
-}
-.js-plotly-plot :is(.infolayer, .xtick, .ytick) text {
-  fill: currentColor !important;
-}
-.js-plotly-plot .infolayer .legend .bg {
-  fill: transparent !important;
-}
-.js-plotly-plot .gridlayer path {
-  stroke: var(--hairline) !important;
-}
-
 /* Legal pages. */
 .prose h1 { @apply mb-4 text-3xl font-bold; }
 .prose h2 { @apply mb-2 mt-8 text-lg font-semibold; }

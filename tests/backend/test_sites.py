@@ -98,6 +98,24 @@ class SitesTest(unittest.TestCase):
         self.assertEqual(r.status_code, 200, r.text)
         self.assertEqual(int(r.headers["x-content-size"]), len(r.content))
 
+    def test_raw_result_can_hold_only_what_can_pass(self):
+        pairing = self.results / TASK / "pairing" / "motif_output.txt"
+        header = pairing.read_text().splitlines()[0]
+        pairing.write_text(
+            header + "\n"
+            "c1\tA\tB\t2\t2\t10\t1e-5\t1e-4\t1e-3\t1e-3\tG1;G2;\n"
+            "c1\tA\tC\t1\t2\t10\t0.5\t1\t1\t1\tG3;\n"
+            "c2\tB\tC\t1\t2\t10\t0.5\t1\t1\t1\tG4;\n"
+        )
+        r = self.client.get(f"/api/results/{TASK}/raw", params={"significant": "true"})
+        self.assertEqual(r.status_code, 200, r.text)
+        lines = r.text.splitlines()
+        self.assertEqual(lines[0], header)
+        self.assertEqual([line.split("\t")[2] for line in lines[1:]], ["B"])
+        # Genes of each cluster counted over every row, the dropped ones too.
+        self.assertEqual(json.loads(r.headers["x-cluster-genes"]), {"c1": 3, "c2": 1})
+        self.assertEqual(int(r.headers["x-content-size"]), len(r.content))
+
     def test_pair_not_in_the_result(self):
         r = self.client.get(f"/api/results/{TASK}/sites", params={"cluster": "c2", "a": "A", "b": "B"})
         self.assertEqual(r.status_code, 404)

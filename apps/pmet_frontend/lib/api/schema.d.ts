@@ -3044,7 +3044,10 @@ export interface operations {
     };
     get_task_raw_output_api_results__task_id__raw_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only the rows with a Bonferroni p.adj below 1; X-Cluster-Genes then gives each cluster's number of genes over all rows, as JSON. */
+                significant?: boolean;
+            };
             header?: never;
             path: {
                 task_id: string;
