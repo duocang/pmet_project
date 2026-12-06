@@ -1,10 +1,12 @@
 # PMET — Paired Motif Enrichment Tool
 
-**[English](#en) · [中文](#cn)**
+**[English](#en) · [漢字](#Hanzi)**
 
 <a id="en"></a>
 
 PMET finds pairs of transcription factor motifs that occur together in the promoters of your genes more often than expected. You give it a list of genes; it returns a table of motif pairs with p-values.
+
+![PMET asks whether two motifs meet in your genes' promoters more often than in all promoters](docs/figures/pmet-question-en.svg)
 
 ## Start the website with Docker
 
@@ -100,11 +102,13 @@ License: [MIT](LICENSE)
 
 ---
 
-<a id="cn"></a>
+<a id="hanzi"></a>
 
 # PMET — 成对 motif 富集工具
 
 PMET 找出在你的基因启动子中，一起出现得比预期更频繁的转录因子 motif 对。输入一份基因列表，得到一张带 p 值的 motif 对表格。
+
+![PMET 问的是：两个 motif 在你的基因启动子里一起出现，是否比在全部启动子里更多](docs/figures/pmet-question-cn.svg)
 
 ## 用 Docker 启动网站
 
