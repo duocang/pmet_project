@@ -84,6 +84,12 @@ class ElementTests(unittest.TestCase):
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", "--strategy", "merged"),
                          {"A": dna(1001, 1500) + "N" + dna(1701, 2000)})
 
+    def test_overlapping_rows_of_one_transcript_count_once(self):
+        # Ribosomal slippage: the second CDS row starts on the last base of the first.
+        rows = transcript("A", "A.1", "+", (1001, 1400), CDS=[(1001, 1100), (1100, 1400)])
+        for strategy in ("longest", "merged"):
+            self.assertEqual(self.build(rows, "--element", "CDS", "--strategy", strategy), {"A": dna(1001, 1400)})
+
     def test_short_exons_stay_and_genes_under_30_bp_go(self):
         rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1012), (1301, 1400)])
         rows += transcript("B", "B.1", "+", (3001, 3020), exon=[(3001, 3020)])

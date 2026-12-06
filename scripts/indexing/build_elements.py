@@ -90,7 +90,7 @@ def total(intervals: Iterable[Interval]) -> int:
     return sum(end - start for _, start, end, _ in intervals)
 
 
-def union(intervals: list[Interval]) -> list[Interval]:
+def union(intervals: Iterable[Interval]) -> list[Interval]:
     merged: list[Interval] = []
     for chrom, start, end, strand in sorted(intervals):
         if merged and merged[-1][0] == chrom and start <= merged[-1][2]:
@@ -141,7 +141,7 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
             chosen[gene] = union([i for t in transcripts for i in found[element][t]])
             continue
         best = min(transcripts, key=lambda t: (-total(found[element][t]), t))
-        chosen[gene] = sorted(found[element][best])
+        chosen[gene] = union(found[element][best])      # rows of one transcript may overlap (ribosomal slippage)
         if body_only:
             cds = sorted(found["CDS"][best])
             chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])]
