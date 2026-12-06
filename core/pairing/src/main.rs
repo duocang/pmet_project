@@ -38,6 +38,21 @@ fn run(opts: &cli::Options) -> Result<()> {
         &ic,
         &thresholds,
     )?;
+    if motifs.len() < 2 {
+        return Err(format!(
+            "pairing needs at least two motifs with hits, the index has {}",
+            motifs.len()
+        ));
+    }
+    // A binary index says when it was scanned with --norc and is rescored over
+    // one strand. A text index, or a binary one of an older pmet_index, cannot
+    // say so and is rescored over both.
+    if hits::forward_only_but_unmarked(&motifs) {
+        report(format_args!(
+            "warning: every hit is on the + strand, but the index is not marked as built with \
+             --norc; such an index is not supported and gives wrong results"
+        ));
+    }
     let pairs = motifs.len() * (motifs.len() - 1) / 2;
     report(format_args!(
         "{} genes, {} clusters, {} motifs, {pairs} pairs; loaded in {:.2} s",

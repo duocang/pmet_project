@@ -78,6 +78,7 @@ fn check_hit(
     start: u32,
     stop: u32,
     pvalue: f64,
+    length: u32,
     width: &mut Option<u32>,
 ) -> std::result::Result<(), String> {
     if start > MAX_COORD || stop > MAX_COORD {
@@ -85,6 +86,11 @@ fn check_hit(
     }
     if stop < start {
         return Err(format!("stop {stop} is before start {start}"));
+    }
+    if start < 1 || stop > length {
+        return Err(format!(
+            "hit {start}..{stop} lies outside the promoter (length {length})"
+        ));
     }
     let w = (stop - start)
         .checked_add(1)
@@ -146,7 +152,7 @@ fn parse_text(data: &[u8], universe: &Universe) -> Result<HitFile> {
         }
         let pvalue = text::parse::<f64>(pvalue)
             .ok_or_else(|| at(format!("invalid p-value '{}'", show(pvalue))))?;
-        check_hit(start, stop, pvalue, &mut width).map_err(at)?;
+        check_hit(start, stop, pvalue, universe.lengths[gene as usize], &mut width).map_err(at)?;
         hits.push(Hit {
             gene,
             position: pack(start, minus),
@@ -218,7 +224,7 @@ fn parse_binary(data: &[u8], universe: &Universe) -> Result<HitFile> {
             pvalue,
             ..
         } = record;
-        check_hit(start, stop, pvalue, &mut width).map_err(at)?;
+        check_hit(start, stop, pvalue, universe.lengths[gene as usize], &mut width).map_err(at)?;
         hits.push(Hit {
             gene,
             position: pack(start, minus),
@@ -273,6 +279,17 @@ fn build_motif(
     }
 
     // p-values are positive, so their bit patterns order like their values.
+    hits.sort_unstable_by_key(|h| (h.gene, h.position));
+    if let Some(pair) = hits
+        .windows(2)
+        .find(|w| (w[0].gene, w[0].position) == (w[1].gene, w[1].position))
+    {
+        return Err(format!(
+            "motif '{}' lists the hit at {} twice",
+            show(&name),
+            pair[0].position & !MINUS_STRAND
+        ));
+    }
     hits.sort_unstable_by_key(|h| (h.gene, h.pvalue.to_bits(), h.position));
     let mut words = vec![0u64; genes.div_ceil(64)];
     let mut starts = Vec::new();
@@ -306,6 +323,15 @@ fn build_motif(
         positions: hits.iter().map(|h| h.position).collect(),
         pvalues: hits.iter().map(|h| h.pvalue).collect(),
     })
+}
+
+/// Whether the index looks like a `--norc` scan without saying so: motifs
+/// that are not marked as single-strand exist and none of them has a hit on
+/// the minus strand.
+pub fn forward_only_but_unmarked(motifs: &[Motif]) -> bool {
+    let mut unmarked = motifs.iter().filter(|m| m.strands == 2).peekable();
+    unmarked.peek().is_some()
+        && unmarked.all(|m| m.positions.iter().all(|&p| p & MINUS_STRAND == 0))
 }
 
 /// The hit files of a directory in motif index order.
@@ -482,6 +508,19 @@ pub mod tests {
     }
 
     #[test]
+    fn only_an_unmarked_forward_index_looks_like_norc() {
+        let u = universe();
+        let forward = || motif_from_text(&u, "m g001 10 13 + 1 1e-3\n", &[1.0; 4], 0.5);
+        let both = motif_from_text(&u, "n g001 10 13 - 1 1e-3\n", &[1.0; 4], 0.5);
+        assert!(forward_only_but_unmarked(&[forward(), forward()]));
+        assert!(!forward_only_but_unmarked(&[forward(), both]));
+        // Marked as single-strand: rescored over one strand, nothing to warn about.
+        let mut marked = [forward(), forward()];
+        marked.iter_mut().for_each(|m| m.strands = 1);
+        assert!(!forward_only_but_unmarked(&marked));
+    }
+
+    #[test]
     fn rejects_bad_text() {
         let u = universe();
         for bad in [
@@ -499,9 +538,25 @@ pub mod tests {
             "m g001 1 4 + 1 0.1\nm g001 1 5 + 1 0.1",
             "m g001 1 4000000000 + 1 0.1",
             "m g001 1 4 + 1 0.1 \0",
+            "m g001 0 3 + 1 0.1",
+            "m g001 498 501 + 1 0.1",
         ] {
             assert!(parse_text(bad.as_bytes(), &u).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn rejects_a_repeated_hit() {
+        let u = universe();
+        let build = |text: &str| {
+            let file = parse_text(text.as_bytes(), &u).unwrap();
+            let ic = HashMap::from([(b"m".to_vec(), vec![1.0; 4])]);
+            let t = HashMap::from([(b"m".to_vec(), 0.5)]);
+            build_motif(file, u.len(), &ic, &t)
+        };
+        assert!(build("m g001 1 4 + 1 0.1\nm g002 1 4 + 1 0.1\nm g001 1 4 + 1 0.2").is_err());
+        // The other strand at the same start is another site.
+        assert!(build("m g001 1 4 + 1 0.1\nm g001 1 4 - 1 0.1").is_ok());
     }
 
     #[test]
@@ -514,6 +569,7 @@ pub mod tests {
         assert!(parse_binary(&binary("m", &["g001"], &[]), &u).is_err());
         assert!(parse_binary(&binary("m", &["zz"], &[(0, 1, 4, b'+', 0.1)]), &u).is_err());
         assert!(parse_binary(&binary("m", &["g001"], &[(0, 1, 4, b'*', 0.1)]), &u).is_err());
+        assert!(parse_binary(&binary("m", &["g001"], &[(0, 498, 501, b'+', 0.1)]), &u).is_err());
         let mut bad_offset = good.clone();
         bad_offset[HEADER_LEN + 1 + 5] = 2;
         assert!(parse_binary(&bad_offset, &u).is_err());
