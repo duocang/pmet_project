@@ -51,6 +51,15 @@ function staircase(size: number, left: number) {
   return `${d}H${left}Z`;
 }
 
+/** Size of the drawing, in its own units: the scale it is shown at multiplies these. */
+export function heatmapSize(motifs: string[], rowLabels = true) {
+  const side = (motifs.length - 1) * CELL;
+  const label = Math.max(...motifs.map((m) => m.length)) * CHAR;
+  // Without row names, room is still needed for the slanted column names.
+  const left = rowLabels ? label + 12 : label * 0.6;
+  return { side, label, left, width: left + side + 8, height: side + label * 0.8 + 18 };
+}
+
 const cellOf = (event: PointerEvent | MouseEvent): Cell | null => {
   const { row, col } = (event.target as SVGElement).dataset;
   return row && col ? { row: Number(row), col: Number(col) } : null;
@@ -87,13 +96,17 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
   const cells = useRef<SVGGElement>(null);
   const svg = useRef<SVGSVGElement>(null);
   const [maxHeight, setMaxHeight] = useState<number>();
+  // On a phone the whole table is shown at the width of the screen, however small: never cut off, never scrolled.
+  const [phone, setPhone] = useState(false);
+  useLayoutEffect(() => {
+    const query = window.matchMedia('(max-width: 639px)');
+    const update = () => setPhone(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const size = motifs.length;
-  const side = (size - 1) * CELL;
-  const label = Math.max(...motifs.map((m) => m.length)) * CHAR;
-  // Without row names, room is still needed for the slanted column names.
-  const left = rowLabels ? label + 12 : label * 0.6;
-  const width = left + side + 8;
-  const height = side + label * 0.8 + 18;
+  const { side, label, left, width, height } = heatmapSize(motifs, rowLabels);
   const row = active?.row;
   const col = active?.col;
 
@@ -114,7 +127,7 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
   }, [ripple, row, col, size]);
 
   useLayoutEffect(() => {
-    if (!fitScreen) return;
+    if (!fitScreen || phone) return setMaxHeight(undefined);
     const measure = () => {
       const top = (svg.current?.getBoundingClientRect().top ?? 0) + window.scrollY;
       const below = window.innerHeight - top - 24;
@@ -124,7 +137,7 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
     measure();
     window.addEventListener('resize', measure);
     return () => window.removeEventListener('resize', measure);
-  }, [fitScreen, height, minScale]);
+  }, [fitScreen, height, minScale, phone]);
 
   const labelClass = (on: boolean) => (on ? 'fill-primary-700 font-bold' : 'fill-slate-600');
 
@@ -135,7 +148,7 @@ export default function PairHeatmap({ motifs, fills, active, ripple = true, onHo
       className={`heatmap ${align === 'centre' ? 'mx-auto' : ''} w-full select-none font-mono text-[12px] ${className}`}
       style={{
         maxWidth: width * maxScale,
-        minWidth: minScale && width * minScale,
+        minWidth: phone ? undefined : minScale && width * minScale,
         maxHeight,
       }}
       preserveAspectRatio={align === 'centre' ? 'xMidYMin' : 'xMinYMin'}
