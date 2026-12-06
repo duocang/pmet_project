@@ -103,6 +103,15 @@ class DefaultsTests(unittest.TestCase):
         store = (REPO / "apps/pmet_frontend/lib/store.ts").read_text()
         self.assertIn(f"ic_threshold: {web},", store)
 
+    def test_web_and_command_line_share_the_ic_range(self):
+        from pmet_backend.api.models.task import TaskCreate
+        low, high = (next(getattr(m, name) for m in TaskCreate.model_fields["ic_threshold"].metadata
+                          if hasattr(m, name)) for name in ("ge", "le"))
+        for value, accepted in ((low - 1, False), (low, True), (high, True), (high + 1, False), ("2.5", False)):
+            done = subprocess.run(["bash", "-c", 'source scripts/workflows/common.sh; check_numbers "$@"',
+                                   "_", "5", "5000", "0.05", str(value), "4"], cwd=REPO, capture_output=True)
+            self.assertEqual(done.returncode == 0, accepted, value)
+
     def test_web_and_command_line_share_the_utr_choice(self):
         from pmet_backend.api.models.task import TaskCreate
         default = re.search(r"\butr=(Yes|No)\b", (REPO / "scripts/workflows/promoter.sh").read_text()).group(1)
@@ -167,6 +176,21 @@ class GeneFilterTests(unittest.TestCase):
     def test_cluster_names_the_engine_cannot_hold(self):
         self.assertEqual(self.filter("guard cell\tAT1\nguard cell AT2\na/b\tAT1\n")[0],
                          "guard_cell\tAT1\nguard_cell\tAT2\na_b\tAT1\n")
+
+    def test_clusters_that_would_share_a_name_are_rejected(self):
+        with self.assertRaises(subprocess.CalledProcessError):
+            self.filter("a b\tAT1\na_b\tAT2\n")
+
+    def test_a_cluster_without_an_indexed_gene_is_reported(self):
+        tmp = Path(tempfile.mkdtemp())
+        (tmp / "universe").write_text("AT1\nAT2\n")
+        (tmp / "genes").write_text("kept\tAT1\nkept\tNOPE\nlost one\tNOPE\nlost one\tat2\n")
+        done = subprocess.run(["bash", "-c", "source scripts/workflows/common.sh; "
+                               f"filter_genes {tmp}/genes {tmp}/universe {tmp}/used {tmp}/missing"],
+                              cwd=REPO, check=True, capture_output=True, text=True)
+        self.assertEqual((tmp / "used").read_text(), "kept\tAT1\n")
+        self.assertIn("lost_one", done.stderr)
+        self.assertNotIn("kept", done.stderr)
 
     def test_empty_middle_tab_column_does_not_produce_empty_cluster(self):
         self.assertEqual(self.filter("AT1\t\tclA\nAT2\t\n")[0], "clA\tAT1\ngenes\tAT2\n")

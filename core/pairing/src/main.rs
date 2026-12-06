@@ -37,6 +37,23 @@ fn run(opts: &cli::Options) -> Result<()> {
         &ic,
         &thresholds,
     )?;
+    if motifs.len() < 2 {
+        return Err(format!(
+            "pairing needs at least two motifs with hits, the index has {}",
+            motifs.len()
+        ));
+    }
+    // The index does not record how it was scanned, and rescoring counts
+    // sites on both strands.
+    let forward_only = motifs
+        .iter()
+        .all(|m| m.positions.iter().all(|&p| p & hits::MINUS_STRAND == 0));
+    if forward_only {
+        report(format_args!(
+            "warning: every hit is on the + strand; an index built with --norc is not supported \
+             and gives wrong results"
+        ));
+    }
     let pairs = motifs.len() * (motifs.len() - 1) / 2;
     report(format_args!(
         "{} genes, {} clusters, {} motifs, {pairs} pairs; loaded in {:.2} s",

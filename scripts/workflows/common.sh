@@ -68,7 +68,8 @@ check_numbers() {  # <max hits> <top> <p-value> <ic> <threads>
         [[ $n =~ ^[1-9][0-9]*$ ]] || die "-k, -n and -t must be whole numbers above 0, got '$n'"
     done
     awk -v p="$3" 'BEGIN { exit !(p ~ /^[0-9.]+([eE]-?[0-9]+)?$/ && p > 0 && p <= 1) }' || die "-f must be above 0 and at most 1, got '$3'"
-    [[ $4 =~ ^[0-9]+$ ]] || die "-c must be a whole number, got '$4'"
+    # The range of the web form; the engine itself takes any finite number.
+    [[ $4 =~ ^[0-9]{1,2}$ ]] && (( 10#$4 >= 2 && 10#$4 <= 32 )) || die "-c must be a whole number from 2 to 32, got '$4'"
 }
 
 # "Yes" or "No" from the usual spellings; anything else is an error.
@@ -177,6 +178,8 @@ gene_match='
     function add(x) { known[x] = 1; alias[bare(x)] = x }
     function indexed(x) { return (x in known) ? x : (bare(x) in alias) ? alias[bare(x)] : x }
 '
+# A cluster that loses every gene is named on stderr, and two clusters that
+# would be written under one name stop the run.
 # Split a gene list into rows naming an indexed gene (exact match), written as
 # "cluster<TAB>gene", and the rest. The engine splits at any white space and uses
 # the cluster in a file name. Rows are "cluster gene", "gene<TAB>cluster" or "gene".
@@ -197,7 +200,11 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
         pass == 2 { if (g <= n) later++; else if (n > 1 && (f[1] in known)) first++; next }
         {
             if (n == 1 || first > later) g = 1
-            if (g > n || !(f[g] in known)) { print > missing; next }
+            if (g > n || !(f[g] in known)) {
+                print > missing
+                if (n > 1) { c = first > later ? f[2] : f[1]; gsub(/[ \/]+/, "_", c); if (c != "") lost[c] = 1 }
+                next
+            }
             cluster = ""
             if (g > 1) {
                 for (i = 1; i < g; i++) if (f[i] != "") cluster = cluster == "" ? f[i] : cluster " " f[i]
@@ -205,8 +212,21 @@ filter_genes() {  # <genes> <universe> <used_out> <missing_out>
                 for (i = 2; i <= n && cluster == ""; i++) if (f[i] != "") cluster = f[i]
             }
             if (cluster == "") cluster = "genes"
+            given = cluster
             gsub(/[ \/]+/, "_", cluster)
+            if ((cluster in written) && written[cluster] != given) {
+                printf "error: clusters \"%s\" and \"%s\" would both be written as \"%s\"; rename one\n",
+                    written[cluster], given, cluster > "/dev/stderr"
+                failed = 1
+                exit
+            }
+            written[cluster] = given
             print cluster "\t" f[g] > used
+        }
+        END {
+            if (failed) exit 1
+            for (c in lost) if (!(c in written))
+                print "warning: no gene of cluster " c " is in the index; it is left out of the results" > "/dev/stderr"
         }
     ' pass=1 "$2" pass=2 "$1" pass=3 "$1"
 }
