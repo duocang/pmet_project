@@ -59,6 +59,13 @@ pub fn parse(data: &[u8], path: &Path, both_strands: bool) -> Result<[f64; 4]> {
             ))
         })?;
     }
+    // The noise term would turn a table without any frequency into a uniform one.
+    if f.iter().sum::<f64>() <= 0.0 {
+        return Err(Error::new(format!(
+            "{}: background frequencies are all zero",
+            path.display()
+        )));
+    }
     let b = normalise(f, both_strands);
     if b.iter().any(|v| !v.is_finite() || *v <= 0.0) {
         return Err(Error::new(format!(
@@ -114,6 +121,8 @@ mod tests {
             "A 1\nA 1\nC 1\nG 1\nT 1\n",
             "A 1\nC 1\nG 1\nT 1\nU 1\n",
             "A 1\nC 1\nG 1\nT\n",
+            // No frequency at all would otherwise turn into a uniform background.
+            "A 0\nC 0\nG 0\nT 0\n",
         ] {
             assert!(parse_str(text, true).is_err(), "{text:?}");
         }

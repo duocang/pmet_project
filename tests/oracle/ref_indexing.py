@@ -83,6 +83,8 @@ def read_background(path, norc=False):
     if sorted(freq) != sorted(BASES):
         die("background needs A, C, G and T")
     f = [freq[b] for b in BASES]
+    if sum(f) <= 0:
+        die("background frequencies are all zero")
     if not norc:
         at, cg = (f[0] + f[3]) / 2.0, (f[1] + f[2]) / 2.0
         f = [at, cg, cg, at]

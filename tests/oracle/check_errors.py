@@ -29,9 +29,9 @@ def indexer(binary):
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp)
 
-        def run(meme=EDGE / "motifs.meme", lengths=EDGE / "lengths.txt", out="out", extra=()):
+        def run(meme=EDGE / "motifs.meme", lengths=EDGE / "lengths.txt", out="out", extra=(), bg=EDGE / "bg.txt"):
             (work / out / "fimohits").mkdir(parents=True, exist_ok=True)
-            cmd = [binary, "--verbosity", "1", "--bgfile", EDGE / "bg.txt", "--thresh", "0.01", "--topn", "4",
+            cmd = [binary, "--verbosity", "1", "--bgfile", bg, "--thresh", "0.01", "--topn", "4",
                    *extra, "--oc", work / out, meme, EDGE / "seqs.fa", lengths]
             return subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
 
@@ -58,6 +58,8 @@ def indexer(binary):
         check("more matrix rows than w=", run(meme=rows).returncode != 0)
         infinite = variant("inf.meme", EDGE / "motifs.meme", "nsites= 20", "nsites= inf")
         check("infinite nsites", run(meme=infinite).returncode != 0)
+        (work / "zero.bg").write_text("A 0\nC 0\nG 0\nT 0\n")
+        check("background frequencies that are all zero", run(bg=work / "zero.bg", out="zero").returncode != 0)
 
 
 def pairing(binary):
