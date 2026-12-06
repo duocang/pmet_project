@@ -49,7 +49,10 @@ unpacked() {  # <file> <copy>
 }
 # Print the annotation to read: a GFF3 copy of a GTF, else the file itself.
 as_gff3() {  # <annotation> <copy>
-    if ! awk -F'\t' '!/^#/ && NF > 8 { gtf = $9 ~ /^ *[A-Za-z_]+ +"/; exit }  END { exit !gtf }' "$1"; then
+    # The first row that is clearly one or the other decides: AUGUSTUS writes gene and
+    # transcript rows with a bare id, which is neither.
+    if ! awk -F'\t' '!/^#/ && NF > 8 { if ($9 ~ /^ *[A-Za-z_]+ +"/) { gtf = 1; exit }; if ($9 ~ /^[^ ";]*=/) exit }
+                     END { exit !gtf }' "$1"; then
         printf '%s\n' "$1"; return
     fi
     python3 scripts/indexing/gtf_to_gff3.py "$1" > "$2" || die "cannot read the GTF $1"

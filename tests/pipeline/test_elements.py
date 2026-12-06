@@ -84,6 +84,12 @@ class ElementTests(unittest.TestCase):
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", "--strategy", "merged"),
                          {"A": dna(1001, 1500) + "N" + dna(1701, 2000)})
 
+    def test_overlapping_rows_of_one_transcript_count_once(self):
+        # Ribosomal slippage: the second CDS row starts on the last base of the first.
+        rows = transcript("A", "A.1", "+", (1001, 1400), CDS=[(1001, 1100), (1100, 1400)])
+        for strategy in ("longest", "merged"):
+            self.assertEqual(self.build(rows, "--element", "CDS", "--strategy", strategy), {"A": dna(1001, 1400)})
+
     def test_short_exons_stay_and_genes_under_30_bp_go(self):
         rows = transcript("A", "A.1", "+", (1001, 1400), exon=[(1001, 1012), (1301, 1400)])
         rows += transcript("B", "B.1", "+", (3001, 3020), exon=[(3001, 3020)])
@@ -93,6 +99,13 @@ class ElementTests(unittest.TestCase):
         rows = transcript("A", "A.1", "+", (1001, 2800))
         rows += transcript("A", "A.2", "+", (1001, 2000), CDS=[(1401, 1600)])
         self.assertEqual(self.build(rows, "--element", "mRNA"), {"A": dna(1401, 1600)})
+
+    def test_mrna_without_utrs_takes_the_isoform_with_the_longest_coding_span(self):
+        # A.1 is the longer transcript, but nearly all of it is UTR.
+        rows = transcript("A", "A.1", "+", (1001, 5000), CDS=[(1101, 1200)])
+        rows += transcript("A", "A.2", "+", (1001, 3000), CDS=[(1101, 2900)])
+        self.assertEqual(self.build(rows, "--element", "mRNA"), {"A": dna(1101, 2900)})
+        self.assertEqual(self.build(rows, "--element", "mRNA", "--keep-utr"), {"A": dna(1001, 5000)})
 
     def test_utrs_missing_from_the_annotation_come_from_exons_and_cds(self):
         for strand, first, last in (("+", "five_prime_UTR", "three_prime_UTR"),
@@ -151,6 +164,23 @@ class ElementTests(unittest.TestCase):
             self.assertTrue(expected, element)
             self.assertEqual(self.build(done.stdout.splitlines(), "--element", element), expected, element)
 
+    def test_gtf_whose_first_rows_carry_a_bare_id_is_still_a_gtf(self):
+        # AUGUSTUS: "g1" and "g1.t1" on the gene and transcript rows, key-value pairs below them.
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text("1\tx\tgene\t1001\t1400\t.\t+\t.\tg1\n1\tx\ttranscript\t1001\t1400\t.\t+\t.\tg1.t1\n"
+                        '1\tx\tCDS\t1001\t1400\t.\t+\t0\ttranscript_id "g1.t1"; gene_id "g1";\n')
+        done = subprocess.run(["bash", "-c", f"source scripts/workflows/common.sh; cat $(as_gff3 {path} {path}.gff3)"],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        self.assertEqual(self.build(done.stdout.splitlines(), "--element", "CDS"), {"g1": dna(1001, 1400)})
+
+    def test_gtf_ids_that_gff3_cannot_hold_stay_one_word(self):
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text('1\tx\texon\t1001\t1400\t.\t+\t.\tgene_id "G;1"; transcript_id "T 1";\n'
+                        '1\tx\tCDS\t1001\t1400\t.\t+\t.\tgene_id "G;1"; transcript_id "T 1";\n')
+        done = subprocess.run([sys.executable, "scripts/indexing/gtf_to_gff3.py", str(path)],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        self.assertEqual(self.build(done.stdout.splitlines(), "--element", "CDS"), {"G_1": dna(1001, 1400)})
+
     def test_gtf_gene_with_distant_copies_does_not_span_the_gap(self):
         path = Path(tempfile.mkdtemp()) / "a.gtf"
         path.write_text("".join(f'1\tx\texon\t{start}\t{start + 99}\t.\t-\t.\tgene_id "A"; transcript_id "A.{i}";\n'
@@ -189,6 +219,22 @@ class ElementTests(unittest.TestCase):
                 self.assertEqual(parts, [("1", 1001), ("1", 1001), ("1", 1151), ("1", 1151)])
                 self.assertIn("NM_1", done.stderr)
 
+    def test_gtf_transcript_rows_of_two_alignments_start_two_copies(self):
+        # UCSC style: each alignment has its own transcript row, which carries no exon_number.
+        def copy(start):
+            ids = 'gene_id "A"; transcript_id "NM_1";'
+            return [f"1\tx\ttranscript\t{start}\t{start + 99}\t.\t+\t.\t{ids}",
+                    f"1\tx\texon\t{start}\t{start + 99}\t.\t+\t.\t{ids} exon_number \"1\";",
+                    f"1\tx\tCDS\t{start}\t{start + 99}\t.\t+\t.\t{ids} exon_number \"1\";"]
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text("\n".join(copy(1001) + copy(6001)) + "\n")
+        done = subprocess.run([sys.executable, "scripts/indexing/gtf_to_gff3.py", str(path)],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        rows = [line.split("\t") for line in done.stdout.splitlines() if not line.startswith("#")]
+        self.assertEqual(sorted((int(r[3]), int(r[4])) for r in rows if r[2] == "gene"), [(1001, 1100), (6001, 6100)])
+        self.assertEqual([(int(r[3]), int(r[4])) for r in rows if r[2] == "transcript"], [(1001, 1100)])
+        self.assertEqual(self.build(done.stdout.splitlines(), "--element", "mRNA", "--keep-utr"), {"A": dna(1001, 1100)})
+
     def test_a_name_used_in_two_places_is_not_joined_into_one_sequence(self):
         rows = (transcript("A", "A.1", "+", (1001, 1100), CDS=[(1001, 1100)])
                 + [r.replace("1\tx", "2\tx", 1) for r in transcript("A", "A.2", "-", (201, 400), CDS=[(201, 400)])])
@@ -199,6 +245,21 @@ class ElementTests(unittest.TestCase):
                 self.assertEqual(done.returncode, 0, done.stderr)
                 self.assertEqual((tmp / "promoter.fa").read_text(), f">A\n{dna(1001, 1100)}\n")
                 self.assertRegex(done.stdout, r"1 gene\(s\) annotated in more than one place.*: A")
+
+    def test_a_name_used_twice_on_one_sequence_keeps_its_first_place(self):
+        def locus(gene, rna, start, end):
+            return [f"1\tx\tgene\t{start}\t{end}\t.\t+\t.\tID={gene};gene_id=D",
+                    f"1\tx\tmRNA\t{start}\t{end}\t.\t+\t.\tID={rna};Parent={gene}",
+                    f"1\tx\tCDS\t{start}\t{end}\t.\t+\t.\tParent={rna}"]
+        apart = locus("g1", "t1", 1001, 1100) + locus("g2", "t2", 5001, 5900)
+        overlapping = locus("g1", "t1", 1001, 1100) + locus("g2", "t2", 1051, 1300)
+        for strategy in ("longest", "merged"):
+            with self.subTest(strategy):
+                tmp, done = self.run_script(apart, "--element", "CDS", "--strategy", strategy)
+                self.assertEqual((tmp / "promoter.fa").read_text(), f">D\n{dna(1001, 1100)}\n")
+                self.assertRegex(done.stdout, r"1 gene\(s\) annotated in more than one place.*: D")
+        # Overlapping rows of one name are one gene, as for promoters.
+        self.assertEqual(self.build(overlapping, "--element", "CDS", "--strategy", "merged"), {"D": dna(1001, 1300)})
 
     def test_genes_left_out_are_counted_by_reason(self):
         rows = (transcript("OK", "OK.1", "+", (1001, 1100), CDS=[(1001, 1100)])
@@ -212,6 +273,38 @@ class ElementTests(unittest.TestCase):
         self.assertRegex(done.stdout, r"1 gene\(s\) on sequences missing from the FASTA: 9")
         self.assertRegex(done.stdout, r"1 gene\(s\) beyond the end of their sequence")
         self.assertRegex(done.stdout, r"1 gene\(s\) with fewer than 30 known bases")
+
+    def test_gene_with_parts_on_both_strands_is_left_out(self):
+        # Trans-spliced (rps12, nad1): the annotation does not say in which order the parts are read.
+        rows = transcript("OK", "OK.1", "+", (3001, 3100), CDS=[(3001, 3100)])
+        rows += transcript("T", "T.1", "+", (1001, 1100), CDS=[(1001, 1100)])
+        rows += [rows[-1].replace("1001\t1100\t.\t+", "2001\t2100\t.\t-")]
+        rows += transcript("M", "M.1", "+", (5001, 5100), CDS=[(5001, 5100)])
+        rows += transcript("M", "M.2", "-", (5051, 5200), CDS=[(5051, 5200)])
+        for strategy, left_out in (("longest", "T"), ("merged", "M, T")):
+            tmp, done = self.run_script(rows, "--element", "CDS", "--strategy", strategy)
+            self.assertEqual(done.returncode, 0, done.stderr)
+            self.assertNotIn("T", (tmp / "universe.txt").read_text().split())
+            self.assertIn("3 genes,", done.stdout)
+            self.assertIn(f"gene(s) with parts on both strands left out: {left_out}", done.stdout)
+
+    def test_transcripts_without_gene_rows_keep_the_dots_of_their_names(self):
+        rows = []
+        for name, start in (("Glyma.01G000100.1", 1001), ("Glyma.01G000100.2", 1001), ("Glyma.01G000200.1", 3001)):
+            rows += [f"1\tx\tmRNA\t{start}\t{start + 99}\t.\t+\t.\tID={name}",
+                     f"1\tx\tCDS\t{start}\t{start + 99}\t.\t+\t.\tParent={name}"]
+        self.assertEqual(self.build(rows, "--element", "CDS"),
+                         {"Glyma.01G000100": dna(1001, 1100), "Glyma.01G000200": dna(3001, 3100)})
+
+    def test_unreadable_input_is_named_without_a_traceback(self):
+        bad_row = [self.EXON[0], self.EXON[1].replace("1001", "start")]
+        bad_genome = f">1\n{GENOME[:1200]}\xe9{GENOME[1200:]}\n"
+        for rows, genome, where in ((bad_row, "", "a.gff3:3: start and end must be numbers"),
+                                    (self.EXON, bad_genome, "g.fa:2: the sequence holds bytes that are not text")):
+            _, done = self.run_script(rows, "--element", "exon", "--non-coding", genome=genome)
+            self.assertNotEqual(done.returncode, 0)
+            self.assertIn(where, done.stderr)
+            self.assertNotIn("Traceback", done.stderr)
 
     def test_swapped_ends(self):
         rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
@@ -243,6 +336,11 @@ class ElementTests(unittest.TestCase):
     def test_assembly_gaps_are_not_sequence(self):
         rows = self.EXON + transcript("B", "B.1", "+", (3001, 3100), exon=[(3001, 3100)])
         genome = f">1\n{GENOME[:1000]}{'N' * 400}{GENOME[1400:]}\n"
+        self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", genome=genome), {"B": dna(3001, 3100)})
+
+    def test_ambiguous_letters_other_than_n_are_not_sequence_either(self):
+        rows = self.EXON + transcript("B", "B.1", "+", (3001, 3100), exon=[(3001, 3100)])
+        genome = f">1\n{GENOME[:1000]}{'R' * 380}{GENOME[1380:]}\n"
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding", genome=genome), {"B": dna(3001, 3100)})
 
     def test_gene_names_in_other_annotation_styles(self):

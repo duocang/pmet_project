@@ -58,6 +58,18 @@ class RecordTests(unittest.TestCase):
         self.assertEqual([line.split("\t")[0] for line in copy.read_text().splitlines()], ["Chr1", "Chr2"])
 
 
+    def test_a_record_without_a_name_is_an_error(self):
+        with self.assertRaisesRegex(SystemExit, ":3: record without a name"):
+            list(records(write(">a\nACGT\n>\nACGT\n")))
+
+    def test_only_bases_the_scan_reads_count_as_known(self):
+        source, out = write(f">digits\n{'1234' * 10}\n>iupac\n{'RYKM' * 10}\n>rna\n{'acgu' * 5}\n"), Path(tempfile.mkdtemp())
+        done = subprocess.run([sys.executable, str(REPO / "scripts/indexing/interval_lengths.py"), str(source),
+                               str(out / "u.fa"), str(out / "l.tsv")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((out / "l.tsv").read_text(), "rna\t20\n")
+
+
 class BackgroundTests(unittest.TestCase):
     def test_both_strands_as_fasta_get_markov_counts_them(self):
         source = write(">a ACGT\nAAAAAcgNN\n>b\nTTC\n")

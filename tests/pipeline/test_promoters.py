@@ -3,7 +3,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import gzip
+import io
 import json
 import os
 import random
@@ -95,6 +97,7 @@ class EdgeTests(unittest.TestCase):
 
     def test_gene_beyond_the_sequence(self):
         self.assertEqual(cut(gene("a", 4000, 5100, "-"), gene("b", 5200, 5300)), {})
+        self.assertEqual(cut(gene("a", 5000, 5100, "+")), {})      # starts right after the last base
 
     def test_gap_is_taken_out_of_the_window(self):
         self.assertEqual(cut(gene("a", 2000, 2500), gap=100), {"a": (1000, 1900)})
@@ -214,6 +217,10 @@ class AnnotationTests(unittest.TestCase):
         path = gff(("1", "gene", 2001, 2500, "+", "ID=g"), ("1", "gene", 1951, 2400, "+", "ID=g"))
         self.assertEqual(read_genes(path, "ID=")["1"], [Gene("g", 1950, 2500, "+", None)])
 
+    def test_overlapping_rows_of_one_name_on_two_strands_are_one_gene(self):
+        path = gff(("1", "gene", 2001, 2500, "+", "ID=x1;gene_id=A"), ("1", "gene", 1901, 2100, "-", "ID=x2;gene_id=A"))
+        self.assertEqual(read_genes(path, "gene_id=")["1"], [Gene("A", 1900, 2500, "+", None)])
+
     def test_one_gene_listed_by_two_sources(self):
         path = gff(("1", "gene", 2001, 2500, "+", "ID=x1;gene_id=A"), ("1", "gene", 1951, 2400, "+", "ID=x2;gene_id=A"),
                    ("1", "exon", 1951, 2000, "+", "Parent=x2"), ("1", "CDS", 2101, 2200, "+", "Parent=x1"))
@@ -290,6 +297,38 @@ class SequenceTests(unittest.TestCase):
         path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
         extract(genome, path, out, length=100)
         self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+
+    def test_genes_without_a_strand_are_reported_as_such(self):
+        genome = write(">1\n" + "ACGT" * 100 + "\n")
+        path = gff(("1", "gene", 101, 150, "+", "gene_id=ok"), ("1", "gene", 301, 350, ".", "gene_id=flat"))
+        report = io.StringIO()
+        with contextlib.redirect_stdout(report):
+            extract(genome, path, Path(tempfile.mkdtemp()), length=50)
+        self.assertIn("1 gene(s) without a strand", report.getvalue())
+        self.assertNotIn("free, known bases upstream", report.getvalue())
+
+    def test_genome_that_is_not_text_is_named(self):
+        genome = write(">1\n" + "ACGT" * 50 + "\xe9" + "ACGT" * 50 + "\n")
+        with self.assertRaisesRegex(SystemExit, ":2: the sequence holds bytes that are not text"):
+            extract(genome, gff(("1", "gene", 101, 150, "+", "gene_id=g")), Path(tempfile.mkdtemp()), length=50)
+
+    def test_ambiguous_letters_other_than_n_are_not_a_promoter_either(self):
+        out = Path(tempfile.mkdtemp())
+        genome = write(">1\n" + "R" * 81 + "A" * 19 + "C" * 100 + "y" * 80 + "A" * 20 + "C" * 100 + "\n")
+        path = gff(("1", "gene", 101, 200, "+", "gene_id=gap"), ("1", "gene", 301, 400, "+", "gene_id=ok"))
+        extract(genome, path, out, length=100)
+        self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+
+    def test_genes_beyond_the_end_are_reported_as_such(self):
+        # A GTF declares no sequence lengths: this is the only sign of another assembly.
+        genome = write(">1\n" + "ACGT" * 100 + "\n")
+        path = gff(("1", "gene", 101, 150, "+", "gene_id=ok"), ("1", "gene", 401, 450, "+", "gene_id=past"))
+        report, out = io.StringIO(), Path(tempfile.mkdtemp())
+        with contextlib.redirect_stdout(report):
+            extract(genome, path, out, length=50)
+        self.assertEqual((out / "universe.txt").read_text(), "ok\n")
+        self.assertIn("1 gene(s) with a TSS beyond the end of their sequence", report.getvalue())
+        self.assertNotIn("free, known bases upstream", report.getvalue())
 
     def test_annotation_of_another_assembly(self):
         genome, rows = write(">1\n" + "ACGT" * 50 + "\n"), "1\tx\tgene\t101\t150\t.\t+\t.\tgene_id=g\n"
