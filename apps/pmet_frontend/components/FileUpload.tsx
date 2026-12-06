@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDropzone, type FileError, type FileRejection } from 'react-dropzone';
 import toast from 'react-hot-toast';
 import { UPLOAD_LIMITS } from '@/lib/api';
+import { markExample } from '@/lib/exampleFiles';
 import { useTranslation } from '@/lib/i18n';
 import { formatBytes } from '@/lib/runtime';
 import FilePreview from './FilePreview';
@@ -70,6 +71,8 @@ interface FileUploadProps {
   sizeLimitText?: string;
   /** Each new value loads this slot's example, without a message of its own. */
   exampleSignal?: number;
+  /** Show the remove button on a picked file (default yes). */
+  removable?: boolean;
 }
 
 function UploadIcon() {
@@ -133,6 +136,7 @@ export default function FileUpload({
   previewSourceUrl,
   sizeLimitText,
   exampleSignal = 0,
+  removable = true,
 }: FileUploadProps) {
   const { t } = useTranslation();
   // Single source of truth for "an example fetch is in flight". The URL
@@ -158,42 +162,51 @@ export default function FileUpload({
         .filter(Boolean)
     : [];
 
-  const runUpload = useCallback(
-    /** True when the file arrived. The message replaces the usual one on success. */
-    async (file: File, success?: string): Promise<boolean> => {
-      // Tiny files (and the "use example" path) finish in <100 ms; the
-      // green progress bar would flash by before the user sees there
-      // was even an upload. Pad the visible "uploading" state to a
-      // 1.5 s floor so the animation always plays through. Real long
-      // uploads exceed this naturally and aren't affected.
-      const MIN_VISIBLE_MS = 1500;
-      const start = Date.now();
+  // Every upload shows the bar filling, however small the file: it follows the real progress,
+  // but never runs ahead of an eased curve of at least MIN_MS, and rests full for a moment.
+  const MIN_MS = 1600;
+  const withProgress = useCallback(
+    /** True when it worked. The message replaces the usual one on success; '' says nothing. */
+    async (name: string, work: (report: (pct: number) => void) => Promise<void>, success?: string): Promise<boolean> => {
       setUploading(true);
       setProgress(0);
-      setUploadingFilename(file.name);
+      setUploadingFilename(name);
+      let real = 0;
+      const start = performance.now();
+      const tick = () => {
+        const done = Math.min(1, (performance.now() - start) / MIN_MS);
+        // Ease in and out: the bar visibly starts, and settles at the end.
+        const eased = done < 0.5 ? 4 * done ** 3 : 1 - (2 - 2 * done) ** 3 / 2;
+        setProgress(Math.min(real, 100 * eased));
+      };
+      // A timer rather than animation frames: those stop in a hidden tab, and the bar would stay empty.
+      const timer = setInterval(tick, 16);
       try {
-        await onUpload(file, setProgress);
-        const elapsed = Date.now() - start;
-        if (elapsed < MIN_VISIBLE_MS) {
-          await new Promise((r) => setTimeout(r, MIN_VISIBLE_MS - elapsed));
-        }
-        if (success !== '') toast.success(success ?? `${file.name} — ${t('fileupload.toast.uploaded')}`);
+        await work((pct) => {
+          real = pct;
+        });
+        real = 100;
+        await new Promise((r) => setTimeout(r, Math.max(0, MIN_MS - (performance.now() - start)) + 300));
+        if (success !== '') toast.success(success ?? `${name} — ${t('fileupload.toast.uploaded')}`);
         return true;
       } catch (error) {
         const userFacing = error instanceof Error && (error as { userFacing?: boolean }).userFacing;
-        const message = userFacing
-          ? error.message
-          : `${t('fileupload.toast.failed')}: ${file.name}`;
-        toast.error(message);
+        toast.error(userFacing ? error.message : `${t('fileupload.toast.failed')}: ${name}`);
         console.error(error);
         return false;
       } finally {
+        clearInterval(timer);
         setUploading(false);
         setProgress(0);
         setUploadingFilename('');
       }
     },
-    [onUpload, t]
+    [t]
+  );
+
+  const runUpload = useCallback(
+    (file: File, success?: string) => withProgress(file.name, (report) => onUpload(file, report), success),
+    [onUpload, withProgress]
   );
 
   const onDrop = useCallback(
@@ -234,15 +247,20 @@ export default function FileUpload({
     validator: acceptedExtensions.length > 0 ? validateFileType : undefined,
   });
 
+  // The download of the example is part of what the bar shows.
   const fetchAndUpload = useCallback(
-    async (url: string, filename: string, success?: string) => {
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const blob = await res.blob();
-      const file = new File([blob], filename, { type: blob.type || 'application/octet-stream' });
-      return runUpload(file, success);
-    },
-    [runUpload]
+    (url: string, filename: string, success?: string) =>
+      withProgress(
+        filename,
+        async (report) => {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const blob = await res.blob();
+          await onUpload(markExample(new File([blob], filename, { type: blob.type || 'application/octet-stream' })), report);
+        },
+        success,
+      ),
+    [onUpload, withProgress]
   );
 
   // Single fetch path used by both the single-demoUrl button and the
@@ -274,11 +292,7 @@ export default function FileUpload({
       const sentinelKey = '__use_example__';
       setLoadingUrl(sentinelKey);
       try {
-        await onUseExample();
-        if (!quiet) toast.success(t('fileupload.toast.example_loaded'));
-      } catch (e) {
-        toast.error(t('fileupload.toast.example_failed'));
-        console.error(e);
+        await withProgress(label, () => onUseExample(), quiet ? '' : t('fileupload.toast.example_loaded'));
       } finally {
         setLoadingUrl(null);
       }
@@ -287,7 +301,7 @@ export default function FileUpload({
     if (!demoUrl) return;
     const filename = demoFilename || demoUrl.split('/').pop() || 'example';
     return loadExample(demoUrl, filename, false, quiet);
-  }, [demoUrl, demoFilename, loadExample, onUseExample, t]);
+  }, [demoUrl, demoFilename, loadExample, onUseExample, withProgress, label, t]);
 
   const handleRemove = useCallback(
     async (e: React.MouseEvent) => {
@@ -369,6 +383,7 @@ export default function FileUpload({
               <p className="min-w-0 truncate text-emerald-700">
                 {t('fileupload.uploading')} <span className="mono">{uploadingFilename}</span>
               </p>
+              <span className="mono ml-auto shrink-0 text-xs tabular-nums text-emerald-700">{Math.round(progress)}%</span>
             </>
           ) : currentFile ? (
             <>
@@ -377,7 +392,7 @@ export default function FileUpload({
                 {currentFile}
                 {currentFileSize != null && <span className="ml-1.5 font-normal text-slate-500">{formatBytes(currentFileSize)}</span>}
               </p>
-              {onClear && (
+              {onClear && removable && (
                 <button
                   type="button"
                   onClick={handleRemove}

@@ -119,8 +119,8 @@ body {
   @apply relative cursor-pointer overflow-hidden rounded-lg border border-dashed border-slate-300 bg-surface p-6 text-center transition-colors hover:border-primary-700;
 }
 .file-upload-charge {
+  /* Drawn every frame by FileUpload, so no transition of its own. */
   @apply pointer-events-none absolute inset-y-0 left-0 bg-emerald-500/25;
-  transition: width 200ms ease-out;
 }
 
 /* Tables: hairlines between rows, quiet header. */

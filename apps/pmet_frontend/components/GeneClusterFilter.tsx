@@ -128,11 +128,6 @@ export default function GeneClusterFilter({ file, onSelectionChange }: Props) {
     reportSelection(all);
   };
 
-  const clearAll = () => {
-    setActive(new Set());
-    reportSelection(new Set());
-  };
-
   if (error) return <div className="mt-2 text-xs text-red-600">{error}</div>;
   if (!clusters || clusters.length === 0) return null;
 
@@ -196,25 +191,14 @@ export default function GeneClusterFilter({ file, onSelectionChange }: Props) {
               );
             })}
           </div>
-          <div className="flex gap-3 text-xs text-slate-500">
-            <button
-              type="button"
-              onClick={selectAll}
-              className="hover:text-slate-800 hover:underline"
-              disabled={active.size === clusters.length}
-            >
-              {t('cluster_filter.select_all')}
-            </button>
-            <span className="text-slate-300">·</span>
-            <button
-              type="button"
-              onClick={clearAll}
-              className="hover:text-slate-800 hover:underline"
-              disabled={active.size === 0}
-            >
-              {t('cluster_filter.clear')}
-            </button>
-          </div>
+          {/* Only a way back to all of them: with none, there is nothing to run. */}
+          {active.size < clusters.length && (
+            <div className="text-xs text-slate-500">
+              <button type="button" onClick={selectAll} className="hover:text-slate-800 hover:underline">
+                {t('cluster_filter.select_all')}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </div>
