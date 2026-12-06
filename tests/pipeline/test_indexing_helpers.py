@@ -37,6 +37,16 @@ class RecordTests(unittest.TestCase):
             self.assertEqual([(n, bytes(s)) for n, s in module.read_fasta(source)],
                              [("a", b"ACGT"), ("b", b"AC")], module.__name__)
 
+    def test_a_sequence_with_a_character_outside_ascii_is_named(self):
+        # The scan counts bytes, so the listed length would fall short of it.
+        source = write(">ok\n" + "ACGT" * 6 + "\n>bad\n" + "ACGT" * 5 + "\u00e9ACGT\n")
+        out = Path(tempfile.mkdtemp())
+        done = subprocess.run([sys.executable, str(REPO / "scripts/indexing/interval_lengths.py"), str(source),
+                               str(out / "usable.fa"), str(out / "lengths.tsv")], capture_output=True, text=True)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("'bad'", done.stderr)
+        self.assertIn("ASCII", done.stderr)
+
     def test_chromosome_names_are_read_behind_a_byte_order_mark(self):
         fasta = write("\ufeff>Chr1\nACGT\n>Chr2\nACGT\n")
         gff = write("1\t.\tgene\t1\t4\t.\t+\t.\tID=a\n2\t.\tgene\t1\t4\t.\t+\t.\tID=b\n")
