@@ -125,3 +125,20 @@ fn failures_exit_with_a_message() {
         assert!(message.contains("error: "), "{message}");
     }
 }
+
+#[test]
+fn zero_probabilities_without_pseudocounts_are_warned_about() {
+    let dir = scratch("pseudo");
+    let (seqs, lengths) = (golden().join("seqs.fa"), golden().join("lengths.txt"));
+    let about = |run: &Output| {
+        String::from_utf8_lossy(&run.stderr)
+            .lines()
+            .filter(|l| l.contains("--motif-pseudo"))
+            .count()
+    };
+    let run = index(&seqs, &lengths, &dir.join("zero"), &["--motif-pseudo", "0"]);
+    assert!(run.status.success(), "{run:?}");
+    assert_eq!(about(&run), 1, "{run:?}");
+    let run = index(&seqs, &lengths, &dir.join("default"), &[]);
+    assert_eq!(about(&run), 0, "{run:?}");
+}
