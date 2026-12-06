@@ -30,7 +30,7 @@
 - fimohits 目录：所有不以 `.` 开头的文件，扩展名须为 `.txt` 或 `.bin`（4 个字符）。按去掉扩展名后的文件名字节序排列，这个顺序决定 motif 下标。内容以 `PMETBN01` 开头的按二进制读（格式见 indexing-spec 第 6 节），否则按文本读：每个非空行至少 7 列 `motif gene start stop strand score pval`（空白分隔，后续列忽略）。
 - motif 名取文件内容；一个文件内必须唯一；两个文件同名报错。宽度 `w = stop − start + 1`，文件内所有 hit 必须一致且 >= 1。strand 必须是 `+` 或 `-`。0 < pval <= 1。基因必须在 universe 中。没有任何 hit 的文件报错。
 - 每个 motif 必须同时在 IC.txt 和 binomial_thresholds 中，IC 个数等于 w。
-- 没有任何 fimohits 文件报错。
+- 没有任何 fimohits 文件报错；只有一个 motif 也报错，因为没有可检验的 motif 对。
 
 ## 3. 单个 motif 对 (i < j)
 

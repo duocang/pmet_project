@@ -101,6 +101,8 @@ def pairing(binary):
         broken("promoter shorter than its hits", lambda d: (d / "promoter_lengths.txt").write_text(
             "".join(f"{ln.split()[0]} 2\n" for ln in (d / "promoter_lengths.txt").read_text().splitlines() if ln.split())))
         broken("missing IC file", lambda d: (d / "IC.txt").unlink())
+        broken("a single motif leaves no pair to test",
+               lambda d: [f.unlink() for f in sorted((d / "fimohits").iterdir())[1:]])
 
 
 def main():

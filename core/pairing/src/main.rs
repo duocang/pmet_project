@@ -37,6 +37,12 @@ fn run(opts: &cli::Options) -> Result<()> {
         &ic,
         &thresholds,
     )?;
+    if motifs.len() < 2 {
+        return Err(format!(
+            "pairing needs at least two motifs with hits, the index has {}",
+            motifs.len()
+        ));
+    }
     let pairs = motifs.len() * (motifs.len() - 1) / 2;
     report(format_args!(
         "{} genes, {} clusters, {} motifs, {pairs} pairs; loaded in {:.2} s",
