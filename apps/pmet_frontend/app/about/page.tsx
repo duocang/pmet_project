@@ -1,24 +1,24 @@
 'use client';
 
+import Logo from '@/components/Logo';
 import Link from 'next/link';
 import { GITHUB_URL } from '@/components/SiteFooter';
-import ZoomableImage from '@/components/ZoomableImage';
+import { ElementsFigure, ModesFigure, QuestionFigure, StagesFigure } from '@/components/about/Figures';
 import { useTranslation } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/translations';
 
-const FIGURE = 'w-full rounded-lg border border-hairline bg-white dark:brightness-[0.92]';
+const FIGURE = 'rounded-lg border border-hairline bg-canvas p-3 sm:p-4';
 const LINK = 'text-primary-700 hover:underline';
 
 // How PMET works: text, bullets and figure of each part.
 const PARTS = [
-  { id: 'what', bullets: 4, figure: 'pmet-promoter-pair-enrichment' },
-  { id: 'workflow', bullets: 2, figure: 'algorithm-two-stages' },
-  { id: 'modes', bullets: 4, figure: 'workflow-overview' },
+  { id: 'what', bullets: 4, Figure: QuestionFigure },
+  { id: 'workflow', bullets: 2, Figure: StagesFigure },
+  { id: 'modes', bullets: 4, Figure: ModesFigure },
 ];
 
 export default function AboutPage() {
-  const { t, locale } = useTranslation();
-  const lang = locale === 'zh' ? 'cn' : 'en';
+  const { t } = useTranslation();
   return (
     <div className="space-y-14">
       <header className="flex flex-wrap items-start justify-between gap-8">
@@ -26,10 +26,10 @@ export default function AboutPage() {
           <h1 className="page-title">{t('about.title')}</h1>
           <p className="mt-4 leading-relaxed text-slate-600">{t('about.what.intro')}</p>
         </div>
-        <img src="/figures/logo_small.png" alt="PMET" className="h-28 w-auto rounded-lg" />
+        <Logo className="h-20 w-auto" />
       </header>
 
-      {PARTS.map(({ id, bullets, figure }) => (
+      {PARTS.map(({ id, bullets, Figure }) => (
         <section key={id} className="grid gap-8 border-t border-hairline pt-8 lg:grid-cols-12">
           <div className="lg:col-span-4">
             <h2 className="text-xl font-bold">{t(`home.learn.${id}.title` as TranslationKey)}</h2>
@@ -41,7 +41,9 @@ export default function AboutPage() {
             </ul>
           </div>
           <figure className="lg:col-span-8">
-            <ZoomableImage src={`/figures/${figure}-${lang}.svg`} alt={t(`home.learn.${id}.alt` as TranslationKey)} className={FIGURE} />
+            <div className={FIGURE}>
+              <Figure />
+            </div>
             <figcaption className="mt-3 text-xs text-slate-600">{t(`home.learn.${id}.caption` as TranslationKey)}</figcaption>
           </figure>
         </section>
@@ -64,7 +66,9 @@ export default function AboutPage() {
             <p className="mt-2 text-sm leading-relaxed text-slate-600">{t('about.modes.elements.desc')}</p>
           </div>
           <figure className="lg:col-span-8">
-            <ZoomableImage src={`/figures/gff3-element-options-${lang}.svg`} alt={t('about.modes.elements.figure_alt')} className={FIGURE} />
+            <div className={FIGURE}>
+              <ElementsFigure />
+            </div>
             <figcaption className="mt-3 text-xs text-slate-600">{t('about.modes.elements.figure_caption')}</figcaption>
           </figure>
         </div>
@@ -80,7 +84,6 @@ export default function AboutPage() {
           <h2 className="text-lg font-bold">{t('about.resources.heading')}</h2>
           <ul className="mt-3 space-y-2 text-sm">
             <li><a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className={LINK}>{t('about.resources.github')}</a></li>
-            <li><a href="http://pmet.online" target="_blank" rel="noopener noreferrer" className={LINK}>{t('about.resources.online')}</a></li>
             <li><Link href="/contributors" className={LINK}>{t('nav.contributors')} →</Link></li>
           </ul>
         </div>

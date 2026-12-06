@@ -1,5 +1,7 @@
 'use client';
 
+import { GitHubLink } from './GitHubLink';
+import Logo from './Logo';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
@@ -108,13 +110,14 @@ export function NavBar() {
   return (
     <nav className="sticky top-0 z-50 bg-canvas">
       <div className="page-shell flex h-16 items-center gap-10">
-        <Link href="/" className="text-xl font-bold tracking-tight text-slate-900">
-          PMET
+        <Link href="/" className="shrink-0" aria-label="PMET">
+          <Logo className="h-7 w-auto" />
         </Link>
         <div className="hidden items-center gap-7 text-sm lg:flex">{links('py-2')}</div>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-1">
           <ThemeToggle />
           <LangToggle />
+          <GitHubLink />
           <button
             type="button"
             onClick={() => setOpen((v) => !v)}
