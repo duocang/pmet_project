@@ -100,6 +100,13 @@ class ElementTests(unittest.TestCase):
         rows += transcript("A", "A.2", "+", (1001, 2000), CDS=[(1401, 1600)])
         self.assertEqual(self.build(rows, "--element", "mRNA"), {"A": dna(1401, 1600)})
 
+    def test_mrna_without_utrs_takes_the_isoform_with_the_longest_coding_span(self):
+        # A.1 is the longer transcript, but nearly all of it is UTR.
+        rows = transcript("A", "A.1", "+", (1001, 5000), CDS=[(1101, 1200)])
+        rows += transcript("A", "A.2", "+", (1001, 3000), CDS=[(1101, 2900)])
+        self.assertEqual(self.build(rows, "--element", "mRNA"), {"A": dna(1101, 2900)})
+        self.assertEqual(self.build(rows, "--element", "mRNA", "--keep-utr"), {"A": dna(1001, 5000)})
+
     def test_utrs_missing_from_the_annotation_come_from_exons_and_cds(self):
         for strand, first, last in (("+", "five_prime_UTR", "three_prime_UTR"),
                                     ("-", "three_prime_UTR", "five_prime_UTR")):

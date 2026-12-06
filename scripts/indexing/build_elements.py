@@ -9,7 +9,8 @@ Only transcripts with a CDS count; --non-coding also takes the exons of others.
 
 Isoforms: "longest" keeps the isoform with the greatest total element length,
 "merged" the union of all isoforms. A "longest" mRNA runs from the first to the
-last CDS base, introns included; --keep-utr gives the whole transcript. A
+last CDS base, introns included, of the isoform where that span is longest;
+--keep-utr gives the whole of the longest transcript. A
 transcript without UTR rows gets its UTRs from its exons and CDS.
 
 Writes promoter.fa, promoter_lengths.txt and universe.txt to --out-dir.
@@ -140,7 +141,12 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
         if strategy == "merged":
             chosen[gene] = union([i for t in transcripts for i in found[element][t]])
             continue
-        best = min(transcripts, key=lambda t: (-total(found[element][t]), t))
+        # What is compared is what is written: without its UTRs, an mRNA is its coding span.
+        def size(t: str) -> int:
+            if body_only:
+                return max(i[2] for i in found["CDS"][t]) - min(i[1] for i in found["CDS"][t])
+            return total(union(found[element][t]))
+        best = min(transcripts, key=lambda t: (-size(t), t))
         chosen[gene] = union(found[element][best])      # rows of one transcript may overlap (ribosomal slippage)
         if body_only:
             cds = sorted(found["CDS"][best])
