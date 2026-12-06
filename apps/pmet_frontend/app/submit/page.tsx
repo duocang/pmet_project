@@ -6,6 +6,7 @@ import toast from 'react-hot-toast';
 import FileUpload from '@/components/FileUpload';
 import GeneClusterFilter from '@/components/GeneClusterFilter';
 import ParameterPanel from '@/components/ParameterPanel';
+import { isExample, markExample } from '@/lib/exampleFiles';
 import { EXAMPLE_FASTA, EXAMPLE_GFF3, EXAMPLE_MEME, EXAMPLE_GENE_LIST, EXAMPLE_PEAK_LIST } from '@/lib/fileExamples';
 import type { ModeParams } from '@/lib/store';
 import { AnalysisMode, EstimateResponse } from '@/lib/types';
@@ -15,6 +16,10 @@ import { useAdminStore } from '@/lib/adminStore';
 import { useTranslation } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/translations';
 import { formatRuntimeRange } from '@/lib/runtime';
+
+// The built-in index the example gene list was made for.
+const EXAMPLE_SPECIES = 'Arabidopsis_thaliana';
+const EXAMPLE_MOTIF_DB = 'Franco-Zorrilla_et_al_2014';
 
 function SubmitPageContent() {
   const { t, locale } = useTranslation();
@@ -264,7 +269,7 @@ function SubmitPageContent() {
       throw new Error('Upload session not ready yet — please retry in a moment.');
     }
     const result = await fileApi.useExample(uploadSessionId, mode, fileType, uploadSessionToken);
-    const stub = new File([], result.filename);
+    const stub = markExample(new File([], result.filename));
     Object.defineProperty(stub, 'size', { value: result.size, configurable: true });
     updatePaths({ [fileType]: result.path });
     updateFiles({ [fileType]: stub });
@@ -510,6 +515,30 @@ function SubmitPageContent() {
   const missing = required.filter(([, value]) => !value).map(([label]) => label);
   const [exampleSignal, setExampleSignal] = useState(0);
 
+  // One button for the whole form. It fills every empty input with the example (on the built-in
+  // species tab that includes the species and motif database), and once nothing is left to fill
+  // it turns into "remove example", which takes out the example inputs and keeps the user's own.
+  const slots: FileFieldType[] =
+    mode === 'promoters' ? ['fasta', 'gff3', 'meme', 'genes'] : mode === 'intervals' ? ['fasta', 'meme', 'genes'] : ['genes'];
+  const exampleIndex = indexingEntries.find((e) => e.species === EXAMPLE_SPECIES && e.motif_db === EXAMPLE_MOTIF_DB);
+  const indexIsExample = mode === 'promoters_pre' && !!exampleIndex && files.premade_index === exampleIndex.value;
+  const somethingEmpty = slots.some((f) => !files[f]) || (mode === 'promoters_pre' && !files.premade_index);
+  const usesExample = slots.some((f) => isExample(files[f])) || indexIsExample;
+  const useExamples = () => {
+    if (mode === 'promoters_pre' && !files.premade_index && exampleIndex) {
+      setSelectedSpecies(EXAMPLE_SPECIES);
+      updateFiles({ premade_index: exampleIndex.value });
+    }
+    setExampleSignal((n) => n + 1);
+  };
+  const removeExamples = async () => {
+    if (indexIsExample) {
+      setSelectedSpecies('');
+      updateFiles({ premade_index: '' });
+    }
+    await Promise.all(slots.filter((f) => isExample(files[f])).map((f) => handleFileClear(f)));
+  };
+
   return (
     <div>
       <header className="mb-8">
@@ -552,7 +581,26 @@ function SubmitPageContent() {
             ))}
           </div>
 
-          <div className="card space-y-7">
+          <div className="card relative space-y-7">
+            {somethingEmpty ? (
+              <button type="button" onClick={useExamples} className="btn-secondary absolute right-5 top-5 px-3 py-1.5 text-xs md:right-6 md:top-6">
+                {t('submit.files.use_all')}
+              </button>
+            ) : (
+              usesExample && (
+                <button
+                  type="button"
+                  onClick={removeExamples}
+                  // Quieter than "use all examples", and red only on hover: it takes things out, but nothing of the user's.
+                  className="absolute right-5 top-5 inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-700 md:right-6 md:top-6"
+                >
+                  <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true" className="stroke-current" strokeWidth="1.6" strokeLinecap="round">
+                    <path d="M1.5 1.5l7 7M8.5 1.5l-7 7" />
+                  </svg>
+                  {t('submit.files.remove_all')}
+                </button>
+              )
+            )}
       {/* Pre-computed Selection */}
       {mode === 'promoters_pre' && (
         <div>
@@ -715,9 +763,6 @@ function SubmitPageContent() {
       <div>
         <div className="mb-5 flex items-center justify-between gap-4 border-b border-hairline pb-3">
           <h2 className="text-sm font-semibold text-slate-900">{t('submit.files.heading')}</h2>
-          <button type="button" onClick={() => setExampleSignal((n) => n + 1)} className="btn-secondary px-3 py-1.5 text-xs">
-            {t('submit.files.use_all')}
-          </button>
         </div>
         <div className="space-y-5">
           {(mode === 'promoters' || mode === 'intervals') && (
@@ -726,6 +771,8 @@ function SubmitPageContent() {
               accept=".fasta,.fa,.fasta.gz,.fa.gz"
               onUpload={(file, p) => handleFileUpload(file, 'fasta', p)}
               onClear={() => handleFileClear('fasta')}
+              // An example goes with "remove examples" at the top.
+              removable={!isExample(files.fasta)}
               currentFile={files.fasta?.name}
               currentFileSize={files.fasta?.size}
               required
@@ -745,6 +792,8 @@ function SubmitPageContent() {
               accept=".gff3,.gff,.gtf,.gff3.gz,.gff.gz,.gtf.gz"
               onUpload={(file, p) => handleFileUpload(file, 'gff3', p)}
               onClear={() => handleFileClear('gff3')}
+              // An example goes with "remove examples" at the top.
+              removable={!isExample(files.gff3)}
               currentFile={files.gff3?.name}
               currentFileSize={files.gff3?.size}
               required
@@ -784,6 +833,8 @@ function SubmitPageContent() {
                   accept=".meme"
                   onUpload={(file, p) => handleFileUpload(file, 'meme', p)}
                   onClear={() => handleFileClear('meme')}
+                  // An example goes with "remove examples" at the top.
+                  removable={!isExample(files.meme)}
                   currentFile={files.meme?.name}
                   currentFileSize={files.meme?.size}
                   required
@@ -804,6 +855,8 @@ function SubmitPageContent() {
               accept=".txt,.tsv"
               onUpload={(file, p) => handleFileUpload(file, 'genes', p)}
               onClear={() => handleFileClear('genes')}
+              // An example goes with "remove examples" at the top.
+              removable={!isExample(files.genes)}
               currentFile={files.genes?.name}
               currentFileSize={files.genes?.size}
               helpText={t(mode === 'intervals' ? 'submit.upload.help.peaks' : 'submit.upload.help.gene_list')}

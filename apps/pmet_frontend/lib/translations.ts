@@ -215,6 +215,7 @@ const en = {
   'fileupload.other_examples': 'Other examples',
   'submit.files.heading': 'Input files',
   'submit.files.use_all': 'Use all examples',
+  'submit.files.remove_all': 'Remove examples',
   'submit.missing': 'Still missing:',
   'fileupload.examples_label': 'Pick an example:',
   'fileupload.preview_example': 'Preview example',
@@ -465,7 +466,6 @@ const en = {
   'cluster_filter.active_suffix': 'active',
   'cluster_filter.help': 'Click a chip to exclude that cluster from the run. The original file stays untouched; a filtered copy is uploaded only if you deactivate at least one cluster.',
   'cluster_filter.select_all': 'Select all',
-  'cluster_filter.clear': 'Clear',
   'cluster_filter.err.read': 'Could not read the gene list to detect clusters.',
 
   // FileDrawer (side panel for user-uploaded input files)
@@ -943,6 +943,7 @@ const zh: Record<keyof typeof en, string> = {
   'fileupload.other_examples': '其它示例',
   'submit.files.heading': '输入文件',
   'submit.files.use_all': '全部使用示例',
+  'submit.files.remove_all': '移除示例',
   'submit.missing': '还缺：',
   'fileupload.examples_label': '选择示例：',
   'fileupload.preview_example': '查看示例',
@@ -1191,7 +1192,6 @@ const zh: Record<keyof typeof en, string> = {
   'cluster_filter.active_suffix': '已激活',
   'cluster_filter.help': '点击 chip 可排除该聚类参与计算。原文件保持不变，仅在你取消任何聚类时上传一份过滤副本。',
   'cluster_filter.select_all': '全选',
-  'cluster_filter.clear': '清空',
   'cluster_filter.err.read': '无法读取基因列表以检测聚类。',
 
   'drawer.loading': '加载预览中…',
