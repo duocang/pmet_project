@@ -29,7 +29,9 @@ def records(source: Path) -> Iterator[tuple[str, str]]:
                 if name is not None:
                     yield name, "".join(parts)
                 words = line[1:].split()
-                name, parts = words[0] if words else "", []
+                if not words:       # it would have no line of its own in the universe
+                    raise SystemExit(f"error: {source}:{number + 1}: record without a name")
+                name, parts = words[0], []
                 if name in seen:
                     name = None
                 else:
