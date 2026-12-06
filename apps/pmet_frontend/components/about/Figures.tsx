@@ -50,7 +50,7 @@ export function QuestionFigure() {
           {w('超几何检验：这么多，是不是偶然？ → p 值 → 多重检验校正', 'Hypergeometric test: more than chance? → p value → corrected for many tests')}
         </text>
       </g>
-      <g transform="translate(232 32)" className="text-[11.5px]">
+      <g transform="translate(218 32)" className="text-[11.5px]">
         <rect x="0" y="-8" width="14" height="8" rx="2" fill={A} />
         <text x="20" y="0" className="fill-slate-600">motif A</text>
         <rect x="80" y="-8" width="14" height="8" rx="2" fill={B} />
