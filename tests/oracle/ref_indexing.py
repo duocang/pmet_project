@@ -28,6 +28,12 @@ def read_meme(path):
     i = 0
     while i < len(lines):
         tok = lines[i].split()
+        if tok[:1] == ["ALPHABET"] and "=" not in lines[i]:
+            # An alphabet definition: the engine checks its core symbols.
+            while i < len(lines) and lines[i].split() != ["END", "ALPHABET"]:
+                i += 1
+            i += 1
+            continue
         if lines[i].startswith("ALPHABET") and "ACGT" not in lines[i]:
             die("only the DNA alphabet is supported")
         if tok[:1] == ["MOTIF"]:
