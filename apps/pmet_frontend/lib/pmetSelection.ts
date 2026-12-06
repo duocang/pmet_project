@@ -47,7 +47,9 @@ export function processPmetResult<T extends SelectionRow>(
   raw: T[],
   pAdjLimit: number,
   maxMotifs: number,
-  uniqueCombination: boolean
+  uniqueCombination: boolean,
+  /** Genes of each cluster over all its rows, when `raw` holds only some of them. */
+  clusterGenes?: Record<string, number> | null
 ): { filtered: Record<string, T[]>; motifs: Record<string, string[]> } {
   // Count genes per cluster for gene_portion filter
   const genesPerCluster: Record<string, Set<string>> = {};
@@ -58,7 +60,7 @@ export function processPmetResult<T extends SelectionRow>(
 
   let filtered = raw.filter((r) => {
     if (r.p_adj_bonf > pAdjLimit) return false;
-    const geneLimit = 0.05 * (genesPerCluster[r.cluster]?.size || 0);
+    const geneLimit = 0.05 * (clusterGenes?.[r.cluster] ?? genesPerCluster[r.cluster]?.size ?? 0);
     if (r.gene_num <= geneLimit) return false;
     return true;
   });

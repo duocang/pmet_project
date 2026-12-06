@@ -4474,6 +4474,18 @@
               "title": "Task Id",
               "type": "string"
             }
+          },
+          {
+            "description": "Only the rows with a Bonferroni p.adj below 1; X-Cluster-Genes then gives each cluster's number of genes over all rows, as JSON.",
+            "in": "query",
+            "name": "significant",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only the rows with a Bonferroni p.adj below 1; X-Cluster-Genes then gives each cluster's number of genes over all rows, as JSON.",
+              "title": "Significant",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {

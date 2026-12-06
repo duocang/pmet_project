@@ -42,7 +42,7 @@ const kept = {
 const DEFAULTS = { ...kept };
 
 /** Heatmaps, table and motif lists of one PMET result, with its filters. The tabs are the caller's. */
-export default function ResultWorkbench({ rows: allResults, name: fileName, tab, taskId }: { rows: MotifResult[]; name: string; tab: WorkbenchTab; taskId?: string }) {
+export default function ResultWorkbench({ rows: allResults, clusterGenes: genesOfCluster, name: fileName, tab, taskId }: { rows: MotifResult[]; clusterGenes?: Record<string, number> | null; name: string; tab: WorkbenchTab; taskId?: string }) {
   const { t } = useTranslation();
   const theme = useDark() ? 'dark' : 'light';
   const start = kept.of === fileName ? kept : DEFAULTS;
@@ -92,8 +92,8 @@ export default function ResultWorkbench({ rows: allResults, name: fileName, tab,
   // Process data
   const processed = useMemo(() => {
     if (allResults.length === 0) return null;
-    return processPmetResult(allResults, pAdj, maxMotifs, uniquePairs);
-  }, [allResults, pAdj, maxMotifs, uniquePairs]);
+    return processPmetResult(allResults, pAdj, maxMotifs, uniquePairs, genesOfCluster);
+  }, [allResults, pAdj, maxMotifs, uniquePairs, genesOfCluster]);
 
   const clusters = useMemo(() => (processed ? Object.keys(processed.filtered).sort() : []), [processed]);
 

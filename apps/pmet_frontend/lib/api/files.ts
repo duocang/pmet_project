@@ -1,4 +1,3 @@
-import axios from 'axios';
 import type { UploadResponse } from '../types';
 import { API_URL, client, toApiError, unwrap } from './client';
 import type { paths } from './schema';
@@ -17,35 +16,29 @@ export const fileApi = {
   issueSession: () => unwrap(client.POST('/api/files/issue-session')),
 
   // The one call not made through `client`: fetch cannot report upload
-  // progress. Session headers let the server reject a caller before it
-  // reads a large body.
-  upload: async (
+  // progress, XMLHttpRequest can. Session headers let the server reject a
+  // caller before it reads a large body.
+  upload: (
     file: File,
     fileType: string,
     taskId: string,
     sessionToken: string,
     onProgress?: (pct: number) => void,
-  ): Promise<UploadResponse> => {
-    try {
-      const response = await axios.post<UploadResponse>(
-        `${API_URL}${UPLOAD_PATH}`,
-        formData({ file, file_type: fileType }),
-        {
-          withCredentials: true,
-          headers: { 'X-PMET-Session-Id': taskId, 'X-PMET-Session-Token': sessionToken },
-          onUploadProgress: onProgress
-            ? (e) => onProgress(Math.round((e.loaded / (e.total || e.loaded || 1)) * 100))
-            : undefined,
-        },
-      );
-      return response.data;
-    } catch (error) {
-      if (axios.isAxiosError(error) && error.response) {
-        throw toApiError(error.response.status, error.response.data);
+  ): Promise<UploadResponse> =>
+    new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${API_URL}${UPLOAD_PATH}`);
+      xhr.withCredentials = true;
+      xhr.setRequestHeader('X-PMET-Session-Id', taskId);
+      xhr.setRequestHeader('X-PMET-Session-Token', sessionToken);
+      xhr.responseType = 'json';
+      if (onProgress) {
+        xhr.upload.onprogress = (e) => onProgress(Math.round((e.loaded / (e.total || e.loaded || 1)) * 100));
       }
-      throw error;
-    }
-  },
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve(xhr.response as UploadResponse) : reject(toApiError(xhr.status, xhr.response)));
+      xhr.onerror = () => reject(new Error(`Upload of ${file.name} failed: network error`));
+      xhr.send(formData({ file, file_type: fileType }));
+    }),
 
   // Points the task at a read-only demo file instead of re-uploading it.
   useExample: (taskId: string, mode: string, slot: string, sessionToken: string) => {

@@ -1,9 +1,8 @@
 'use client';
 
-import dynamic from 'next/dynamic';
 import { useTranslation } from '@/lib/i18n';
-
-const Plot = dynamic(() => import('react-plotly.js'), { ssr: false });
+import type { TranslationKey } from '@/lib/translations';
+import { COLOUR } from './frame';
 
 interface Props {
   distribution: Record<string, number>;
@@ -13,62 +12,58 @@ interface Props {
 // list are appended at the end in their original key order.
 const ORDER = ['completed', 'failed', 'cancelled', 'running', 'pending'];
 
-const COLORS: Record<string, string> = {
-  completed: '#16a34a',
-  failed: '#dc2626',
-  cancelled: '#94a3b8',
-  running: '#0ea5e9',
-  pending: '#eab308',
-};
+const R = 70;
+const WIDTH = 30;
 
 export function StatusDonut({ distribution }: Props) {
   const { t } = useTranslation();
-  const keys: string[] = [];
-  for (const k of ORDER) if (k in distribution) keys.push(k);
-  for (const k of Object.keys(distribution)) if (!keys.includes(k)) keys.push(k);
-
-  const values = keys.map((k) => distribution[k]);
-  const labels = keys.map((k) => {
-    // Reuse the existing tasks.status.* keys when available.
-    const key = `tasks.status.${k}` as const;
-    try { return t(key as any); } catch { return k; }
-  });
-  const colors = keys.map((k) => COLORS[k] || '#cbd5e1');
-  const total = values.reduce((a, b) => a + b, 0);
+  const keys = [...ORDER.filter((k) => k in distribution), ...Object.keys(distribution).filter((k) => !ORDER.includes(k))];
+  const total = keys.reduce((sum, k) => sum + distribution[k], 0);
+  const colour = (k: string) => COLOUR[k as keyof typeof COLOUR] ?? COLOUR.other;
+  const label = (k: string) => (ORDER.includes(k) ? t(`tasks.status.${k}` as TranslationKey) : k);
+  const circumference = 2 * Math.PI * R;
+  let start = 0;
 
   return (
-    <Plot
-      data={[
-        {
-          type: 'pie',
-          hole: 0.55,
-          labels,
-          values,
-          marker: { colors },
-          textinfo: 'percent',
-          hoverinfo: 'label+value+percent',
-          sort: false,
-        },
-      ]}
-      layout={{
-        autosize: true,
-        height: 280,
-        margin: { l: 8, r: 8, t: 8, b: 8 },
-        showlegend: true,
-        legend: { orientation: 'v', x: 1, y: 0.5 },
-        annotations: [
-          {
-            text: String(total),
-            x: 0.5,
-            y: 0.5,
-            showarrow: false,
-            font: { size: 22, color: '#0f172a' },
-          },
-        ],
-      }}
-      config={{ displayModeBar: false, responsive: true }}
-      style={{ width: '100%' }}
-      useResizeHandler
-    />
+    <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+      <svg viewBox="0 0 180 180" className="h-44 w-44" role="img" aria-label={String(total)}>
+        <circle cx="90" cy="90" r={R} fill="none" strokeWidth={WIDTH} className="stroke-slate-100" />
+        {total > 0 &&
+          keys.map((k) => {
+            const share = distribution[k] / total;
+            const arc = (
+              <circle
+                key={k}
+                cx="90"
+                cy="90"
+                r={R}
+                fill="none"
+                stroke={colour(k)}
+                strokeWidth={WIDTH}
+                strokeDasharray={`${share * circumference} ${circumference}`}
+                strokeDashoffset={-start * circumference}
+                transform="rotate(-90 90 90)"
+              >
+                <title>{`${label(k)}: ${distribution[k]}`}</title>
+              </circle>
+            );
+            start += share;
+            return arc;
+          })}
+        <text x="90" y="98" textAnchor="middle" className="fill-slate-900 font-mono text-[24px] font-semibold">
+          {total}
+        </text>
+      </svg>
+      <ul className="space-y-1.5 text-xs">
+        {keys.map((k) => (
+          <li key={k} className="flex items-center gap-2 text-slate-600">
+            <i className="h-2.5 w-2.5 rounded-sm" style={{ background: colour(k) }} />
+            <span className="w-20">{label(k)}</span>
+            <span className="mono text-slate-900">{distribution[k]}</span>
+            <span className="mono w-10 text-right text-slate-500">{total ? Math.round((100 * distribution[k]) / total) : 0}%</span>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }

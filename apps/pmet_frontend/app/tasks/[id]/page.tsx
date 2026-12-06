@@ -60,6 +60,7 @@ function TaskDetail({ id }: { id: string }) {
   const [polling, setPolling] = useState(false);
   const [previewSlot, setPreviewSlot] = useState<PreviewSlot | null>(null);
   const [rows, setRows] = useState<MotifResult[] | null>(null);
+  const [clusterGenes, setClusterGenes] = useState<Record<string, number> | null>(null);
   const [rowsFailed, setRowsFailed] = useState(false);
   const [received, setReceived] = useState<[number, number] | null>(null);
   // Bumped by "Try again" to fetch the result once more.
@@ -73,14 +74,20 @@ function TaskDetail({ id }: { id: string }) {
     setRows(null);
     setRowsFailed(false);
     setReceived(null);
+    setClusterGenes(null);
+    // Only the rows that can pass the filters come; the full file is in the result archive.
     const text = isExample
-      ? fetch(EXAMPLE_RESULT_URL).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      : resultsApi.raw(id, (got, total) => !cancelled && setReceived([got, total]));
+      ? fetch(EXAMPLE_RESULT_URL).then((res) => (res.ok ? res.text() : Promise.reject(new Error(`HTTP ${res.status}`)))).then((body) => ({ text: body, clusterGenes: null }))
+      : resultsApi.significant(id, (got, total) => !cancelled && setReceived([got, total]));
     // A parse error fails the load too, instead of leaving it loading for ever.
     text
-      .then((body) => parsePmetFile(body))
+      .then((body) => ({ rows: parsePmetFile(body.text), clusterGenes: body.clusterGenes }))
       .then(
-        (parsed) => !cancelled && setRows(parsed),
+        (got) => {
+          if (cancelled) return;
+          setClusterGenes(got.clusterGenes);
+          setRows(got.rows);
+        },
         (error) => {
           console.error('Failed to load the result:', error);
           if (!cancelled) setRowsFailed(true);
@@ -328,7 +335,7 @@ function TaskDetail({ id }: { id: string }) {
       {/* Also shown when only a later stage failed: the result table exists then. */}
       {hasMotifOutput ? (
         <Suspense>
-          <ResultWorkspace rows={rows} failed={rowsFailed} received={received} onRetry={() => setAttempt((n) => n + 1)} name={name(task.genes_file) || task.task_id} taskId={task.task_id}>
+          <ResultWorkspace rows={rows} clusterGenes={clusterGenes} failed={rowsFailed} received={received} onRetry={() => setAttempt((n) => n + 1)} name={name(task.genes_file) || task.task_id} taskId={task.task_id}>
             {details}
           </ResultWorkspace>
         </Suspense>

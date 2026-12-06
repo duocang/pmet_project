@@ -12,9 +12,8 @@ import PairPanel from './PairPanel';
 const TOP = 12;
 const P_LIMIT = 0.05;
 
-/** What a task found: all clusters in one heatmap, and its strongest motif pairs. */
 /** What a result found: all clusters in one heatmap, and its strongest motif pairs. */
-export default function TaskResult({ rows, onShowAll }: { rows: MotifResult[]; onShowAll?: () => void }) {
+export default function TaskResult({ rows, clusterGenes, onShowAll }: { rows: MotifResult[]; clusterGenes?: Record<string, number> | null; onShowAll?: () => void }) {
   const { t } = useTranslation();
   const theme = useDark() ? 'dark' : 'light';
   const [hovered, setHovered] = useState<Cell | null>(null);
@@ -22,7 +21,7 @@ export default function TaskResult({ rows, onShowAll }: { rows: MotifResult[]; o
   const close = useCallback(() => setOpen(null), []);
 
   // The same selection as the visualize page starts with.
-  const processed = useMemo(() => processPmetResult(rows, P_LIMIT, 30, true), [rows]);
+  const processed = useMemo(() => processPmetResult(rows, P_LIMIT, 30, true, clusterGenes), [rows, clusterGenes]);
   const heatmap = useMemo(() => processed && buildHeatmap(processed.filtered, processed.motifs, { together: true }), [processed]);
   const colours = useMemo(() => (heatmap ? fills(heatmap, 0, theme) : []), [heatmap, theme]);
   const pairs = useMemo(
