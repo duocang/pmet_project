@@ -2,15 +2,15 @@
 
 import Link from 'next/link';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import PairHeatmap, { Cell, cellIndex } from '@/components/PairHeatmap';
+import PairHeatmap, { Cell, cellIndex, heatmapSize } from '@/components/PairHeatmap';
 import PairPanel from '@/components/PairPanel';
 import PromoterMap, { PairGene } from '@/components/PromoterMap';
 import example from '@/lib/homeExample.json';
 import { useTranslation } from '@/lib/i18n';
 import type { TranslationKey } from '@/lib/translations';
 
-// An illustration. It started from a real run, but the motifs were picked to show three groups
-// of pairs and every promoter is drawn at full length.
+// A made-up illustration: the motifs show three groups of pairs, and the genes and their sites
+// are invented so that the strongest pairs fill the figure. Every promoter is drawn at full length.
 // Each pair: row, column, p-value, and the genes with both motifs.
 const PAIRS = (example.pairs as [number, number, number, PairGene[]][]).map(([row, col, p, genes]) => ({ row, col, p, genes }));
 type Pair = (typeof PAIRS)[number];
@@ -19,6 +19,10 @@ const pairAt = ({ row, col }: Cell) => PAIRS[cellIndex(row, col)];
 // -log10(p) where each colour after the first one starts.
 const LEVELS = [1, 2, 3];
 const FILLS = PAIRS.map(({ p }) => `var(--cell-${LEVELS.filter((level) => -Math.log10(p) >= level).length})`);
+
+// The heatmap may be drawn up to this many times its own size.
+const MAX_SCALE = 2.5;
+const BOX = heatmapSize(example.motifs);
 
 const TOUR = PAIRS.filter((pair) => pair.p < 0.01).sort((a, b) => a.p - b.p);
 
@@ -76,8 +80,8 @@ export default function HomePage() {
         <PromoterMap a={a} b={b} p={shown.p} genes={shown.genes} />
       </section>
 
-      <section className="grid gap-6 flat:grid-cols-2 flat:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-12 lg:grid-rows-[minmax(0,1fr)] lg:gap-10">
-        <div className="self-center lg:col-span-5">
+      <section className="grid gap-6 flat:grid-cols-2 flat:grid-rows-[minmax(0,1fr)] lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:gap-10">
+        <div className="self-center">
           <h1 className="whitespace-pre-line text-[clamp(1.75rem,min(7svh,8.2vw),3.375rem)] font-bold flat:text-[1.75rem] leading-[1.15] tracking-tight">
             {t('home.title')}
           </h1>
@@ -90,44 +94,52 @@ export default function HomePage() {
           </div>
         </div>
 
-        <div ref={heat} className="relative aspect-square lg:col-span-7 lg:aspect-auto flat:aspect-auto">
-          <PairHeatmap
-            motifs={example.motifs}
-            fills={FILLS}
-            active={shown}
-            onHover={(cell) => setHovered(cell && pairAt(cell))}
-            onSelect={(cell) => {
-              setTouring(false);
-              setPanelOpen(true);
-              setSelected(pairAt(cell));
-            }}
-            className="absolute inset-0 h-full"
-            align="left"
-          />
-          <PairPanel
-            pair={
-              panelOpen
-                ? {
-                    title: `${example.motifs[selected.col]} × ${example.motifs[selected.row]}`,
-                    entries: [{ label: example.cluster, colour: 'var(--motif-b)', p: selected.p, genes: selected.genes.map(([gene]) => gene) }],
-                  }
-                : null
-            }
-            pLabel={t('viz.data.col.pvalue')}
-            onClose={closePanel}
-          />
-          {/* In the empty half of the triangle. */}
-          <div className="mono pointer-events-none absolute right-0 top-0 w-32 text-[11px] leading-snug text-slate-600 sm:w-52 flat:!w-28">
-            <p className="mb-1.5">-log10(p)</p>
-            <div className="grid grid-cols-4 gap-px">
-              {['0', ...LEVELS.map(String)].map((from, i) => (
-                <span key={from}>
-                  <i className="mb-1 block h-2" style={{ background: `var(--cell-${i})` }} />
-                  {i === LEVELS.length ? `≥${from}` : `${from}–${LEVELS[i]}`}
-                </span>
-              ))}
+        <div ref={heat} className="relative aspect-square lg:aspect-auto flat:aspect-auto">
+          {/* As large as the height allows, and no wider than the drawing, so the legend can sit at its right edge. */}
+          <div className="relative h-full" style={{ aspectRatio: `${BOX.width} / ${BOX.height}`, maxWidth: `min(100%, ${BOX.width * MAX_SCALE}px)` }}>
+            <PairHeatmap
+              motifs={example.motifs}
+              fills={FILLS}
+              active={shown}
+              onHover={(cell) => setHovered(cell && pairAt(cell))}
+              onSelect={(cell) => {
+                setTouring(false);
+                setPanelOpen(true);
+                setSelected(pairAt(cell));
+              }}
+              className="absolute inset-0 h-full"
+              align="left"
+              maxScale={MAX_SCALE}
+            />
+            <PairPanel
+              pair={
+                panelOpen
+                  ? {
+                      title: `${example.motifs[selected.col]} × ${example.motifs[selected.row]}`,
+                      entries: [{ label: example.cluster, colour: 'var(--motif-b)', p: selected.p, genes: selected.genes.map(([gene]) => gene) }],
+                    }
+                  : null
+              }
+              pLabel={t('viz.data.col.pvalue')}
+              onClose={closePanel}
+            />
+            {/* In the empty half of the triangle. */}
+            <div
+              className="mono pointer-events-none absolute top-0 w-32 text-[11px] leading-snug text-slate-600 sm:w-52 flat:!w-28"
+              // Its right edge on the triangle's: the drawing ends a few units past the last column.
+              style={{ right: `${(800 / BOX.width).toFixed(2)}%` }}
+            >
+              <p className="mb-1.5">-log10(p)</p>
+              <div className="grid grid-cols-4 gap-px">
+                {['0', ...LEVELS.map(String)].map((from, i) => (
+                  <span key={from}>
+                    <i className="mb-1 block h-2" style={{ background: `var(--cell-${i})` }} />
+                    {i === LEVELS.length ? `≥${from}` : `${from}–${LEVELS[i]}`}
+                  </span>
+                ))}
+              </div>
+              <p className="mt-3 hidden font-sans sm:block flat:!hidden">{t('home.example')}</p>
             </div>
-            <p className="mt-3 hidden font-sans sm:block flat:!hidden">{t('home.example')}</p>
           </div>
         </div>
       </section>

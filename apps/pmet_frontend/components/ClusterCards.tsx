@@ -70,7 +70,7 @@ export default function ClusterCards({ clusters, rows, view, onChange, colourOf,
   const { t } = useTranslation();
   const all = clusters.flatMap((c) => rows[c] ?? []);
   const card = (on: boolean) =>
-    `flex w-[90px] shrink-0 flex-col rounded-lg border bg-surface p-2 text-left transition-[border-color,box-shadow] ${
+    `flex min-w-0 shrink-0 flex-col sm:w-[90px] rounded-lg border bg-surface p-2 text-left transition-[border-color,box-shadow] ${
       on ? 'border-primary-700 shadow-[inset_0_0_0_1px_rgb(var(--primary-700))]' : 'border-hairline hover:border-slate-400'
     }`;
   // One line: a name, and for a single cluster how many pairs it has.
@@ -104,7 +104,8 @@ export default function ClusterCards({ clusters, rows, view, onChange, colourOf,
 
   return (
     <div
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1"
+      // On a phone the cards wrap, three to a row; wider screens keep them in one row.
+      className="-mx-1 grid grid-cols-3 gap-2 px-1 pb-1 sm:flex sm:overflow-x-auto"
       role="group" aria-label={t('viz.filter.cluster')}>
       <button type="button" aria-pressed={view.kind === 'split'} onClick={() => onChange({ kind: 'split' })} className={card(view.kind === 'split')}>
         {head(<span className="truncate" title={t('viz.card.split')}>{t('viz.card.split')}</span>)}

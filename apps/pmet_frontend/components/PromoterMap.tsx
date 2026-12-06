@@ -1,17 +1,18 @@
 'use client';
 
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from '@/lib/i18n';
 
 /** Gene ID, then the centre of motif A and of motif B in bp from the TSS. */
 export type PairGene = [gene: string, a: number, b: number];
 
-const LEFT = 92;
-const TSS = 960;
-const x = (bp: number) => TSS + (bp * (TSS - LEFT)) / 1000;
+// Drawn this wide and scaled to fit; a narrower box draws at its own width instead, so that a phone needs no scrolling.
+const WIDE = 1120;
+const NARROW = 680;
 
 const LABEL = 60; // width of a labelled motif block
 const ROW = 18;
-const OTHERS = 4; // genes above the large one
+const OTHERS = 5; // genes above the large one
 const MAIN_Y = OTHERS * ROW + 64;
 
 const moveTo = (px: number) => ({ transform: `translateX(${px}px)` });
@@ -22,6 +23,23 @@ const moveTo = (px: number) => ({ transform: `translateX(${px}px)` });
  */
 export default function PromoterMap({ a, b, p, genes }: { a: string; b: string; p: number; genes: PairGene[] }) {
   const { t } = useTranslation();
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(WIDE);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth < NARROW ? Math.max(300, el.clientWidth) : WIDE);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  // On a phone the gene names are smaller and the track takes what is left; room after the TSS for the arrow.
+  const narrow = width !== WIDE;
+  const LEFT = narrow ? 64 : 92;
+  const TSS = width - (narrow ? 56 : 160);
+  const geneText = narrow ? 'text-[9px]' : '';
+  const x = (bp: number) => TSS + (bp * (TSS - LEFT)) / 1000;
   const [main = ['', -700, -300] as PairGene, ...others] = genes;
   const empty = genes.length === 0;
 
@@ -37,10 +55,10 @@ export default function PromoterMap({ a, b, p, genes }: { a: string; b: string; 
   const start = Math.min(xa, xb);
 
   return (
-    <div className="overflow-x-auto">
+    <div ref={box}>
       <svg
-        viewBox={`0 0 1120 ${MAIN_Y + 34}`}
-        className="block w-full min-w-[680px] font-mono text-[11px] lg:max-h-[16svh]"
+        viewBox={`0 0 ${width} ${MAIN_Y + 34}`}
+        className="block w-full font-mono text-[11px] lg:max-h-[16svh]"
         role="img"
         aria-label={`${a} × ${b}, ${genes.map((g) => g[0]).join(', ')}`}
       >
@@ -50,7 +68,7 @@ export default function PromoterMap({ a, b, p, genes }: { a: string; b: string; 
           const [gene, pa, pb] = others[i] ?? main;
           return (
             <g key={i} className="glide" opacity={others[i] ? 1 : 0}>
-              <text key={gene} x={LEFT - 10} y={y + 4} textAnchor="end" className="text-in fill-slate-500">{gene}</text>
+              <text key={gene} x={LEFT - 10} y={y + 4} textAnchor="end" className={`text-in fill-slate-500 ${geneText}`}>{gene}</text>
               <line x1={LEFT} x2={TSS} y1={y} y2={y} className="stroke-slate-300" strokeDasharray="3 3" />
               <rect className="glide" style={moveTo(x(pa))} x="-10" y={y - 4} width="20" height="8" rx="1" fill="var(--motif-a)" opacity="0.6" />
               <rect className="glide" style={moveTo(x(pb))} x="-10" y={y - 4} width="20" height="8" rx="1" fill="var(--motif-b)" opacity="0.6" />
@@ -62,11 +80,11 @@ export default function PromoterMap({ a, b, p, genes }: { a: string; b: string; 
         <path d={`M${TSS} ${MAIN_Y}v-31h48`} fill="none" className="stroke-slate-900" strokeWidth="2" />
         <path d={`M${TSS + 48} ${MAIN_Y - 36}l10 5l-10 5z`} className="fill-slate-900" />
         <text x={LEFT} y={MAIN_Y + 26} className="fill-slate-500">-1000 bp</text>
-        <text x={x(-500)} y={MAIN_Y + 26} textAnchor="middle" className="fill-slate-500">-500 bp</text>
+        {!narrow && <text x={x(-500)} y={MAIN_Y + 26} textAnchor="middle" className="fill-slate-500">-500 bp</text>}
         <text x={TSS} y={MAIN_Y + 26} textAnchor="middle" className="fill-slate-900 font-semibold">TSS</text>
 
         <g className="glide" opacity={empty ? 0 : 1}>
-          <text key={main[0]} x={LEFT - 10} y={MAIN_Y + 4} textAnchor="end" className="text-in fill-slate-900 font-semibold">{main[0]}</text>
+          <text key={main[0]} x={LEFT - 10} y={MAIN_Y + 4} textAnchor="end" className={`text-in fill-slate-900 font-semibold ${geneText}`}>{main[0]}</text>
           <path
             className="glide"
             d={`M${start} ${MAIN_Y - 10}Q${(xa + xb) / 2} ${MAIN_Y - 62} ${start + Math.abs(xb - xa)} ${MAIN_Y - 10}`}
