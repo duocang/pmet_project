@@ -82,7 +82,8 @@ def read_gff3(path: Path, kinds: set[str], id_key: str) -> tuple[dict, dict[str,
         if top in names:
             return names[top]
         plain = re.sub(r"^(gene|transcript|rna)[:-]", "", top)
-        return plain.split(".")[0] if top == transcript else plain
+        # A transcript without a gene row: drop its isoform number, not the dots of the name.
+        return re.sub(r"\.\d+$", "", plain) if top == transcript else plain
 
     return found, declared, gene_of, home, elsewhere
 

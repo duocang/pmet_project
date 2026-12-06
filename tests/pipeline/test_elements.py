@@ -273,6 +273,14 @@ class ElementTests(unittest.TestCase):
             self.assertIn("3 genes,", done.stdout)
             self.assertIn(f"gene(s) with parts on both strands left out: {left_out}", done.stdout)
 
+    def test_transcripts_without_gene_rows_keep_the_dots_of_their_names(self):
+        rows = []
+        for name, start in (("Glyma.01G000100.1", 1001), ("Glyma.01G000100.2", 1001), ("Glyma.01G000200.1", 3001)):
+            rows += [f"1\tx\tmRNA\t{start}\t{start + 99}\t.\t+\t.\tID={name}",
+                     f"1\tx\tCDS\t{start}\t{start + 99}\t.\t+\t.\tParent={name}"]
+        self.assertEqual(self.build(rows, "--element", "CDS"),
+                         {"Glyma.01G000100": dna(1001, 1100), "Glyma.01G000200": dna(3001, 3100)})
+
     def test_swapped_ends(self):
         rows = [self.EXON[0], self.EXON[1].replace("1001\t1400", "1400\t1001")]
         self.assertEqual(self.build(rows, "--element", "exon", "--non-coding"), {"A": dna(1001, 1400)})
