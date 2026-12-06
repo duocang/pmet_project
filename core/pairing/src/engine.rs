@@ -10,7 +10,6 @@ use crate::hits::Motif;
 use crate::inputs::{Clusters, Universe};
 use crate::overlap::ConflictTable;
 use crate::stats::{self, Hypergeometric};
-use crate::text::show;
 use crate::{parallel, Result};
 
 const BLOCK: usize = 8;
@@ -286,7 +285,6 @@ impl Engine<'_> {
         let (a, b) = (&self.motifs[i], &self.motifs[j]);
         s.table
             .build(&a.ic_prefix, &b.ic_prefix, self.settings.ic_threshold);
-        let widest = a.width.max(b.width);
         let mut shared = 0;
         for (w, (&wa, &wb)) in a.words.iter().zip(&b.words).enumerate() {
             let mut both = wa & wb;
@@ -295,15 +293,6 @@ impl Engine<'_> {
                 both &= both - 1;
                 let gene = w * 64 + bit as usize;
                 let length = self.universe.lengths[gene];
-                if length < widest {
-                    let motif = if a.width > length { a } else { b };
-                    return Err(format!(
-                        "promoter of gene '{}' (length {length}) is shorter than motif '{}' (width {})",
-                        show(&self.universe.names[gene]),
-                        show(&motif.name),
-                        motif.width
-                    ));
-                }
                 if self.keeps(s, i, a.entry(w, bit), j, b.entry(w, bit), length) {
                     shared += 1;
                     for &(cluster, local) in self.clusters.memberships(gene) {
@@ -511,18 +500,5 @@ mod tests {
         };
         let r = run(&u, &clusters, &[a, b], &settings).unwrap();
         assert_eq!(r.row(0, 1, 0).shared, 1);
-    }
-
-    #[test]
-    fn short_promoter_is_an_error() {
-        let u = Universe::parse(b"g 3\n").unwrap();
-        let a = motif_from_text(&u, "a g 1 4 + 1 0.1", &[1.0; 4], 1.0);
-        let b = motif_from_text(&u, "b g 1 2 + 1 0.1", &[1.0; 2], 1.0);
-        let clusters = Clusters::parse(b"c g\n", &u).unwrap();
-        let settings = Settings {
-            threads: 1,
-            ic_threshold: 4.0,
-        };
-        assert!(run(&u, &clusters, &[a, b], &settings).is_err());
     }
 }

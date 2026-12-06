@@ -28,13 +28,13 @@
 - IC.txt：每行 `<motif> <ic_1> ... <ic_w>`；motif 重复报错；忽略空行。
 - 基因列表：每个非空行前两列 `<cluster> <gene>`，只有一列报错；基因不在 universe 报错；同一 cluster 内重复行只算一次；至少要有一个 cluster。cluster 名含 `/` 报错。
 - fimohits 目录：所有不以 `.` 开头的文件，扩展名须为 `.txt` 或 `.bin`（4 个字符）。按去掉扩展名后的文件名字节序排列，这个顺序决定 motif 下标。内容以 `PMETBN01` 开头的按二进制读（格式见 indexing-spec 第 6 节），否则按文本读：每个非空行至少 7 列 `motif gene start stop strand score pval`（空白分隔，后续列忽略）。
-- motif 名取文件内容；一个文件内必须唯一；两个文件同名报错。宽度 `w = stop − start + 1`，文件内所有 hit 必须一致且 >= 1。strand 必须是 `+` 或 `-`。0 < pval <= 1。基因必须在 universe 中。没有任何 hit 的文件报错。
+- motif 名取文件内容；一个文件内必须唯一；两个文件同名报错。宽度 `w = stop − start + 1`，文件内所有 hit 必须一致且 >= 1。strand 必须是 `+` 或 `-`。0 < pval <= 1。坐标从 1 起，须满足 `1 <= start` 且 `stop <= L`（`L` 为该基因的启动子长度）。同一基因上起点和链都相同的 hit 出现两次报错。基因必须在 universe 中。没有任何 hit 的文件报错。
 - 每个 motif 必须同时在 IC.txt 和 binomial_thresholds 中，IC 个数等于 w。
 - 没有任何 fimohits 文件报错；只有一个 motif 也报错，因为没有可检验的 motif 对。
 
 ## 3. 单个 motif 对 (i < j)
 
-候选基因 = 两个 motif 都有 hit 的基因。对每个候选基因，设 `H1`、`H2` 为各自的 hit，`L` 为启动子长度（`L < w` 报错）。
+候选基因 = 两个 motif 都有 hit 的基因。对每个候选基因，设 `H1`、`H2` 为各自的 hit，`L` 为启动子长度。
 
 ### 3.1 冲突判定
 
