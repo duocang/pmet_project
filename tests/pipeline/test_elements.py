@@ -151,6 +151,15 @@ class ElementTests(unittest.TestCase):
             self.assertTrue(expected, element)
             self.assertEqual(self.build(done.stdout.splitlines(), "--element", element), expected, element)
 
+    def test_gtf_whose_first_rows_carry_a_bare_id_is_still_a_gtf(self):
+        # AUGUSTUS: "g1" and "g1.t1" on the gene and transcript rows, key-value pairs below them.
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text("1\tx\tgene\t1001\t1400\t.\t+\t.\tg1\n1\tx\ttranscript\t1001\t1400\t.\t+\t.\tg1.t1\n"
+                        '1\tx\tCDS\t1001\t1400\t.\t+\t0\ttranscript_id "g1.t1"; gene_id "g1";\n')
+        done = subprocess.run(["bash", "-c", f"source scripts/workflows/common.sh; cat $(as_gff3 {path} {path}.gff3)"],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        self.assertEqual(self.build(done.stdout.splitlines(), "--element", "CDS"), {"g1": dna(1001, 1400)})
+
     def test_gtf_gene_with_distant_copies_does_not_span_the_gap(self):
         path = Path(tempfile.mkdtemp()) / "a.gtf"
         path.write_text("".join(f'1\tx\texon\t{start}\t{start + 99}\t.\t-\t.\tgene_id "A"; transcript_id "A.{i}";\n'
