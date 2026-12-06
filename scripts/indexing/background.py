@@ -32,4 +32,4 @@ if __name__ == "__main__":
         sys.exit(__doc__)
     print("# order 0")
     for base, value in frequencies(Path(sys.argv[1])).items():
-        print(f"{base} {value:.3e}")
+        print(f"{base} {value:.6e}")

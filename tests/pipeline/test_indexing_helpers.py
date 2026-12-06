@@ -64,6 +64,16 @@ class BackgroundTests(unittest.TestCase):
         self.assertEqual([f"{v:.3e}" for v in frequencies(source).values()],
                          ["3.495e-01", "1.505e-01", "1.505e-01", "3.495e-01"])
 
+    def test_the_printed_frequencies_keep_seven_digits(self):
+        # Four digits moved a p-value by up to 0.2 percent for a 20-column motif.
+        source = write(">a\n" + "A" * 3419 + "C" * 1581 + "G" * 1582 + "T" * 3421 + "\n")
+        done = subprocess.run([sys.executable, str(REPO / "scripts/indexing/background.py"), str(source)],
+                              capture_output=True, text=True, check=True)
+        printed = dict(line.split() for line in done.stdout.splitlines() if not line.startswith("#"))
+        for base, value in frequencies(source).items():
+            self.assertEqual(printed[base], f"{value:.6e}")
+            self.assertLess(abs(float(printed[base]) / value - 1), 1e-6)
+
 
 class ContractTests(unittest.TestCase):
     def check(self, motif: str, stem: str) -> subprocess.CompletedProcess:
