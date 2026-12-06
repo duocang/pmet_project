@@ -32,7 +32,8 @@ def split_motifs(lines):
     not including) the next MOTIF header (or EOF), matching the slice that
     earlier tooling wrote.
     """
-    motif_idx = [i for i, line in enumerate(lines) if line.startswith('MOTIF')]
+    # A motif starts at a line whose first word is MOTIF, as pmet_index reads it.
+    motif_idx = [i for i, line in enumerate(lines) if line.split()[:1] == ['MOTIF']]
     if not motif_idx:
         return
     boundaries = motif_idx + [len(lines)]
@@ -43,7 +44,10 @@ def split_motifs(lines):
         # IC.txt ↔ binomial_thresholds by motif id, and the pmet_index
         # path also feeds an uppercased meme — keep IC.txt's id column in the
         # same case so the join still works for mixed-case input MEMEs.
-        name = header.upper().split()[1]
+        words = header.upper().split()
+        if len(words) < 2:
+            raise SystemExit(f"error: line {start + 1}: MOTIF line without an identifier")
+        name = words[1]
         yield name, lines[start:end]
 
 
@@ -149,6 +153,8 @@ def main():
         seen.add(name)
         rows.append(name + ' ' + ' '.join(str(v) for v in ic))
 
+    if not rows:
+        raise SystemExit(f"error: {args.memefile}: no motifs found")
     if scaled:
         shown = ', '.join(scaled[:5]) + (' ...' if len(scaled) > 5 else '')
         print(f"{len(scaled)} motif(s) have rows that do not sum to 1 (counts or percentages?); "

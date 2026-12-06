@@ -102,7 +102,7 @@ topn=$(python3 scripts/indexing/top_n.py "$topn" "$universefile")
 python3 scripts/indexing/background.py "$index/promoter.fa" > "$index/promoter.bg"
 
 # Motif ids join IC.txt, binomial_thresholds.txt and fimohits/, so all are upper case.
-awk '/^MOTIF/ { $0 = toupper($0) } { print }' "$meme" > "$index/meme_upper.meme"
+upper_motif_ids "$meme" "$index/meme_upper.meme"
 python3 scripts/indexing/calculate_ic_from_meme.py "$index/meme_upper.meme" "$index/IC.txt"
 
 nummotifs=$(count_motifs "$meme")
