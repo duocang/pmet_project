@@ -160,6 +160,14 @@ class ElementTests(unittest.TestCase):
                               cwd=REPO, capture_output=True, text=True, check=True)
         self.assertEqual(self.build(done.stdout.splitlines(), "--element", "CDS"), {"g1": dna(1001, 1400)})
 
+    def test_gtf_ids_that_gff3_cannot_hold_stay_one_word(self):
+        path = Path(tempfile.mkdtemp()) / "a.gtf"
+        path.write_text('1\tx\texon\t1001\t1400\t.\t+\t.\tgene_id "G;1"; transcript_id "T 1";\n'
+                        '1\tx\tCDS\t1001\t1400\t.\t+\t.\tgene_id "G;1"; transcript_id "T 1";\n')
+        done = subprocess.run([sys.executable, "scripts/indexing/gtf_to_gff3.py", str(path)],
+                              cwd=REPO, capture_output=True, text=True, check=True)
+        self.assertEqual(self.build(done.stdout.splitlines(), "--element", "CDS"), {"G_1": dna(1001, 1400)})
+
     def test_gtf_gene_with_distant_copies_does_not_span_the_gap(self):
         path = Path(tempfile.mkdtemp()) / "a.gtf"
         path.write_text("".join(f'1\tx\texon\t{start}\t{start + 99}\t.\t-\t.\tgene_id "A"; transcript_id "A.{i}";\n'

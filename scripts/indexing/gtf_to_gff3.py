@@ -36,6 +36,9 @@ def convert(path: Path, out) -> None:
             if line.startswith("#") or len(cols) < 9:
                 continue
             attrs = {key: re.sub("[;=,&]", " ", quoted or bare) for key, quoted, bare in ATTRIBUTE.findall(cols[8])}
+            for key in ("gene_id", "transcript_id"):    # names are split at spaces later on
+                if key in attrs:
+                    attrs[key] = "_".join(attrs[key].split())
             gene, transcript, kind = attrs.get("gene_id"), attrs.get("transcript_id"), cols[2]
             if not gene:
                 continue
