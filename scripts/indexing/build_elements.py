@@ -117,8 +117,11 @@ def add_utrs(found: dict, element: str) -> None:
     for transcript, cds in found["CDS"].items():
         if transcript in found[element]:
             continue
+        cds_strands = {i[3] for i in cds}
+        if len(cds_strands) != 1 or not cds_strands <= {"+", "-"}:
+            continue
         first, last = min(i[1] for i in cds), max(i[2] for i in cds)
-        upstream = (element == "five_prime_UTR") == (next(iter(cds))[3] != "-")
+        upstream = (element == "five_prime_UTR") == (next(iter(cds))[3] == "+")
         parts = {(c, s, min(e, first), strand) if upstream else (c, max(s, last), e, strand)
                  for c, s, e, strand in found["exon"].get(transcript, ())}
         parts = {part for part in parts if part[1] < part[2]}
@@ -128,10 +131,10 @@ def add_utrs(found: dict, element: str) -> None:
 
 def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, strategy: str,
                    body_only: bool, non_coding: bool, home: dict[str, str],
-                   elsewhere: set[str]) -> tuple[dict[str, list[Interval]], list[str], list[str]]:
-    """The intervals of each gene, the genes named in more than one place, and the
-    genes left out because their parts lie on both strands (trans-splicing): the
-    order of such parts is not in the annotation.
+                   elsewhere: set[str]) -> tuple[dict[str, list[Interval]], list[str], list[str], list[str]]:
+    """The intervals of each gene, the genes named in more than one place, the
+    genes left out because their parts lie on both strands (trans-splicing: the
+    order of such parts is not in the annotation), and the genes without a strand.
 
     Such a gene keeps the transcripts at the place of its first one, as a promoter
     is only made for the first gene row of a name: those on the same sequence that
@@ -178,11 +181,17 @@ def gene_intervals(found: dict, gene_of: Callable[[str], str], element: str, str
         chosen[gene] = joined(found[element][best])     # rows of one transcript may overlap (ribosomal slippage)
         if body_only:
             cds = sorted(found["CDS"][best])
-            chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])]
+            chosen[gene] = [(cds[0][0], cds[0][1], max(i[2] for i in cds), cds[0][3])] if strands(cds) == 1 else cds
+    unstranded = sorted(
+        gene for gene, intervals in chosen.items()
+        if any(strand not in ("+", "-") for *_, strand in intervals)
+    )
+    for gene in unstranded:
+        del chosen[gene]
     mixed = sorted(gene for gene, intervals in chosen.items() if strands(intervals) > 1)
     for gene in mixed:
         del chosen[gene]
-    return chosen, sorted(repeated), mixed
+    return chosen, sorted(repeated), mixed, unstranded
 
 
 def read_fasta(path: Path) -> Iterator[tuple[str, bytearray]]:
@@ -263,14 +272,17 @@ def main() -> int:
         add_utrs(features, args.element)
     if not features[args.element]:
         sys.exit(f"error: no {args.element} in {args.gff3}")
-    chosen, repeated, mixed = gene_intervals(features, gene_of, args.element, args.strategy, body_only, args.non_coding,
-                                      home, elsewhere)
-    if not chosen and not mixed:
+    chosen, repeated, mixed, unstranded = gene_intervals(
+        features, gene_of, args.element, args.strategy, body_only, args.non_coding, home, elsewhere
+    )
+    if not chosen and not mixed and not unstranded:
         sys.exit(f"error: no transcript in {args.gff3} has both {args.element} and CDS rows")
     found, left_out = sequences(args.genome, chosen, declared)
-    print(f"        {len(chosen) + len(mixed)} genes, {len(found)} with a sequence")
+    print(f"        {len(chosen) + len(mixed) + len(unstranded)} genes, {len(found)} with a sequence")
     if mixed:
         print(f"        {len(mixed)} gene(s) with parts on both strands left out: {', '.join(mixed[:5])}")
+    if unstranded:
+        print(f"        {len(unstranded)} gene(s) without a strand left out: {', '.join(unstranded[:5])}")
     absent, names = left_out["absent"]
     if absent:
         print(f"        {len(absent)} gene(s) on sequences missing from the FASTA: {', '.join(names[:5])}")

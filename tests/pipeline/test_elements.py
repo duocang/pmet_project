@@ -287,6 +287,26 @@ class ElementTests(unittest.TestCase):
             self.assertNotIn("T", (tmp / "universe.txt").read_text().split())
             self.assertIn("3 genes,", done.stdout)
             self.assertIn(f"gene(s) with parts on both strands left out: {left_out}", done.stdout)
+        # Default mRNA (body_only) collapses CDS to one span; it must still catch trans-spliced CDS.
+        tmp, done = self.run_script(rows, "--element", "mRNA", "--strategy", "longest")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertNotIn("T", (tmp / "universe.txt").read_text().split())
+        self.assertIn("gene(s) with parts on both strands left out: T", done.stdout)
+
+    def test_unstranded_genes_are_left_out(self):
+        rows = (transcript("OK", "OK.1", "+", (1001, 1300), exon=[(1001, 1300)], CDS=[(1101, 1300)])
+                + transcript("DOT", "DOT.1", ".", (2001, 2300), exon=[(2001, 2300)], CDS=[(2101, 2300)]))
+        for element in ("CDS", "mRNA"):
+            with self.subTest(element):
+                tmp, done = self.run_script(rows, "--element", element)
+                self.assertEqual(done.returncode, 0, done.stderr)
+                self.assertEqual((tmp / "universe.txt").read_text().split(), ["OK"])
+                self.assertIn("2 genes, 1 with a sequence", done.stdout)
+                self.assertIn("1 gene(s) without a strand left out: DOT", done.stdout)
+        # Derived UTRs do not guess 5'/3' for an unstranded transcript.
+        tmp, done = self.run_script(rows, "--element", "five_prime_UTR")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((tmp / "universe.txt").read_text().split(), ["OK"])
 
     def test_transcripts_without_gene_rows_keep_the_dots_of_their_names(self):
         rows = []
